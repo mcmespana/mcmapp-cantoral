@@ -104,6 +104,26 @@ def test_exportar():
     assert "| 1 | 0′ | Hoy ha Nacido | D C/3 | 🎻 |  |" in md
 
 
+def test_publicar_formato_de_la_app():
+    """Lo que lee MCM Cantoral (services/repertorios/model.ts → parsePacks):
+    canción con category + filename; lo que no está, como aviso (pausa 0)."""
+    pack = {"title": "Mañana 1", "event": "VS 2026", "targetMinutes": 60, "items": [
+        {"song": "navidad/hoy_ha_nacido", "title": "Hoy ha Nacido", "key": "D", "capo": 3, "notes": "🎻"},
+        {"type": "break", "title": "Hucha", "minutes": 3},
+        {"song": None, "title": "Dime Niño"},
+        {"song": None, "title": "Hallelujah"},          # solo en Aleluya: no vale
+    ]}
+    out, missing = pk.publishable(pack, INDEX)
+    assert out["items"][0] == {"category": "navidad", "filename": "19.hoy_ha_nacido.cho",
+                               "title": "Hoy ha Nacido", "key": "D", "notes": "🎻", "capo": 3,
+                               "duration": "2:50"}
+    assert out["items"][1] == {"type": "break", "title": "Hucha", "minutes": 3}
+    assert out["items"][2]["type"] == "break" and "Dime Niño" in out["items"][2]["title"]
+    assert out["items"][2]["minutes"] == 0
+    assert missing == ["Dime Niño", "Hallelujah"]
+    assert out["totalSeconds"] == 170 + 180 and out["title"] == "Mañana 1"
+
+
 def test_parse_tone():
     assert pk.parse_tone("lam C/1") == {"key": "Am", "capo": 1}
     assert pk.parse_tone("Do C/7 = SOL") == {"key": "C", "capo": 7, "notes": "= SOL"}

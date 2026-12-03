@@ -469,6 +469,81 @@ def packs_from_listado(docx_path: Path) -> List[dict]:
     return [p for p in packs if p["items"]]
 
 
+# ─────────────────────────── Publicar en Firebase ─────────────────────────── #
+#
+# La app (MCM Cantoral) lee los bloques de `songs/packs` con el formato de
+# siempre `{data, updatedAt}`. Cada canción va RESUELTA a su categoría y su
+# fichero de ahora (los números cambian al reordenar; por eso en el repo se
+# guarda `categoría/slug` y se resuelve al publicar). La app descarta una
+# canción sin fichero: las que aún no están en el cantoral se publican como
+# una línea de aviso (pausa de 0 min con el título) para que no desaparezcan
+# del bloque sin que nadie se entere.
+
+MISSING_PREFIX = "🎵 "
+MISSING_SUFFIX = " (aún no está en la app)"
+
+
+def publishable(pack: dict, index: SongIndex) -> Tuple[dict, List[str]]:
+    """Pack del repo → lo que se publica, y los títulos que no se encontraron."""
+    out = {k: pack[k] for k in ("title", "event", "date", "targetMinutes", "notes") if pack.get(k)}
+    items, missing = [], []
+    total = 0
+    default = cp.parse_duration(pack.get("defaultDuration") or "") or DEFAULT_SECONDS
+    for it in pack.get("items", []):
+        if it.get("type") == "break":
+            items.append({"type": "break", "title": it.get("title") or "Pausa",
+                          "minutes": int(it.get("minutes") or 0)})
+            total += int(it.get("minutes") or 0) * 60
+            continue
+        row, status = index.find(it.get("song"), it.get("title", ""))
+        if row is None or status == "elsewhere":
+            title = it.get("title") or (it.get("song") or "").split("/")[-1]
+            missing.append(title)
+            items.append({"type": "break", "title": f"{MISSING_PREFIX}{title}{MISSING_SUFFIX}", "minutes": 0})
+            continue
+        dur = it.get("duration") or row.get("duration") or ""
+        entry = {"category": row["category_key"], "filename": row["filename"],
+                 "title": it.get("title") or row.get("title") or ""}
+        for k in ("key", "notes"):
+            if it.get(k):
+                entry[k] = it[k]
+        if isinstance(it.get("capo"), int) and it["capo"] > 0:
+            entry["capo"] = it["capo"]
+        if dur:
+            entry["duration"] = dur
+        items.append(entry)
+        total += cp.parse_duration(dur) or default
+    out["items"] = items
+    out["totalSeconds"] = total
+    return out, missing
+
+
+def publish_payload(index: SongIndex) -> Tuple[dict, Dict[str, List[str]]]:
+    """Todos los packs del repo → `songs/packs/data`, y lo que falta en cada uno."""
+    data, report = {}, {}
+    for slug in list_slugs():
+        data[slug], report[slug] = publishable(load(slug), index)
+    return data, report
+
+
+def publish(data: dict, firebase_url: str, token: str = "") -> None:
+    """Sube `songs/packs/{data, updatedAt}` (PUT: lo que no está en el repo se va)."""
+    import time
+    import urllib.request
+    base = firebase_url.rstrip("/")
+    auth = f"?auth={token}" if token else ""
+
+    def put(path: str, body: bytes) -> None:
+        req = urllib.request.Request(f"{base}/{path}.json{auth}", data=body, method="PUT",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            if not 200 <= resp.status < 300:
+                raise RuntimeError(f"Firebase contestó {resp.status} en {path}")
+            resp.read()
+    put("songs/packs/data", json.dumps(data, ensure_ascii=False).encode("utf-8"))
+    put("songs/packs/updatedAt", json.dumps(str(int(time.time()))).encode("utf-8"))
+
+
 # ─────────────────────────── Sin el admin ─────────────────────────── #
 
 def repo_rows(songs_dir: Path = REPO_DIR / "songs") -> List[dict]:
@@ -506,6 +581,8 @@ def main(argv=None) -> int:
     ex = sub.add_parser("export", help="un pack en texto (WhatsApp) o Markdown")
     ex.add_argument("slug")
     ex.add_argument("--md", action="store_true")
+    pb = sub.add_parser("publish", help="sube los packs a Firebase (songs/packs) para la app")
+    pb.add_argument("--dry-run", action="store_true", help="enseña lo que subiría, sin subir nada")
     im = sub.add_parser("importar-listado", help="crea packs desde un Word de listado")
     im.add_argument("docx", type=Path)
     im.add_argument("--evento", default="")
@@ -519,6 +596,24 @@ def main(argv=None) -> int:
             print(f"{slug:<32} {rp['title']:<24} {clock(rp['totalSeconds']):>6} / "
                   f"{rp['targetMinutes']}′  {len(rp['items'])} ítems"
                   + (f"  ({faltan} sin canción)" if faltan else ""))
+        return 0
+    if args.cmd == "publish":
+        import os
+        data, report = publish_payload(index)
+        for slug, missing in report.items():
+            n = sum(1 for it in data[slug]["items"] if it.get("filename"))
+            print(f"{slug:<32} {n:>3} canciones" + (f"  ⚠ {len(missing)} aún no están: "
+                  + ", ".join(missing[:6]) + ("…" if len(missing) > 6 else "") if missing else ""))
+        if args.dry_run:
+            print(json.dumps(data, ensure_ascii=False, indent=2)[:3000])
+            return 0
+        url = os.environ.get("FIREBASE_URL", "").strip()
+        if not url:
+            print("Falta FIREBASE_URL (y FIREBASE_TOKEN si la base lo pide). Con --dry-run se ve "
+                  "lo que se subiría.")
+            return 2
+        publish(data, url, os.environ.get("FIREBASE_TOKEN", "").strip())
+        print(f"✅ {len(data)} packs publicados en songs/packs")
         return 0
     if args.cmd == "export":
         rp = resolve(load(args.slug), index)

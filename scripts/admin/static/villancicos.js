@@ -236,6 +236,7 @@ function villancicosMixin() {
         this.vill.wordPreview = p;
         this.vill.wordContent = p.cho;
         this.vill.wordNumber = s.suggested_number ?? s.number ?? null;
+        this.vill.wordSub = '';   // se elige en cada una: no se arrastra la anterior
       } catch (e) { alert('No pude convertirla: ' + e.message); }
     },
     villWordCurrent() {
@@ -251,6 +252,7 @@ function villancicosMixin() {
       const cur = this.villWordCurrent();
       if (!cur || this.vill.wordBusy) return;
       if (this.vill.wordNumber === null || this.vill.wordNumber === '') { alert('Pon el número'); return; }
+      if (!this.vill.wordSub) { alert('Elige la subcategoría (clásico, actual, versión u otra).'); return; }
       this.vill.wordBusy = true;
       try {
         try { localStorage.setItem('vill.wordSub', this.vill.wordSub); } catch (e) { /* privado */ }
@@ -305,6 +307,36 @@ function villancicosMixin() {
       }
     },
 
+    // ─────────── Subcategoría en el editor ─────────── #
+    // Una canción de una categoría con subcategorías (Navidad) y sin ninguna:
+    // el editor lo avisa arriba y se pone con un toque.
+    editorNeedsSubcategory() {
+      const cat = this.editorCategory && this.editorCategory();
+      return !!(cat && this.subcategoriesOf(cat.indice_key).length && !this.editor.meta?.subcategory);
+    },
+    editorSubcats() {
+      const cat = this.editorCategory && this.editorCategory();
+      return cat ? this.subcategoriesOf(cat.indice_key) : [];
+    },
+    async editorSetSubcategory(slug) {
+      if (this.editor.dirty) { alert('Guarda antes la canción (💾) y luego elige la subcategoría.'); return; }
+      try {
+        const r = await fetch('/api/villancicos/subcategory', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: [this.editor.path], subcategory: slug }),
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await (await fetch('/api/song?path=' + encodeURIComponent(this.editor.path))).json();
+        this.editor.content = j.content;
+        this.editor.originalContent = j.content;
+        this.editor.meta = j.meta;
+        this.editor.parsed = parseCho(j.content);
+        this.loadMediaForm && this.loadMediaForm();
+        if (this.vill.data) this.villLoad();
+        this.loadGitStatus && this.loadGitStatus(true);
+      } catch (e) { alert('No se pudo: ' + e.message); }
+    },
+
     // ─────────── 📕 Cantoral 2008 (PDF) ─────────── #
     async villLoadPdf() {
       try {
@@ -353,6 +385,7 @@ function villancicosMixin() {
       });
       if (idx > 0) this.pickReadSong(idx);
       if (song.n !== undefined && song.n !== null && song.n > 0) this.addSong.number = song.n;
+      this.addSong.subcategory = song.sub || '';
     },
     // Tras crear con ✨ una canción leída de una página del cantoral de 2008:
     // su {fuente:} con la página (así se sabe que ya está) y la subcategoría.
@@ -368,7 +401,7 @@ function villancicosMixin() {
         await fetch('/api/villancicos/mark', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path, source: `Cantoral Villancicos Solidarios 2008 (p. ${page})`,
-                                 subcategory: hit?.sub || '' }),
+                                 subcategory: a.subcategory || hit?.sub || '' }),
         });
       } catch (e) { /* no es grave: se pone a mano */ }
       this.vill.pdf = null;

@@ -164,8 +164,19 @@ python scripts/packs.py importar-listado "listado.docx" --evento "Villancicos So
 `python scripts/packs.py list` y `python scripts/packs.py export <pack> [--md]`
 funcionan sin el admin. Tests: `python scripts/test_packs.py`.
 
-Publicarlos en la app (Firebase `songs/packs`) es la Fase 2 de
-`docs/PROMPT_APP_NAVIDAD.md`: el formato resuelto ya está definido allí.
+**Cómo llegan a la app.** Al subir a `main` cualquier cambio en `packs/` (o en
+las canciones), el workflow `.github/workflows/publicar-packs.yml` ejecuta
+`python scripts/packs.py publish` y los deja en Firebase `songs/packs`, que es
+de donde los lee MCM Cantoral (sus «Repertorios»). Cada canción va resuelta a
+su categoría y su fichero de ese momento; las que todavía no están en el
+cantoral salen en el bloque como un aviso «🎵 Título (aún no está en la app)»
+en vez de desaparecer. Se puede lanzar a mano desde GitHub → Actions → «Publica
+los packs en la app», y `python scripts/packs.py publish --dry-run` enseña qué
+subiría y qué falta en cada pack.
+
+Qué bloques ve la gente en la app y en qué orden lo decide **MCM Panel**
+(«Cantoral · Navidad»); el repo solo publica los packs, nunca
+`songs/cantoralConfig`.
 
 ## 4. Formato con significado en el `.cho`
 
@@ -178,10 +189,14 @@ Publicarlos en la app (Firebase `songs/packs`) es la Fase 2 de
 | `{arr: …}` | indicación de arreglo (instrumentos, dinámica) | Ya se ve, a la derecha, y se puede ocultar. |
 | `{c: Estrofa 1}` / `{c: Nota C: …}` | etiqueta de sección / nota | Ya se ve. |
 
-Las etiquetas de marcado no cruzan nunca de una línea a otra. Mientras la app no
-las pinte, `scripts/chordpro.py` tiene `APP_MARKUP = False` y
-`crear_songs_json.py` las quita del JSON (los `.cho` las guardan). Cuando la app
-esté actualizada: `APP_MARKUP = True` y aparecen solas.
+Las etiquetas de marcado no cruzan nunca de una línea a otra.
+
+**Quién las ve.** MCM Cantoral las pinta ya; MCM App todavía no (enseñaría
+«<i>» tal cual). Por eso `content` (que leen las dos) va sin ellas y las
+canciones que las tienen llevan además `contentMarkup`, con ellas, que solo
+usa MCM Cantoral. `APP_MARKUP` (en `scripts/chordpro.py`) es el interruptor
+para cuando MCM App también las pinte: se pone a `True`, `content` pasa a
+llevarlas y `contentMarkup` deja de hacer falta.
 
 ## 5. Lo que queda para el fork «MCM Cantoral»
 

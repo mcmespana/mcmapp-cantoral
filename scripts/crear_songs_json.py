@@ -133,6 +133,8 @@ def main():
             if extra['otherLinks']:     entry['otherLinks'] = extra['otherLinks']
             if extra['comment']:        entry['comment'] = extra['comment']
             if extra['duration']:       entry['duration'] = extra['duration']
+            markup = cp.content_markup(text)
+            if markup:                  entry['contentMarkup'] = markup  # solo lo lee MCM Cantoral
             if extra['subcategory']:
                 entry['subcategory'] = extra['subcategory']
                 if extra['subcategory'] not in subcats.get(cat_key, {}):

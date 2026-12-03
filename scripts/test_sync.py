@@ -294,6 +294,14 @@ def test_markup_no_llega_a_la_app_mientras_no_lo_pinte():
     # otras cosas con < > no se tocan
     assert cp.strip_markup("a <3 b <br> <span>") == "a <3 b <br> <span>"
 
+def test_content_markup_solo_si_hay_marcado():
+    con = "{title: X}\n{tags: a}\n\nHoy <i>es</i> Navidad\n"
+    sin = "{title: X}\n\nHoy es Navidad\n"
+    if not cp.APP_MARKUP:
+        assert cp.content_markup(con) == "{title: X}\n\nHoy <i>es</i> Navidad\n"
+        assert "<i>" not in cp.content_for_app(con)
+    assert cp.content_markup(sin) == ""
+
 def test_sync_compara_sin_marcado():
     original = "{title: X}\n\nHoy <i>es</i> Navidad\n"
     seen_by_app = cp.content_for_app(original)

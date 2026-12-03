@@ -1474,6 +1474,17 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-pdf-num { min-width: 22px; text-align: center; font-weight: 700; color: var(--fg-3); }
 .vill-pdf-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .vill-pdf-frame { width: 100%; height: calc(100vh - 300px); min-height: 520px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.sub-banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; padding: 8px 12px;
+  border-radius: 6px; font-size: 13px; background: rgba(234,88,12,0.10); border: 1px solid rgba(234,88,12,0.35); }
+.editor-modal > .sub-banner { margin: 8px 16px 0; }
+.sub-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+.sub-pick button { border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--fg); border-radius: 14px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.sub-pick button:hover { border-color: var(--accent); }
+.sub-pick button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.vill-need { border-color: #ea580c !important; box-shadow: 0 0 0 1px #ea580c; }
+.vill-need-txt { color: #ea580c; text-transform: none; }
+.vill-chip-warn:not(.on) { border-color: #ea580c; color: #ea580c; }
 .also-list { display: flex; flex-direction: column; gap: 4px; }
 .also-row { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .also-row select { font-size: 12px; }

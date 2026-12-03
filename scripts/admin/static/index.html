@@ -1610,10 +1610,14 @@
             <span x-text="s.emoji"></span> <span class="vill-sig" x-text="s.short"></span>
             <span x-text="s.title"></span> <b x-text="villCount(s.slug)"></b></button>
         </template>
-        <button class="vill-chip" :class="{on: vill.subFilter === ''}" @click="vill.subFilter = ''"
+        <button class="vill-chip vill-chip-warn" :class="{on: vill.subFilter === ''}" @click="vill.subFilter = ''"
                 x-show="villCount('')">❔ Sin clasificar <b x-text="villCount('')"></b></button>
       </div>
 
+      <div class="sub-banner" x-show="villCount('') > 0" x-cloak>
+        <span>⚠ <b x-text="villCount('')"></b> canciones de Navidad sin subcategoría: en la app salen en «Sin clasificar».</span>
+        <button class="btn-mini" @click="vill.subFilter = ''">Verlas y ponérsela</button>
+      </div>
       <div class="filter-bar">
         <input type="search" x-model="vill.search" placeholder="Buscar en Navidad…" />
         <button @click="vill.bring.open = !vill.bring.open"
@@ -1858,13 +1862,13 @@
                   <span class="muted small" x-text="vill.wordPreview.artist"></span></h3>
                 <div class="row-inline">
                   <label class="small">Nº <input type="number" min="0" max="999" x-model="vill.wordNumber" style="width:70px"></label>
-                  <select x-model="vill.wordSub">
-                    <option value="">Subcategoría…</option>
+                  <select x-model="vill.wordSub" :class="{'vill-need': !vill.wordSub}">
+                    <option value="">⚠ Elige subcategoría…</option>
                     <template x-for="s in villSubs()" :key="s.slug">
                       <option :value="s.slug" x-text="(s.emoji ? s.emoji + ' ' : '') + s.title" :selected="s.slug === vill.wordSub"></option>
                     </template>
                   </select>
-                  <button class="btn primary" @click="villWordImport()" :disabled="vill.wordBusy || villWordCurrent()?.status === 'imported'"
+                  <button class="btn primary" @click="villWordImport()" :disabled="vill.wordBusy || !vill.wordSub || villWordCurrent()?.status === 'imported'"
                           title="Crea N. Navidad/NN.titulo.cho con su TO DO y lo abre en el editor">📥 Crear y revisar</button>
                   <button class="btn" @click="villWordNext()">Siguiente que falta →</button>
                 </div>
@@ -2435,6 +2439,16 @@
         </template>
       </div>
 
+      <div class="sub-banner" x-show="editorNeedsSubcategory()" x-cloak>
+        <span>⚠ Esta canción de <b x-text="editorCategory()?.title.replace(/^[A-Z+\d]+\.\s*/, '')"></b> no tiene subcategoría:
+          en la app saldría en «Sin clasificar».</span>
+        <div class="sub-pick">
+          <template x-for="s in editorSubcats()" :key="s.slug">
+            <button type="button" @click="editorSetSubcategory(s.slug)" :title="s.description || ''"
+                    x-text="(s.emoji ? s.emoji + ' ' : '') + s.title"></button>
+          </template>
+        </div>
+      </div>
       <div class="editor-tabs">
         <button :class="{active: editor.tab === 'visual'}" @click="setEditorTab('visual')">🎨 Visual</button>
         <button :class="{active: editor.tab === 'raw'}" @click="setEditorTab('raw')">📝 Raw</button>
@@ -3543,12 +3557,23 @@
                 <label>Categoría</label>
                 <!-- :selected además del x-model: el select nace (x-if) antes que sus
                      opciones (x-for) y sin esto se queda en «Elige» con categoría puesta. -->
-                <select x-model="addSong.category" @change="addSong.number = null">
+                <select x-model="addSong.category" @change="addSong.number = null; addSong.subcategory = ''">
                   <option value="">— Elige —</option>
                   <template x-for="cat in (data ? data?.categories : [])" :key="cat.letter">
                     <option :value="cat.letter" x-text="cat.title" :selected="cat.letter === addSong.category"></option>
                   </template>
                 </select>
+                <template x-if="addSongSubcats().length">
+                  <div>
+                    <label>Subcategoría <span class="vill-need-txt" x-show="!addSong.subcategory">(obligatoria)</span></label>
+                    <div class="sub-pick">
+                      <template x-for="s in addSongSubcats()" :key="s.slug">
+                        <button type="button" :class="{on: addSong.subcategory === s.slug}" @click="addSong.subcategory = s.slug"
+                                :title="s.description || ''" x-text="(s.emoji ? s.emoji + ' ' : '') + s.title"></button>
+                      </template>
+                    </div>
+                  </div>
+                </template>
                 <div class="add-song-row add-song-row3">
                   <div><label>Tono</label><input type="text" x-model="addSong.key" @input="addSong.metaTouched = true" /></div>
                   <div><label>Cejilla</label><input type="number" min="0" x-model="addSong.capo" @input="addSong.metaTouched = true" /></div>

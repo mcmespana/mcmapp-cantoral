@@ -1095,6 +1095,12 @@ def _create_song(body: dict) -> Path:
         body_text = "" if mode == "blank" else user_content
         content = "\n".join(header) + "\n\n" + body_text
 
+    # Subcategoría (en Navidad el admin la pide antes de crear).
+    subcat = cp.slugify_tag(body.get("subcategory") or "")
+    if subcat:
+        meta = parse_cho_metadata(content)
+        meta["subcategory"] = subcat
+        content = _replace_meta_block(content, _render_meta_directive_lines(meta))
     fpath.write_text(content, encoding="utf-8")
     return fpath
 
