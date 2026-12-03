@@ -79,6 +79,7 @@ y su clave en `songs/ediciones`.
 | Subcategoría | `{subcategoria: clasicos}` | `subcategory` | `subcategoryNew` / `subcategoryOld` | string (slug) | **Nuevo.** Un nivel dentro de la categoría (p.ej. Navidad → Villancicos clásicos). Ver §5.1. |
 | También en | `{tambien_en: navidad/otras, himnos}` | `alsoIn` | `alsoInNew` / `alsoInOld` | array de `{category, subcategory?}` | **Nuevo.** La canción se ve además en otras categorías sin duplicar el `.cho`. Ver §5.2. |
 | Duración | `{duracion: 3:30}` | `duration` | `durationNew` / `durationOld` | string `"m:ss"` | **Nuevo.** Aproximada; para sumar el tiempo de un pack. Ver §5.3. |
+| Contenido con marcado | `<i>…</i>`, `<u>…</u>`, `<b>…</b>` en la letra | `contentMarkup` | — | string | **Nuevo.** Solo en canciones con marcado y mientras `APP_MARKUP` esté apagado: el mismo cuerpo que `content` pero CON las etiquetas. `content` va sin ellas para que MCM App no enseñe «<i>»; MCM Cantoral, que sí las pinta, usa `contentMarkup` si viene. Ver `docs/VILLANCICOS_SOLIDARIOS.md` §4. |
 
 ### Identificación / estructura
 

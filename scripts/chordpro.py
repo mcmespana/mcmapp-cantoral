@@ -388,6 +388,20 @@ def content_for_app(text: str) -> str:
     return body if APP_MARKUP else strip_markup(body)
 
 
+def content_markup(text: str) -> str:
+    """El cuerpo CON <i>/<u>/<b> para `contentMarkup`, o '' si no hace falta.
+
+    `content` lo leen las dos apps (MCM App y MCM Cantoral). Mientras MCM App
+    no pinte el marcado (APP_MARKUP False), `content` va sin él y las canciones
+    que lo tienen llevan además `contentMarkup`, que solo lee MCM Cantoral (que
+    sí lo pinta). Así el fork ve la 2ª voz sin esperar a MCM App.
+    """
+    if APP_MARKUP:
+        return ""          # ya va en `content`
+    body = strip_media(text)
+    return body if _MARKUP_RX.search(body) else ""
+
+
 # ─────────── Etiquetas del cantoral: {tags: a, b, c} ─────────── #
 #
 # Las etiquetas son LIBRES: se inventan sobre la marcha en el .cho y no hace

@@ -189,10 +189,14 @@ Qué bloques ve la gente en la app y en qué orden lo decide **MCM Panel**
 | `{arr: …}` | indicación de arreglo (instrumentos, dinámica) | Ya se ve, a la derecha, y se puede ocultar. |
 | `{c: Estrofa 1}` / `{c: Nota C: …}` | etiqueta de sección / nota | Ya se ve. |
 
-Las etiquetas de marcado no cruzan nunca de una línea a otra. Mientras la app no
-las pinte, `scripts/chordpro.py` tiene `APP_MARKUP = False` y
-`crear_songs_json.py` las quita del JSON (los `.cho` las guardan). Cuando la app
-esté actualizada: `APP_MARKUP = True` y aparecen solas.
+Las etiquetas de marcado no cruzan nunca de una línea a otra.
+
+**Quién las ve.** MCM Cantoral las pinta ya; MCM App todavía no (enseñaría
+«<i>» tal cual). Por eso `content` (que leen las dos) va sin ellas y las
+canciones que las tienen llevan además `contentMarkup`, con ellas, que solo
+usa MCM Cantoral. `APP_MARKUP` (en `scripts/chordpro.py`) es el interruptor
+para cuando MCM App también las pinte: se pone a `True`, `content` pasa a
+llevarlas y `contentMarkup` deja de hacer falta.
 
 ## 5. Lo que queda para el fork «MCM Cantoral»
 
