@@ -1,0 +1,33 @@
+name: Publica los packs en la app
+
+# Los packs (bloques de villancicos) viven en packs/*.json y la app los lee de
+# Firebase songs/packs. Cada canción se publica resuelta a su fichero de ahora,
+# así que también hay que publicar cuando cambian las canciones (reordenar o
+# mover cambia el nombre del fichero). Ver docs/VILLANCICOS_SOLIDARIOS.md §3.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packs/**'
+      - 'songs/**/*.cho'
+      - 'songs/indice.json'
+      - 'scripts/packs.py'
+  workflow_dispatch:
+
+concurrency:
+  group: publicar-packs
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Publicar packs en Firebase (songs/packs)
+        env:
+          FIREBASE_URL: ${{ secrets.FIREBASE_URL }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: python scripts/packs.py publish

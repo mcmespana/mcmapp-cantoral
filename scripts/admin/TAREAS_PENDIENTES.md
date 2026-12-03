@@ -49,9 +49,6 @@ cantoral de 2008 por páginas, packs con exportar/imprimir, prompt para la app
 
 - **Cuando la app pinte `<i>`/`<u>`/`<b>`**: `APP_MARKUP = True` en
   `scripts/chordpro.py` (y regenerar `static/mcm-sheet.js` desde mcmapp).
-- **Publicar los packs** en Firebase (`songs/packs`, formato en la Fase 2 de
-  `docs/PROMPT_APP_NAVIDAD.md`): un `scripts/publicar_packs.py` + un workflow
-  que salte con `packs/**`. `packs.resolve` ya da casi todo.
 - **Probar la lectura del PDF de 2008 con la API de verdad** (aquí se probó con
   la respuesta simulada): sobre todo las páginas con acordes a mano (2, 5, 15) y
   las de varias canciones en columnas (9, 12). Guardar las que fallen como
