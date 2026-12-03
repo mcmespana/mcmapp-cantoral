@@ -3715,6 +3715,7 @@ function appBase() {
         title: '', artist: '', key: '', capo: 0, metaTouched: false,
         ai: null, aiRunning: false, aiError: '', aiOpen: false, _aiTimer: null,
         category: this.categoryFilter || this.lastAddCategory(), number: null, creating: false,
+        subcategory: '',   // obligatoria si la categoría tiene subcategorías (Navidad)
         view: 'preview', _timer: null, _seq: 0,
         // 📷 Foto / PDF / 🔗 enlace (song_reader.py, web_import.py)
         photos: [], uploads: [], showPhoto: false, photoIdx: 0, drag: false,
@@ -4094,7 +4095,13 @@ function appBase() {
     },
     canCreateAddSong() {
       const a = this.addSong;
-      return !!(a.preview && a.preview.cho && a.title && a.title.trim() && a.category && !a.creating);
+      return !!(a.preview && a.preview.cho && a.title && a.title.trim() && a.category && !a.creating
+                && (!this.addSongSubcats().length || a.subcategory));
+    },
+    // Subcategorías de la categoría elegida en ✨ (vacío si no tiene).
+    addSongSubcats() {
+      const cat = (this.data?.categories || []).find(c => c.letter === this.addSong.category);
+      return cat ? this.subcategoriesOf(cat.indice_key) : [];
     },
     async createFromAddSong() {
       const a = this.addSong;
@@ -4107,6 +4114,7 @@ function appBase() {
             category: a.category, title: a.title.trim(), artist: (a.artist || '').trim(),
             key: (a.key || '').trim(), capo: parseInt(a.capo) || 0,
             number: a.number || undefined, mode: 'import', content: this.addSongBodyCho(),
+            subcategory: a.subcategory || undefined,
           }),
         });
         if (!r.ok) {
