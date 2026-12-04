@@ -239,13 +239,28 @@ function abcHeaderValue(src, letter) {
   return m ? m[1].trim() : '';
 }
 
+// La tonalidad del K: («Dm», «G»…) o '' si no se entiende. «Dmix», «Dmaj»
+// no son menores.
+function abcKeyName(src) {
+  const k = abcHeaderValue(src, 'K');
+  const m = k.match(/^([A-G])([#b]?)\s*(m(?:in(?:or)?)?(?![a-z]))?/i);
+  if (!m) return '';
+  return m[1].toUpperCase() + m[2] + (m[3] ? 'm' : '');
+}
+
 // Quintas de la tonalidad del K: (0 si no se entiende).
 function abcKeyFifths(src) {
-  const k = abcHeaderValue(src, 'K');
-  const m = k.match(/^([A-G])([#b]?)\s*(m(?:in)?(?!aj)|maj|major)?/i);
-  if (!m) return 0;
-  const name = m[1].toUpperCase() + m[2] + (m[3] && /^m(in)?$/i.test(m[3]) ? 'm' : '');
-  return KEY_FIFTHS[name] || 0;
+  return KEY_FIFTHS[abcKeyName(src)] || 0;
+}
+
+// En menor, la sensible (un semitono bajo la tónica) va con sostenido
+// aunque la armadura sea de bemoles: Do♯ en Re menor, no Re♭. (-1 si no.)
+function abcLeadingPc(src) {
+  const k = abcKeyName(src);
+  if (!k.endsWith('m')) return -1;
+  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[k[0]];
+  const tonic = (base + (k[1] === '#' ? 1 : k[1] === 'b' ? -1 : 0) + 12) % 12;
+  return (tonic + 11) % 12;
 }
 
 function abcKeySig(src) {
@@ -292,7 +307,7 @@ function abcNoteFor(midi, src) {
     letter = WHITE[pc];
     alt = 0;
     // En Fa♯ mayor y parecidas, «Mi♯»/«Si♯»… no: se escribe la blanca.
-  } else if (fifths < 0) {
+  } else if (fifths < 0 && pc !== abcLeadingPc(src)) {
     letter = FLAT[pc];
     alt = -1;
   } else {

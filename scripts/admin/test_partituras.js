@@ -79,6 +79,11 @@ const tests = {
     assert.strictEqual(p.abcNoteFor(70, F), 'B'); // Si♭ en Fa
     assert.strictEqual(p.abcNoteFor(61, F), '_D'); // en tonos con ♭, las negras con ♭
     assert.strictEqual(p.abcNoteFor(61, 'X:1\nK:Am\n'), '^C');
+    // Re menor: la sensible con sostenido; «Dmix» no es menor (Fa♯ va en la armadura).
+    assert.strictEqual(p.abcNoteFor(61, 'X:1\nK:Dm\n'), '^C');
+    assert.strictEqual(p.abcNoteFor(70, 'X:1\nK:Dm\n'), 'B');
+    assert.strictEqual(p.abcNoteFor(66, 'X:1\nK:Dmix\n'), 'F'); // (en Dm sería ^F)
+    assert.strictEqual(p.abcNoteFor(66, 'X:1\nK:D\n'), 'F');
   },
   'teclado: octavas como en ABC (Do4 = C, Do5 = c)'() {
     const C = 'X:1\nK:C\n';
