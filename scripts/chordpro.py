@@ -382,24 +382,53 @@ def strip_markup(text: str) -> str:
     return _MARKUP_RX.sub("", text)
 
 
+# ─────────── Partituras: {start_of_abc: Violín · Intro} … {end_of_abc} ─────────── #
+#
+# Riffs, intros, puentes o la parte entera de un instrumento, en ABC (el
+# «ChordPro de las partituras», ChordPro 6 lo admite tal cual). Se escriben en
+# el admin, pestaña 🎼 Partitura. La etiqueta es «Instrumento · Dónde».
+#
+# APP_ABC dice si MCM App ya las pinta. Mientras sea False, `content` va sin
+# ellas (MCM App enseñaría el ABC en crudo) y viajan en `contentMarkup`, que
+# solo lee MCM Cantoral (que sí las pinta con abcjs). Igual que APP_MARKUP.
+APP_ABC = False
+ABC_BLOCK_RX = re.compile(
+    r"^[ \t]*\{\s*(?:start_of_abc|soa)\b[^}]*\}[ \t]*\r?\n"
+    r"(?:.*\r?\n)*?"
+    r"[ \t]*\{\s*(?:end_of_abc|eoa)\s*\}[ \t]*(?:\r?\n|$)",
+    re.IGNORECASE | re.MULTILINE)
+
+
+def strip_abc(text: str) -> str:
+    """Quita los bloques {start_of_abc} … {end_of_abc} enteros."""
+    return ABC_BLOCK_RX.sub("", text)
+
+
+def has_abc(text: str) -> bool:
+    return bool(ABC_BLOCK_RX.search(text or ""))
+
+
 def content_for_app(text: str) -> str:
     """El cuerpo tal y como viaja a la app (songs/data → `content`)."""
     body = strip_media(text)
+    if not APP_ABC:
+        body = strip_abc(body)
     return body if APP_MARKUP else strip_markup(body)
 
 
 def content_markup(text: str) -> str:
-    """El cuerpo CON <i>/<u>/<b> para `contentMarkup`, o '' si no hace falta.
+    """El cuerpo COMPLETO para `contentMarkup`, o '' si no hace falta.
 
     `content` lo leen las dos apps (MCM App y MCM Cantoral). Mientras MCM App
-    no pinte el marcado (APP_MARKUP False), `content` va sin él y las canciones
-    que lo tienen llevan además `contentMarkup`, que solo lee MCM Cantoral (que
-    sí lo pinta). Así el fork ve la 2ª voz sin esperar a MCM App.
+    no pinte el marcado (APP_MARKUP False) ni las partituras (APP_ABC False),
+    `content` va sin ellos y las canciones que los tienen llevan además
+    `contentMarkup`, que solo lee MCM Cantoral (que sí los pinta). Así el fork
+    ve la 2ª voz y las partituras sin esperar a MCM App.
     """
-    if APP_MARKUP:
-        return ""          # ya va en `content`
     body = strip_media(text)
-    return body if _MARKUP_RX.search(body) else ""
+    need = (not APP_MARKUP and _MARKUP_RX.search(body)) or (
+        not APP_ABC and has_abc(body))
+    return body if need else ""
 
 
 # ─────────── Etiquetas del cantoral: {tags: a, b, c} ─────────── #

@@ -1,0 +1,134 @@
+// Tests de las funciones puras de la pestaña 🎼 Partitura (static/partituras.js).
+// Sin dependencias: `node scripts/admin/test_partituras.js`.
+const assert = require('assert');
+const p = require('./static/partituras.js');
+
+const CHO = [
+  '{title: Hoy es Navidad}',
+  '{key: G}',
+  '',
+  '[G]Hoy es Navi[D]dad',
+  '[C]canta el [G]coro',
+  '',
+  '{soc}',
+  '[G]Gloria',
+  '{eoc}',
+].join('\n');
+
+const tests = {
+  'intro: va antes de la letra y se lee de vuelta'() {
+    const out = p.placeAbcBlock(CHO, 'Violín · Intro', 'X:1\nL:1/8\nK:G\nd2 dB |]', 'intro');
+    const lines = out.split('\n');
+    assert.strictEqual(lines[3], '{start_of_abc: Violín · Intro}');
+    assert.strictEqual(lines[9], '[G]Hoy es Navi[D]dad');
+    const [b] = p.parseAbcBlocks(out);
+    assert.deepStrictEqual(
+      [b.inst, b.place, b.abc],
+      ['Violín', 'Intro', 'X:1\nL:1/8\nK:G\nd2 dB |]'],
+    );
+    // Y quitarlo deja la canción como estaba.
+    assert.strictEqual(p.removeAbcBlock(out, b), CHO);
+  },
+  'en una línea y al final, separado por un blanco'() {
+    let out = p.placeAbcBlock(CHO, 'Flauta · Puente', 'X:1\nK:G\nabc|]', 'line', 7);
+    assert.strictEqual(out.split('\n')[7], '{start_of_abc: Flauta · Puente}');
+    out = p.placeAbcBlock(out, 'Piano · Final', 'X:1\nK:G\nG8|]', 'outro');
+    const lines = out.split('\n');
+    assert.strictEqual(lines[lines.length - 1], '{end_of_abc}');
+    assert.strictEqual(lines[lines.length - 6], '');
+    assert.strictEqual(p.parseAbcBlocks(out).length, 2);
+  },
+  'normalizeAbc: pone X:, L: y K: (la de la canción) y K: la última'() {
+    assert.strictEqual(p.normalizeAbc('d2 dB c2 cA', 'Sol'), 'X:1\nL:1/8\nK:G\nd2 dB c2 cA');
+    assert.strictEqual(
+      p.normalizeAbc('K:D\nT:Riff\nfed|]', 'G'),
+      'X:1\nT:Riff\nL:1/8\nK:D\nfed|]',
+    );
+    assert.strictEqual(p.normalizeAbc('  \n', 'G'), '');
+    assert.strictEqual(p.abcKeyFromSong('F#m'), 'F#m');
+    assert.strictEqual(p.abcKeyFromSong('Lam'), 'Am');
+    assert.strictEqual(p.abcKeyFromSong('Sib'), 'Bb');
+    assert.strictEqual(p.abcKeyFromSong(''), 'C');
+  },
+  'la vista previa sin ABC enseña una línea en su sitio'() {
+    const out = p.placeAbcBlock(CHO, 'Violín · Intro', 'X:1\nK:G\nd|]', 'intro');
+    const pv = p.abcToPlaceholders(out);
+    assert.ok(pv.includes('{comment: 🎼 Violín · Intro (partitura)}'));
+    assert.ok(!pv.includes('start_of_abc'));
+    assert.strictEqual(p.abcToPlaceholders(CHO), CHO);
+  },
+  'líneas de letra para elegir: sin cabecera, directivas ni ABC'() {
+    const out = p.placeAbcBlock(CHO, 'Violín', 'X:1\nK:G\nd2 dB|]', 'intro');
+    const texts = p.abcLyricLines(out).map((l) => l.text);
+    assert.deepStrictEqual(texts, ['Hoy es Navidad', 'canta el coro', 'Gloria']);
+  },
+  'los ejemplos de la chuleta son ABC completo'() {
+    for (const ex of p.ABC_EXAMPLES) {
+      assert.strictEqual(p.normalizeAbc(ex.abc, 'C'), ex.abc, ex.title);
+    }
+  },
+  'teclado: la armadura y las alteraciones del compás'() {
+    const G = 'X:1\nL:1/8\nK:G\n';
+    assert.deepStrictEqual(p.abcKeySig(G), { F: 1 });
+    assert.strictEqual(p.abcNoteFor(66, G), 'F'); // Fa♯ en Sol: sin ♯
+    assert.strictEqual(p.abcNoteFor(65, G), '=F'); // Fa natural
+    assert.strictEqual(p.abcNoteFor(65, G + '=F2 '), 'F'); // ya natural en el compás
+    assert.strictEqual(p.abcNoteFor(66, G + '=F2 '), '^F'); // y vuelta a ♯
+    assert.strictEqual(p.abcNoteFor(66, G + '=F2 |'), 'F'); // compás nuevo
+    const F = 'X:1\nL:1/8\nK:F\n';
+    assert.strictEqual(p.abcNoteFor(70, F), 'B'); // Si♭ en Fa
+    assert.strictEqual(p.abcNoteFor(61, F), '_D'); // en tonos con ♭, las negras con ♭
+    assert.strictEqual(p.abcNoteFor(61, 'X:1\nK:Am\n'), '^C');
+    // Re menor: la sensible con sostenido; «Dmix» no es menor (Fa♯ va en la armadura).
+    assert.strictEqual(p.abcNoteFor(61, 'X:1\nK:Dm\n'), '^C');
+    assert.strictEqual(p.abcNoteFor(70, 'X:1\nK:Dm\n'), 'B');
+    assert.strictEqual(p.abcNoteFor(66, 'X:1\nK:Dmix\n'), 'F'); // (en Dm sería ^F)
+    assert.strictEqual(p.abcNoteFor(66, 'X:1\nK:D\n'), 'F');
+  },
+  'teclado: octavas como en ABC (Do4 = C, Do5 = c)'() {
+    const C = 'X:1\nK:C\n';
+    assert.deepStrictEqual(
+      [48, 60, 72, 84].map((m) => p.abcNoteFor(m, C)),
+      ['C,', 'C', 'c', "c'"],
+    );
+  },
+  'teclado: duraciones según L:'() {
+    const L8 = 'X:1\nL:1/8\nK:C\n';
+    assert.deepStrictEqual(
+      [1 / 16, 1 / 8, 1 / 4, 3 / 8, 1 / 2, 1].map((d) => p.abcDurToken(d, L8)),
+      ['/', '', '2', '3', '4', '8'],
+    );
+    assert.strictEqual(p.abcDurToken(3 / 8, 'X:1\nL:1/4\nK:C\n'), '3/2');
+  },
+  'teclado: escribe al final, junta las corcheas por pulso, compás y ⌫'() {
+    let x = 'X:1\nL:1/8\nK:G\n';
+    for (const [m, d] of [[67, 1 / 8], [69, 1 / 8], [71, 1 / 8], [72, 1 / 8], [74, 1 / 4]]) {
+      x = p.abcAppendNote(x, m, d);
+    }
+    x = p.abcAppendBar(x);
+    x = p.abcAppendNote(x, null, 1 / 2);
+    assert.strictEqual(x, 'X:1\nL:1/8\nK:G\nGA Bc d2 | z4');
+    x = p.abcUndoLast(x);
+    assert.strictEqual(x, 'X:1\nL:1/8\nK:G\nGA Bc d2 |');
+    assert.strictEqual(p.abcAppendBar(x), x); // no dos barras seguidas
+    assert.strictEqual(p.abcUndoLast('X:1\nK:C\nC'), 'X:1\nK:C\n');
+    // Lo que escribe el teclado es ABC que se lee igual.
+    assert.strictEqual(p.normalizeAbc(x, 'G'), x);
+  },
+  'teclado: dos octavas, con las negras en su sitio'() {
+    const { keys, whites } = p.pianoKeys(60, 2);
+    assert.strictEqual(keys.length, 24);
+    assert.strictEqual(whites, 14);
+    assert.strictEqual(keys[0].name, 'Do4');
+    const cs = keys.find((k) => k.midi === 61);
+    assert.ok(cs.black && cs.left > 0 && cs.left < 1);
+  },
+};
+
+let n = 0;
+for (const [name, fn] of Object.entries(tests)) {
+  fn();
+  console.log('  ✓ ' + name);
+  n++;
+}
+console.log(`\n✅ ${n}/${n} tests OK`);

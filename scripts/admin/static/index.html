@@ -2460,6 +2460,11 @@
           <span class="tab-badge" x-show="(editor.meta.youtube_count || 0) + (editor.meta.audio_count || 0) + (editor.meta.spotify_count || 0) + (editor.meta.drive_count || 0) + (editor.meta.other_count || 0) > 0"
                 x-text="(editor.meta.youtube_count || 0) + (editor.meta.audio_count || 0) + (editor.meta.spotify_count || 0) + (editor.meta.drive_count || 0) + (editor.meta.other_count || 0)"></span>
         </button>
+        <button :class="{active: editor.tab === 'abc'}" @click="setEditorTab('abc')"
+                title="Riffs, intros, puentes o la parte entera de un instrumento, en partitura">
+          🎼 Partitura
+          <span class="tab-badge" x-show="abcBlocks().length" x-text="abcBlocks().length"></span>
+        </button>
         <button :class="{active: editor.tab === 'extra'}" @click="setEditorTab('extra')">
           📋 Datos extra
           <span class="tab-badge" x-show="(editor.meta.rhythm || editor.meta.album || editor.meta.liturgicalTime || editor.meta.source || editor.meta.comment || editor.meta.subcategory || editor.meta.duration || (editor.meta.alsoIn || []).length)" >●</span>
@@ -3040,6 +3045,147 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- 🎼 PARTITURA (static/partituras.js) -->
+        <div class="editor-pane abc-pane" x-show="editor.tab === 'abc'" x-cloak>
+          <div class="abc-intro">
+            <p>Lo que un instrumento tiene que tocar: la intro del violín, el riff de la
+              trompeta, un puente… o la parte entera. Se escribe en <b>ABC</b> (texto) y
+              en <b>MCM Cantoral</b> sale como pentagrama dentro de la canción, en el tono
+              de cada uno. Quien toca ese instrumento la ve desplegada.</p>
+            <div class="abc-add" x-show="!abcForm">
+              <template x-for="pl in abcPlaces" :key="pl.v">
+                <button class="btn" @click="abcNew(pl.v)" :title="pl.help"
+                        x-text="'＋ ' + pl.label"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Las que ya hay -->
+          <template x-for="(b, i) in abcBlocks()" :key="b.start + '-' + b.label">
+            <div class="abc-card" x-show="!abcForm || abcForm.edit !== i">
+              <div class="abc-card-head">
+                <strong x-text="'🎼 ' + (b.label || 'Partitura')"></strong>
+                <span class="abc-card-line" x-text="'línea ' + (b.start + 1)"></span>
+                <span class="flex1"></span>
+                <button class="btn-mini" @click="abcEdit(i)">✎ Editar</button>
+                <button class="btn-mini" @click="abcDelete(i)">✕ Borrar</button>
+              </div>
+              <div class="abc-staff" x-effect="editor.tab === 'abc' && abcPaint($el, b.abc)"></div>
+            </div>
+          </template>
+          <p class="abc-empty" x-show="!abcBlocks().length && !abcForm">
+            Esta canción aún no tiene partituras.</p>
+
+          <!-- Escribir / editar -->
+          <template x-if="abcForm">
+            <div class="abc-form">
+              <div class="abc-form-row">
+                <label>Instrumento
+                  <input type="text" list="abc-inst-list" x-model="abcForm.inst" placeholder="Violín" />
+                  <datalist id="abc-inst-list">
+                    <template x-for="ins in abcInstruments" :key="ins.word">
+                      <option :value="ins.word"></option>
+                    </template>
+                  </datalist>
+                </label>
+                <label>Dónde va
+                  <select x-model="abcForm.place">
+                    <option value="keep" :disabled="abcForm.edit === null" :hidden="abcForm.edit === null">Donde está</option>
+                    <option value="intro">Intro — antes de la letra</option>
+                    <option value="line">Puente — antes de la línea que elijas</option>
+                    <option value="outro">Final — al final de la canción</option>
+                    <option value="toda">Toda la canción — la parte entera, al final</option>
+                  </select>
+                </label>
+                <label x-show="abcForm.place === 'line'">Antes de la línea
+                  <select x-model.number="abcForm.line">
+                    <template x-for="l in abcLyricLines()" :key="l.idx">
+                      <option :value="l.idx" x-text="(l.idx + 1) + ' · ' + l.text"></option>
+                    </template>
+                  </select>
+                </label>
+                <label>Nombre (opcional)
+                  <input type="text" x-model="abcForm.name" :placeholder="abcPlaceLabel(Object.assign({}, abcForm, {name: ''}))" />
+                </label>
+              </div>
+              <div class="abc-form-grid">
+                <label class="abc-src">Partitura en ABC
+                  <textarea x-model="abcForm.src" rows="8" spellcheck="false"
+                            @keydown.ctrl.enter.prevent="abcSave()" @keydown.meta.enter.prevent="abcSave()"></textarea>
+                </label>
+                <div class="abc-preview">
+                  <div class="abc-preview-title">Así se verá
+                    <small x-text="'(' + (abcForm.inst || 'Partitura') + (abcPlaceLabel(abcForm) ? ' · ' + abcPlaceLabel(abcForm) : '') + ')'"></small>
+                  </div>
+                  <div class="abc-staff" x-effect="abcPaint($el, abcForm.src)"></div>
+                </div>
+              </div>
+              <!-- Teclado de piano → ABC (sin saber ABC) -->
+              <div class="abc-kb">
+                <div class="abc-kb-bar">
+                  <span class="abc-kb-lbl">🎹 Escribir tocando:</span>
+                  <template x-for="d in abcDurations" :key="d.title">
+                    <button type="button" class="btn-mini abc-dur" :class="{active: abcKb.dur === d.v}"
+                            @click="abcKb.dur = d.v" :title="d.title" x-text="d.label"></button>
+                  </template>
+                  <button type="button" class="btn-mini" @click="abcRest()" title="Un silencio de esa duración">𝄽 Silencio</button>
+                  <button type="button" class="btn-mini" @click="abcBar()" title="Fin de compás">| Compás</button>
+                  <button type="button" class="btn-mini" @click="abcUndoKey()" title="Quitar lo último">⌫</button>
+                  <span class="flex1"></span>
+                  <button type="button" class="btn-mini" @click="abcOctave(-1)" :disabled="abcKb.oct <= -2" title="Una octava más grave">− 8ª</button>
+                  <button type="button" class="btn-mini" @click="abcOctave(1)" :disabled="abcKb.oct >= 1" title="Una octava más aguda">+ 8ª</button>
+                </div>
+                <div class="abc-piano" :style="'--whites:' + abcPiano().whites">
+                  <template x-for="k in abcPiano().keys" :key="k.midi">
+                    <button type="button" class="abc-pk" :class="k.black ? 'black' : 'white'"
+                            :style="'--l:' + k.left" :data-midi="k.midi" @click="abcKey(k.midi)" :title="k.name"
+                            :aria-label="k.name"><span x-show="!k.black" x-text="k.name"></span></button>
+                  </template>
+                </div>
+                <small class="abc-kb-help">Elige la duración y toca las teclas: cada una se escribe al final
+                  del ABC, con la armadura de <code>K:</code> en cuenta. Para corregir, ⌫ o el texto.</small>
+              </div>
+              <p class="abc-error" x-show="abcForm.error" x-text="abcForm.error"></p>
+              <div class="abc-form-actions">
+                <button class="btn primary" @click="abcSave()">✓ Poner en la canción</button>
+                <button class="btn" @click="abcCancel()">Cancelar</button>
+                <small>Después, 💾 para guardar la canción.</small>
+              </div>
+            </div>
+          </template>
+
+          <!-- Mini tutorial -->
+          <details class="abc-help">
+            <summary>❓ Cómo se escribe en ABC (2 minutos)</summary>
+            <div class="abc-help-body">
+              <p>Una partitura ABC es texto. Arriba, la cabecera (<code>X:1</code>,
+                <code>L:1/8</code> = la nota sin número dura una corchea, <code>K:G</code> =
+                tonalidad); abajo, las notas. Si te olvidas de la cabecera, se pone sola con
+                el tono de la canción.</p>
+              <table>
+                <tr><td><code>C D E F G A B</code></td><td>do re mi fa sol la si</td></tr>
+                <tr><td><code>c d e … b</code> · <code>c'</code></td><td>una octava más aguda · y otra</td></tr>
+                <tr><td><code>C, D,</code></td><td>una octava más grave</td></tr>
+                <tr><td><code>d</code> <code>d2</code> <code>d4</code> <code>d8</code></td><td>corchea · negra · blanca · redonda (con <code>L:1/8</code>)</td></tr>
+                <tr><td><code>d/</code> <code>d3</code></td><td>semicorchea · negra con puntillo</td></tr>
+                <tr><td><code>^f</code> <code>_B</code> <code>=F</code></td><td>sostenido · bemol · becuadro</td></tr>
+                <tr><td><code>z2</code></td><td>silencio (de negra)</td></tr>
+                <tr><td><code>|</code> <code>|]</code> <code>:|</code></td><td>barra de compás · final · repetir</td></tr>
+                <tr><td><code>d2-d2</code> <code>(3abc</code></td><td>ligadura · tresillo</td></tr>
+                <tr><td><code>"G"B2</code></td><td>el acorde encima de la nota</td></tr>
+              </table>
+              <p>Ejemplos (tócalo para probarlo en el formulario):</p>
+              <template x-for="ex in abcExamples" :key="ex.title">
+                <button class="abc-example" @click="abcUseExample(ex)">
+                  <b x-text="ex.title"></b><code x-text="ex.abc.split('\n').pop()"></code>
+                </button>
+              </template>
+              <p>¿Lo tienes en PDF o en papel? De momento hay que pasarlo a ABC; más
+                adelante habrá teclado de piano y «tarárealo».</p>
+            </div>
+          </details>
         </div>
 
         <!-- DATOS EXTRA -->
@@ -3739,6 +3885,7 @@
      «npm run build:sheet-bundle»): la vista previa pinta igual que el móvil. -->
 <script src="mcm-sheet.js"></script>
 <script src="villancicos.js"></script>
+<script src="partituras.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

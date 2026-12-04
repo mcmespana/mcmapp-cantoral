@@ -263,6 +263,26 @@ acordes `[X]`.
 También se quita `{x_acordes_deducidos: …}`, una marca de trabajo del admin
 («esta estrofa lleva acordes deducidos de otra, revísala») que no es para la app.
 
+**Partituras** `{start_of_abc: Instrumento · Sitio}` … `{end_of_abc}` (riffs,
+intros, puentes o la parte entera de un instrumento, en ABC; se escriben en el
+admin, pestaña 🎼 Partitura). Mientras MCM App no las pinte
+(`chordpro.APP_ABC = False`), **se quitan de `content`** y la canción lleva el
+cuerpo entero en `contentMarkup`, que solo lee MCM Cantoral (igual que el
+marcado `<i>/<u>/<b>`). Ejemplo:
+
+```
+{start_of_abc: Violín · Intro}
+X:1
+L:1/8
+K:G
+B2 AG A2 GE | D4 G4 |]
+{end_of_abc}
+```
+
+La etiqueta es «Instrumento · Sitio» (Intro, Puente, Final, Toda la canción o
+lo que se escriba). Cuidado: una edición hecha desde MCM App (que ve `content`
+sin partituras) las borraría al aplicarla; con `APP_ABC = True` deja de pasar.
+
 ---
 
 ### 4.6 Cómo pinta la app el cuerpo (y cómo escribir un `.cho` que se lea bien)

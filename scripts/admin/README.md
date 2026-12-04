@@ -198,6 +198,26 @@ repos están uno al lado del otro) y commitearlo. Un test de la app comprueba
 que pinta byte a byte lo mismo que el WebView. Sin el fichero, la vista previa
 vuelve al render sencillo de antes.
 
+### 🎼 Partitura (pestaña del editor)
+
+Lo que un instrumento tiene que tocar —la intro del violín, el riff de la
+trompeta, un puente o la parte entera— escrito en **ABC** dentro del `.cho`
+(`{start_of_abc: Violín · Intro}` … `{end_of_abc}`). La pestaña lista las que
+hay, cada una pintada como pentagrama (abcjs, del CDN la primera vez), y con
+**＋ Intro / Puente / Final / Toda la canción** abre el formulario:
+instrumento, dónde va (en «Puente», antes de qué línea), el texto ABC con la
+vista previa al lado y un **mini tutorial** plegado con ejemplos. Si falta la
+cabecera (`X:`, `L:`, `K:`) se pone sola con el tono de la canción. **Sin
+saber ABC**: debajo hay un **teclado de piano** (dos octavas, ± 8ª): se elige
+la duración (semicorchea … redonda), se tocan las teclas y cada nota se
+escribe al final del ABC con la armadura de `K:` y las alteraciones del
+compás en cuenta (en Sol, el Fa♯ sale «F» y el Fa natural «=F»); también
+silencio, fin de compás y ⌫. Suena un pitido con cada tecla. El editor
+visual enseña el bloque tal cual y no lo toca; la vista previa «como en la
+app» pone en su sitio una línea «🎼 Violín · Intro (partitura)» mientras MCM
+App no las pinte (`chordpro.APP_ABC`). Código en `static/partituras.js`; tests
+de lo puro: `node scripts/admin/test_partituras.js`.
+
 ### Etiquetas (🏷)
 
 Etiquetas **libres y transversales** de las canciones: "viejunas", "domingo de

@@ -183,6 +183,9 @@ function app() {
   if (typeof villancicosMixin === 'function') {
     Object.defineProperties(base, Object.getOwnPropertyDescriptors(villancicosMixin()));
   }
+  if (typeof partiturasMixin === 'function') {
+    Object.defineProperties(base, Object.getOwnPropertyDescriptors(partiturasMixin()));
+  }
   return base;
 }
 
@@ -306,6 +309,7 @@ function appBase() {
     appPv: loadAppPreviewOptions(),
     appPvStrip: null,   // RegExp de directivas que no llegan a la app
     appPvMarkup: null,  // RegExp de <i>/<b>/<u> si la app aún no los pinta
+    appPvAbc: false,    // ¿la app ya pinta las partituras ABC? (cp.APP_ABC)
 
     // Editor
     editor: {
@@ -405,6 +409,7 @@ function appBase() {
         if (j && j.markupTags && !j.markup) {
           this.appPvMarkup = new RegExp('</?(?:' + j.markupTags.join('|') + ')>', 'gi');
         }
+        if (j) this.appPvAbc = !!j.abc;
       }).catch(() => {});
       this.$watch('appPv', (v) => {
         try { localStorage.appPreview = JSON.stringify(v); } catch (_) { /* privado */ }
@@ -4254,6 +4259,8 @@ function appBase() {
       const capo = get('capo');
       let body = this.appPvStrip ? cho.replace(this.appPvStrip, '') : cho;
       if (this.appPvMarkup) body = body.replace(this.appPvMarkup, '');
+      // Partituras: si la hoja de la app aún no las pinta, una línea en su sitio.
+      if (!this.appPvAbc) body = abcToPlaceholders(body);
       const o = this.appPv;
       return window.MCMSheet.render(body, {
         notation: o.notation,
@@ -4434,7 +4441,11 @@ function applyAiEdits(cho, edits) {
 
 function parseCho(content) {
   const lines = content.split('\n');
-  return lines.map(raw => {
+  // Las partituras ABC (pestaña 🎼) no son letra: el visual las enseña tal
+  // cual y no las toca (si no, «[CEG]» saldría como acorde).
+  const inAbc = typeof abcLineSet === 'function' ? abcLineSet(content) : new Set();
+  return lines.map((raw, i) => {
+    if (inAbc.has(i)) return { type: 'directive', raw };
     const t = raw.trim();
     if (t === '') return { type: 'blank', raw };
     if (/^\{soc\}$/i.test(t) || /^\{start_of_chorus\}$/i.test(t)) return { type: 'soc', raw };
