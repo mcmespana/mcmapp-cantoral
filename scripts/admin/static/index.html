@@ -3122,6 +3122,31 @@
                   <div class="abc-staff" x-effect="abcPaint($el, abcForm.src)"></div>
                 </div>
               </div>
+              <!-- Teclado de piano → ABC (sin saber ABC) -->
+              <div class="abc-kb">
+                <div class="abc-kb-bar">
+                  <span class="abc-kb-lbl">🎹 Escribir tocando:</span>
+                  <template x-for="d in abcDurations" :key="d.title">
+                    <button type="button" class="btn-mini abc-dur" :class="{active: abcKb.dur === d.v}"
+                            @click="abcKb.dur = d.v" :title="d.title" x-text="d.label"></button>
+                  </template>
+                  <button type="button" class="btn-mini" @click="abcRest()" title="Un silencio de esa duración">𝄽 Silencio</button>
+                  <button type="button" class="btn-mini" @click="abcBar()" title="Fin de compás">| Compás</button>
+                  <button type="button" class="btn-mini" @click="abcUndoKey()" title="Quitar lo último">⌫</button>
+                  <span class="flex1"></span>
+                  <button type="button" class="btn-mini" @click="abcOctave(-1)" :disabled="abcKb.oct <= -2" title="Una octava más grave">− 8ª</button>
+                  <button type="button" class="btn-mini" @click="abcOctave(1)" :disabled="abcKb.oct >= 1" title="Una octava más aguda">+ 8ª</button>
+                </div>
+                <div class="abc-piano" :style="'--whites:' + abcPiano().whites">
+                  <template x-for="k in abcPiano().keys" :key="k.midi">
+                    <button type="button" class="abc-pk" :class="k.black ? 'black' : 'white'"
+                            :style="'--l:' + k.left" :data-midi="k.midi" @click="abcKey(k.midi)" :title="k.name"
+                            :aria-label="k.name"><span x-show="!k.black" x-text="k.name"></span></button>
+                  </template>
+                </div>
+                <small class="abc-kb-help">Elige la duración y toca las teclas: cada una se escribe al final
+                  del ABC, con la armadura de <code>K:</code> en cuenta. Para corregir, ⌫ o el texto.</small>
+              </div>
               <p class="abc-error" x-show="abcForm.error" x-text="abcForm.error"></p>
               <div class="abc-form-actions">
                 <button class="btn primary" @click="abcSave()">✓ Poner en la canción</button>

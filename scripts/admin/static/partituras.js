@@ -218,6 +218,190 @@ const ABC_EXAMPLES = [
   },
 ];
 
+// ── Teclado de piano → ABC ──────────────────────────────────────────────
+// Para escribir sin saber ABC: se elige la duración y se tocan las teclas.
+// Cada tecla escribe su nota al final del ABC, ya con la armadura en cuenta
+// (en Sol, el Fa♯ se escribe «F»; el Fa natural, «=F») y con las
+// alteraciones que arrastra el compás.
+
+// Alteración de cada nota por la armadura: { F: 1, C: 1 } en Re.
+const SHARP_ORDER = 'FCGDAEB';
+const FLAT_ORDER = 'BEADGCF';
+const KEY_FIFTHS = {
+  C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7,
+  F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7,
+  Am: 0, Em: 1, Bm: 2, 'F#m': 3, 'C#m': 4, 'G#m': 5, 'D#m': 6, 'A#m': 7,
+  Dm: -1, Gm: -2, Cm: -3, Fm: -4, Bbm: -5, Ebm: -6, Abm: -7,
+};
+
+function abcHeaderValue(src, letter) {
+  const m = String(src || '').match(new RegExp('^' + letter + ':\\s*(.*)$', 'm'));
+  return m ? m[1].trim() : '';
+}
+
+// Quintas de la tonalidad del K: (0 si no se entiende).
+function abcKeyFifths(src) {
+  const k = abcHeaderValue(src, 'K');
+  const m = k.match(/^([A-G])([#b]?)\s*(m(?:in)?(?!aj)|maj|major)?/i);
+  if (!m) return 0;
+  const name = m[1].toUpperCase() + m[2] + (m[3] && /^m(in)?$/i.test(m[3]) ? 'm' : '');
+  return KEY_FIFTHS[name] || 0;
+}
+
+function abcKeySig(src) {
+  const f = abcKeyFifths(src);
+  const sig = {};
+  if (f > 0) for (let i = 0; i < f; i++) sig[SHARP_ORDER[i]] = 1;
+  if (f < 0) for (let i = 0; i < -f; i++) sig[FLAT_ORDER[i]] = -1;
+  return sig;
+}
+
+// La música (sin cabecera) del ABC.
+function abcMusic(src) {
+  return String(src || '').split('\n').filter((l) => !/^[A-Za-z]:/.test(l.trim())).join('\n');
+}
+
+// Las alteraciones escritas en el compás en curso (desde la última barra):
+// { 'F': 1, "c'": -1 } (por nota y octava, como manda ABC).
+function abcBarAccidentals(src) {
+  const music = abcMusic(src).replace(/"[^"]*"/g, '').replace(/![^!]*!/g, '');
+  const bar = music.slice(music.lastIndexOf('|') + 1);
+  const acc = {};
+  const rx = /(\^\^|\^|__|_|=)?([A-Ga-g])([,']*)/g;
+  let m;
+  while ((m = rx.exec(bar))) {
+    if (!m[1]) continue;
+    const v = { '^^': 2, '^': 1, '__': -2, _: -1, '=': 0 }[m[1]];
+    acc[m[2] + m[3]] = v;
+  }
+  return acc;
+}
+
+// La nota MIDI `midi` en ABC (sin duración). C4 (60) es «C»; C5, «c».
+function abcNoteFor(midi, src) {
+  const fifths = abcKeyFifths(src);
+  const sig = abcKeySig(src);
+  const bar = abcBarAccidentals(src);
+  const pc = ((midi % 12) + 12) % 12;
+  const WHITE = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
+  const SHARP = { 1: 'C', 3: 'D', 6: 'F', 8: 'G', 10: 'A' };
+  const FLAT = { 1: 'D', 3: 'E', 6: 'G', 8: 'A', 10: 'B' };
+  let letter;
+  let alt;
+  if (WHITE[pc]) {
+    letter = WHITE[pc];
+    alt = 0;
+    // En Fa♯ mayor y parecidas, «Mi♯»/«Si♯»… no: se escribe la blanca.
+  } else if (fifths < 0) {
+    letter = FLAT[pc];
+    alt = -1;
+  } else {
+    letter = SHARP[pc];
+    alt = 1;
+  }
+  // Octava de la LETRA (Si♯ = Do de arriba no se da: solo ♯ y ♭ simples).
+  const letterPc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter];
+  const octave = Math.round((midi - alt - letterPc) / 12) - 1; // C4 → 4
+  let name;
+  if (octave >= 5) name = letter.toLowerCase() + "'".repeat(octave - 5);
+  else name = letter + ','.repeat(Math.max(0, 4 - octave));
+  const current = name in bar ? bar[name] : sig[letter] || 0;
+  if (current === alt) return name;
+  return ({ 1: '^', '-1': '_', 0: '=' })[alt] + name;
+}
+
+// La unidad L: como fracción (1/8 si no hay).
+function abcUnit(src) {
+  const m = abcHeaderValue(src, 'L').match(/^(\d+)\s*\/\s*(\d+)/);
+  return m ? Number(m[1]) / Number(m[2]) : 1 / 8;
+}
+
+// Duración (en redondas: 1/4 = negra) → lo que va detrás de la nota.
+function abcDurToken(dur, src) {
+  const r = dur / abcUnit(src);
+  if (Math.abs(r - 1) < 1e-9) return '';
+  if (Math.abs(r - Math.round(r)) < 1e-9) return String(Math.round(r));
+  for (const d of [2, 4, 8, 16]) {
+    const n = r * d;
+    if (Math.abs(n - Math.round(n)) < 1e-9) {
+      const k = Math.round(n);
+      if (k === 1) return '/'.repeat(Math.log2(d));
+      return k + '/' + d;
+    }
+  }
+  return '';
+}
+
+// Añade una nota (o un silencio con midi = null) al final de la música.
+// Las de menos de una negra se juntan (corcheas unidas por su barra) hasta
+// completar el pulso; las demás van separadas.
+function abcAppendNote(src, midi, dur) {
+  const base = String(src || '').replace(/\s+$/, '');
+  const token = (midi == null ? 'z' : abcNoteFor(midi, base)) + abcDurToken(dur, base);
+  const lastLine = base.split('\n').pop();
+  const header = /^[A-Za-z]:/.test(lastLine.trim());
+  // ¿Lo de antes era una nota corta sin completar el pulso? Entonces junto.
+  const group = header ? '' : (lastLine.match(/[^\s|]*$/) || [''])[0];
+  const groupLen = abcGroupLength(group, base);
+  const glue = !header && group && dur < 1 / 4 && groupLen > 0 && groupLen < 1 / 4 - 1e-9;
+  const sep = header ? '\n' : glue ? '' : ' ';
+  return base + sep + token;
+}
+
+// Lo que dura un grupo de notas pegadas («B/A/G»), en redondas.
+function abcGroupLength(group, src) {
+  if (!group) return 0;
+  const unit = abcUnit(src);
+  let total = 0;
+  const rx = /(?:\^\^|\^|__|_|=)?([A-Ga-gz])[,']*(\d*)(\/*)(\d*)/g;
+  let m;
+  while ((m = rx.exec(group))) {
+    let len = m[2] ? Number(m[2]) : 1;
+    if (m[3]) len = len / (m[4] ? Number(m[4]) : Math.pow(2, m[3].length));
+    total += len * unit;
+  }
+  return total;
+}
+
+function abcAppendBar(src) {
+  const base = String(src || '').replace(/\s+$/, '');
+  if (/\|\]?$/.test(base)) return base;
+  return base + ' |';
+}
+
+// Quita lo último (una nota, un silencio o una barra).
+function abcUndoLast(src) {
+  const base = String(src || '').replace(/\s+$/, '');
+  const lastLine = base.split('\n').pop();
+  if (/^[A-Za-z]:/.test(lastLine.trim())) return base + '\n';
+  const out = base.replace(/(\|\]?|(?:\^\^|\^|__|_|=)?[A-Ga-gz][,']*\d*\/*\d*)$/, '').replace(/[ \t]+$/, '');
+  return /^[A-Za-z]:/.test(out.split('\n').pop().trim()) ? out + '\n' : out;
+}
+
+// Las teclas: dos octavas desde `firstMidi` (un Do). Las negras van encima,
+// en su sitio entre las blancas (`left` en anchos de blanca).
+const ES_NAMES = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
+function pianoKeys(firstMidi, octaves) {
+  const keys = [];
+  let white = 0;
+  for (let m = firstMidi; m < firstMidi + 12 * (octaves || 2); m++) {
+    const pc = m % 12;
+    const black = [1, 3, 6, 8, 10].includes(pc);
+    if (black) keys.push({ midi: m, black: true, left: white - 0.32, name: ES_NAMES[pc] });
+    else keys.push({ midi: m, black: false, left: white++, name: ES_NAMES[pc] + (pc === 0 ? Math.floor(m / 12) - 1 : '') });
+  }
+  return { keys, whites: white };
+}
+
+const ABC_DURATIONS = [
+  { v: 1 / 16, label: '𝅘𝅥𝅯', title: 'Semicorchea' },
+  { v: 1 / 8, label: '♪', title: 'Corchea' },
+  { v: 1 / 4, label: '♩', title: 'Negra' },
+  { v: 3 / 8, label: '♩.', title: 'Negra con puntillo' },
+  { v: 1 / 2, label: '𝅗𝅥', title: 'Blanca' },
+  { v: 1, label: '𝅝', title: 'Redonda' },
+];
+
 const ABCJS_URL = 'https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js';
 
 function partiturasMixin() {
@@ -228,6 +412,9 @@ function partiturasMixin() {
     // El formulario: null = cerrado; si no, lo que se está escribiendo.
     abcForm: null,
     abcjsState: 'idle', // idle | loading | ready | error
+    // Teclado de piano: duración elegida (en redondas) y octava (0 = Do4).
+    abcDurations: ABC_DURATIONS,
+    abcKb: { dur: 1 / 4, oct: 0 },
 
     abcBlocks() {
       return parseAbcBlocks(this.editor.content);
@@ -324,6 +511,50 @@ function partiturasMixin() {
       this.abcForm.src = ex.abc;
     },
 
+    // ── Teclado de piano ──
+    abcPiano() {
+      return pianoKeys(60 + 12 * this.abcKb.oct, 2);
+    },
+    abcKey(midi) {
+      if (!this.abcForm) return;
+      this.abcForm.src = abcAppendNote(this.abcForm.src, midi, this.abcKb.dur);
+      this.abcForm.error = '';
+      this.abcBeep(midi);
+    },
+    abcRest() {
+      if (this.abcForm) this.abcForm.src = abcAppendNote(this.abcForm.src, null, this.abcKb.dur);
+    },
+    abcBar() {
+      if (this.abcForm) this.abcForm.src = abcAppendBar(this.abcForm.src);
+    },
+    abcUndoKey() {
+      if (this.abcForm) this.abcForm.src = abcUndoLast(this.abcForm.src);
+    },
+    abcOctave(d) {
+      this.abcKb.oct = Math.max(-2, Math.min(1, this.abcKb.oct + d));
+    },
+    // Un pitido corto con la nota (WebAudio; sin nada que descargar).
+    abcBeep(midi) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this._abcAudio = this._abcAudio || new AC();
+        const ctx = this._abcAudio;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+        const t = ctx.currentTime;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.3, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.5);
+      } catch (e) { /* sin sonido no pasa nada */ }
+    },
+
     // abcjs se carga la primera vez que hace falta (como Alpine, del CDN).
     ensureAbcjs() {
       if (window.ABCJS) { this.abcjsState = 'ready'; return Promise.resolve(); }
@@ -378,5 +609,13 @@ if (typeof module !== 'undefined') {
     abcLyricLines,
     abcLineSet,
     ABC_EXAMPLES,
+    abcKeySig,
+    abcBarAccidentals,
+    abcNoteFor,
+    abcDurToken,
+    abcAppendNote,
+    abcAppendBar,
+    abcUndoLast,
+    pianoKeys,
   };
 }

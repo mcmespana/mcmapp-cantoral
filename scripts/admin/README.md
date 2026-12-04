@@ -207,7 +207,12 @@ hay, cada una pintada como pentagrama (abcjs, del CDN la primera vez), y con
 **＋ Intro / Puente / Final / Toda la canción** abre el formulario:
 instrumento, dónde va (en «Puente», antes de qué línea), el texto ABC con la
 vista previa al lado y un **mini tutorial** plegado con ejemplos. Si falta la
-cabecera (`X:`, `L:`, `K:`) se pone sola con el tono de la canción. El editor
+cabecera (`X:`, `L:`, `K:`) se pone sola con el tono de la canción. **Sin
+saber ABC**: debajo hay un **teclado de piano** (dos octavas, ± 8ª): se elige
+la duración (semicorchea … redonda), se tocan las teclas y cada nota se
+escribe al final del ABC con la armadura de `K:` y las alteraciones del
+compás en cuenta (en Sol, el Fa♯ sale «F» y el Fa natural «=F»); también
+silencio, fin de compás y ⌫. Suena un pitido con cada tecla. El editor
 visual enseña el bloque tal cual y no lo toca; la vista previa «como en la
 app» pone en su sitio una línea «🎼 Violín · Intro (partitura)» mientras MCM
 App no las pinte (`chordpro.APP_ABC`). Código en `static/partituras.js`; tests

@@ -67,6 +67,57 @@ const tests = {
       assert.strictEqual(p.normalizeAbc(ex.abc, 'C'), ex.abc, ex.title);
     }
   },
+  'teclado: la armadura y las alteraciones del compás'() {
+    const G = 'X:1\nL:1/8\nK:G\n';
+    assert.deepStrictEqual(p.abcKeySig(G), { F: 1 });
+    assert.strictEqual(p.abcNoteFor(66, G), 'F'); // Fa♯ en Sol: sin ♯
+    assert.strictEqual(p.abcNoteFor(65, G), '=F'); // Fa natural
+    assert.strictEqual(p.abcNoteFor(65, G + '=F2 '), 'F'); // ya natural en el compás
+    assert.strictEqual(p.abcNoteFor(66, G + '=F2 '), '^F'); // y vuelta a ♯
+    assert.strictEqual(p.abcNoteFor(66, G + '=F2 |'), 'F'); // compás nuevo
+    const F = 'X:1\nL:1/8\nK:F\n';
+    assert.strictEqual(p.abcNoteFor(70, F), 'B'); // Si♭ en Fa
+    assert.strictEqual(p.abcNoteFor(61, F), '_D'); // en tonos con ♭, las negras con ♭
+    assert.strictEqual(p.abcNoteFor(61, 'X:1\nK:Am\n'), '^C');
+  },
+  'teclado: octavas como en ABC (Do4 = C, Do5 = c)'() {
+    const C = 'X:1\nK:C\n';
+    assert.deepStrictEqual(
+      [48, 60, 72, 84].map((m) => p.abcNoteFor(m, C)),
+      ['C,', 'C', 'c', "c'"],
+    );
+  },
+  'teclado: duraciones según L:'() {
+    const L8 = 'X:1\nL:1/8\nK:C\n';
+    assert.deepStrictEqual(
+      [1 / 16, 1 / 8, 1 / 4, 3 / 8, 1 / 2, 1].map((d) => p.abcDurToken(d, L8)),
+      ['/', '', '2', '3', '4', '8'],
+    );
+    assert.strictEqual(p.abcDurToken(3 / 8, 'X:1\nL:1/4\nK:C\n'), '3/2');
+  },
+  'teclado: escribe al final, junta las corcheas por pulso, compás y ⌫'() {
+    let x = 'X:1\nL:1/8\nK:G\n';
+    for (const [m, d] of [[67, 1 / 8], [69, 1 / 8], [71, 1 / 8], [72, 1 / 8], [74, 1 / 4]]) {
+      x = p.abcAppendNote(x, m, d);
+    }
+    x = p.abcAppendBar(x);
+    x = p.abcAppendNote(x, null, 1 / 2);
+    assert.strictEqual(x, 'X:1\nL:1/8\nK:G\nGA Bc d2 | z4');
+    x = p.abcUndoLast(x);
+    assert.strictEqual(x, 'X:1\nL:1/8\nK:G\nGA Bc d2 |');
+    assert.strictEqual(p.abcAppendBar(x), x); // no dos barras seguidas
+    assert.strictEqual(p.abcUndoLast('X:1\nK:C\nC'), 'X:1\nK:C\n');
+    // Lo que escribe el teclado es ABC que se lee igual.
+    assert.strictEqual(p.normalizeAbc(x, 'G'), x);
+  },
+  'teclado: dos octavas, con las negras en su sitio'() {
+    const { keys, whites } = p.pianoKeys(60, 2);
+    assert.strictEqual(keys.length, 24);
+    assert.strictEqual(whites, 14);
+    assert.strictEqual(keys[0].name, 'Do4');
+    const cs = keys.find((k) => k.midi === 61);
+    assert.ok(cs.black && cs.left > 0 && cs.left < 1);
+  },
 };
 
 let n = 0;
