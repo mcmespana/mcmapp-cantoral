@@ -302,6 +302,26 @@ def test_content_markup_solo_si_hay_marcado():
         assert "<i>" not in cp.content_for_app(con)
     assert cp.content_markup(sin) == ""
 
+ABC_CHO = ("{title: X}\n{key: G}\n\n{start_of_abc: Violín · Intro}\nX:1\nL:1/8\nK:G\n"
+           "d2 dB c2 cA | B4 G4 |]\n{end_of_abc}\n[G]Hoy es Navidad\n")
+
+def test_partituras_abc_solo_en_content_markup():
+    assert cp.has_abc(ABC_CHO)
+    assert cp.strip_abc(ABC_CHO) == "{title: X}\n{key: G}\n\n[G]Hoy es Navidad\n"
+    if not cp.APP_ABC:
+        # MCM App no lo ve; MCM Cantoral sí, entero.
+        assert "abc" not in cp.content_for_app(ABC_CHO)
+        assert "{start_of_abc: Violín · Intro}" in cp.content_markup(ABC_CHO)
+        assert "d2 dB c2 cA" in cp.content_markup(ABC_CHO)
+    # Dos bloques seguidos: cada uno se quita entero, nada de en medio.
+    dos = ABC_CHO.replace("[G]Hoy", "{start_of_abc: Flauta}\nX:1\nK:D\nabc|]\n{end_of_abc}\n[G]Hoy")
+    assert cp.strip_abc(dos).endswith("\n\n[G]Hoy es Navidad\n")
+
+def test_sync_compara_sin_partituras():
+    seen_by_app = cp.content_for_app(ABC_CHO)
+    if not cp.APP_ABC:
+        assert not sync.content_conflict({"contentOld": seen_by_app}, ABC_CHO)
+
 def test_sync_compara_sin_marcado():
     original = "{title: X}\n\nHoy <i>es</i> Navidad\n"
     seen_by_app = cp.content_for_app(original)

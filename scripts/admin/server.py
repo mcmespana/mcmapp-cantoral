@@ -1130,6 +1130,10 @@ def api_app_preview_config():
         # los pinta (cp.APP_MARKUP), igual que crear_songs_json.py.
         "markup": cp.APP_MARKUP,
         "markupTags": list(cp.MARKUP_TAGS),
+        # Partituras ABC: mientras MCM App no las pinte (cp.APP_ABC), la vista
+        # previa enseña en su sitio una línea «🎼 Violín · Intro» (las pinta la
+        # pestaña 🎼 Partitura).
+        "abc": cp.APP_ABC,
         "sheet": sheet.exists(),
     })
 

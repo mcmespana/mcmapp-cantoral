@@ -190,6 +190,9 @@ def _norm_body(text: str) -> str:
         # La app recibió el cuerpo sin <i>/<b>/<u>: comparar sin ellos, o
         # cualquier edición de una canción con marcado saldría como conflicto.
         t = cp.strip_markup(t)
+    if not cp.APP_ABC:
+        # Igual con las partituras (van solo en `contentMarkup`).
+        t = cp.strip_abc(t)
     lines = [ln.rstrip() for ln in t.split("\n")]
     while lines and lines[-1] == "":
         lines.pop()
