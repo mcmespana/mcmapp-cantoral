@@ -2671,13 +2671,33 @@
                 <template x-if="ln.type === 'arr'">
                   <div class="ed-arr-line">
                     <template x-if="ln._editing">
-                      <input class="ed-arr-input" type="text" x-model="ln.text"
-                             x-init="$nextTick(() => { $el.focus(); $el.select(); })"
-                             @keydown.enter.prevent="commitArrEdit(idx)"
-                             @keydown.escape.prevent="commitArrEdit(idx)"
-                             @blur="commitArrEdit(idx)"
-                             @mousedown.stop @click.stop
-                             placeholder="texto del arreglo…">
+                      <div class="ed-arr-edit">
+                        <input class="ed-arr-input" type="text" x-model="ln.text"
+                               x-init="$nextTick(() => { $el.focus(); $el.select(); })"
+                               @keydown.enter.prevent="commitArrEdit(idx)"
+                               @keydown.escape.prevent="commitArrEdit(idx)"
+                               @blur="commitArrEdit(idx)"
+                               @mousedown.stop @click.stop
+                               placeholder="texto del arreglo…">
+                        <!-- Quién empieza / tiene solo / cierra: la app lo pinta
+                             como 🎺 / 🎸 junto al título (docs/CAMPOS_CANCIONES.md §4.3.1).
+                             mousedown.prevent: que el input no pierda el foco. -->
+                        <div class="ed-arr-presets" @mousedown.prevent.stop @click.stop>
+                          <template x-for="k in arrLeadKinds" :key="k.v">
+                            <button type="button" class="btn-mini"
+                                    :class="{primary: arrLead(ln.text).kind === k.v}"
+                                    @click="setArrLeadKind(idx, k.v)"
+                                    :title="k.help" x-text="k.label"></button>
+                          </template>
+                          <span class="ed-arr-presets-sep">·</span>
+                          <template x-for="i in arrLeadInsts" :key="i.word">
+                            <button type="button" class="btn-mini"
+                                    :class="{primary: arrLead(ln.text).insts.includes(i.word)}"
+                                    @click="toggleArrLeadInst(idx, i.word)"
+                                    x-text="i.emoji + ' ' + i.word"></button>
+                          </template>
+                        </div>
+                      </div>
                     </template>
                     <template x-if="!ln._editing">
                       <div class="ed-arr-view" @dblclick.stop="startArrEdit(idx)">
@@ -3336,6 +3356,13 @@
               se borra.</li>
             <li><strong>Mover:</strong> con los botones <kbd>▲</kbd>/<kbd>▼</kbd>
               del propio arreglo lo subes o bajas línea a línea.</li>
+            <li><strong>Quién empieza, quién tiene solo y quién cierra:</strong> al
+              editar un arreglo salen unos botones: <em>Intro</em>, <em>Solo</em> u
+              <em>Outro</em> y los instrumentos (🎸 guitarra, 🎺 trompeta…). Escriben
+              <code>{arr: Intro: trompeta}</code>, <code>{arr: Solo: guitarra}</code>…
+              y MCM Cantoral lo enseña con su emoji bajo el título en la Lista
+              (🎺 al principio si empieza, 🎸 al final si tiene solo o cierra).
+              Pon el de la intro <strong>antes de la primera línea de letra</strong>.</li>
           </ul>
           <h3>Copiar patrón de acordes entre estrofas</h3>
           <ol>

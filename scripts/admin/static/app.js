@@ -320,6 +320,25 @@ function appBase() {
     },
     visualAddMode: false,
     arrMode: false,
+    // Botones rápidos del arreglo: quién empieza / tiene solo / cierra. Las
+    // palabras son las que reconoce MCM Cantoral (utils/songLeads.ts).
+    arrLeadKinds: [
+      { v: 'Intro', label: '▶ Intro', help: 'Empieza con este instrumento (va antes de la letra)' },
+      { v: 'Solo', label: '★ Solo', help: 'Tiene un solo de este instrumento' },
+      { v: 'Outro', label: '■ Outro', help: 'Cierra con este instrumento' },
+    ],
+    arrLeadInsts: [
+      { word: 'guitarra', emoji: '🎸' },
+      { word: 'piano', emoji: '🎹' },
+      { word: 'trompeta', emoji: '🎺' },
+      { word: 'flauta', emoji: '🎺' },
+      { word: 'saxo', emoji: '🎺' },
+      { word: 'violín', emoji: '🎻' },
+      { word: 'chelo', emoji: '🎻' },
+      { word: 'bajo', emoji: '' },
+      { word: 'batería', emoji: '🥁' },
+      { word: 'cajón', emoji: '🥁' },
+    ],
     // Densidad del documento visual. Los acordes se posicionan midiendo los
     // caracteres ya renderizados, así que cambiar tamaños es seguro siempre que
     // se vuelva a llamar a layoutChords() después.
@@ -2638,6 +2657,36 @@ function appBase() {
     // Botón al vuelo: inserta un arreglo JUSTO ENCIMA de la línea `idx`.
     insertArrAbove(idx) {
       this._spawnArrLine(idx);
+    },
+    // «Intro: trompeta, flauta» → { kind: 'Intro', insts: ['trompeta','flauta'] }.
+    // Sin «Intro/Solo/Outro:» delante, kind es '' y no se reconocen instrumentos.
+    arrLead(text) {
+      const m = /^\s*(intro|solo|outro)\s*:?\s*(.*)$/i.exec(text || '');
+      if (!m) return { kind: '', insts: [], rest: (text || '').trim() };
+      const kind = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+      const insts = m[2].split(/\s*(?:,|\sy\s|\+)\s*/).map((w) => w.trim()).filter(Boolean);
+      return { kind, insts, rest: '' };
+    },
+    _setArrLead(idx, kind, insts, rest) {
+      const ln = this.editor.parsed[idx];
+      if (!ln || ln.type !== 'arr') return;
+      const list = insts.length ? insts.join(', ') : rest;
+      ln.text = kind + ':' + (list ? ' ' + list : '');
+    },
+    setArrLeadKind(idx, kind) {
+      const ln = this.editor.parsed[idx];
+      if (!ln) return;
+      const cur = this.arrLead(ln.text);
+      this._setArrLead(idx, kind, cur.insts, cur.rest);
+    },
+    toggleArrLeadInst(idx, word) {
+      const ln = this.editor.parsed[idx];
+      if (!ln) return;
+      const cur = this.arrLead(ln.text);
+      const has = cur.insts.includes(word);
+      const insts = has ? cur.insts.filter((w) => w !== word) : [...cur.insts, word];
+      // Sin tipo elegido, lo normal es la intro (el 🎺 del papel).
+      this._setArrLead(idx, cur.kind || 'Intro', insts, '');
     },
     startArrEdit(idx) {
       const ln = this.editor.parsed[idx];
