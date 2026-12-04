@@ -215,6 +215,32 @@ un arreglo o indicación de interpretación sobre ese punto de la canción
   que la app debe reconocer las líneas `{arr: ...}` y darles un estilo propio
   (distinto de la letra y del comentario).
 
+#### 4.3.1 Quién empieza, quién tiene solo y quién cierra
+
+El 🎺 / 🎸 que se apuntaba junto al título en la hoja de papel. Es **de la
+canción** (como un arreglo) y se escribe con un `{arr:}` normal:
+
+```chordpro
+{title: Feliz Navidad}
+{arr: Intro: trompeta}          ← antes de la primera línea de letra = empieza
+[D]Feliz Navi[G]dad...
+{arr: Solo: guitarra}           ← solo en medio
+{arr: Outro: piano, violín}     ← cierra
+```
+
+- Tipos: `Intro` (o «empieza»), `Solo` (o «punteo», «instrumental») y `Outro`
+  (o «cierre», «coda»). Un `Solo` **antes** de la letra cuenta como intro.
+- Instrumentos que se reconocen: guitarra, punteo, requinto, ukelele · bajo ·
+  batería, cajón, percusión, pandereta · piano, teclado, órgano, sinte ·
+  trompeta, flauta, saxo, clarinete, trombón, viento · violín, viola, chelo,
+  cuerda. Las **voces no** («solo voces» quiere decir *sin instrumentos*).
+- En el editor visual del admin, al editar un arreglo salen botones
+  *Intro / Solo / Outro* + instrumento que lo escriben así.
+- MCM Cantoral lo lee de aquí (`utils/songLeads.ts`) y lo pinta bajo el título
+  en la Lista: quien empieza al principio de la línea y los solos y quien
+  cierra al final (`🎺 SOL · C/3 … 🎸`). Cada músico puede añadir los suyos
+  como apunte en su aparato, sin tocar el `.cho`.
+
 ### 4.4 Comentarios
 - `{comment: ...}` — comentario/indicación visible. **Se queda en `content`.**
   Se usa también para marcadores de revisión: `{comment: TO DO: PENDIENTE REVISIÓN ACORDES}`.
