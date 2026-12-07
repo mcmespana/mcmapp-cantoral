@@ -47,6 +47,17 @@ Tabla con todas las canciones del repo. Cada fila lleva badges:
 
 Filtros: por categoría, por TO DO, por "solo manuales", buscador.
 
+**Orden** (desplegable de la barra o pulsando en la cabecera **#**, **Título**,
+**Autor** o **Categoría**; otra vez en la misma, al revés):
+- 📂 **Por categoría** (por defecto): en el orden del índice, con una fila de
+  cabecera por categoría (pulsándola se filtra esa) y dentro por número.
+- 🔢 **Por número**: todos los 1, luego los 2… (a igual número, por categoría).
+- 🔤 **Por título** (A–Z sin mirar tildes) y 👤 **por autor** (sin autor, al
+  final).
+
+Se recuerda en el navegador. Código en `static/catalogo_orden.js`; tests:
+`node scripts/admin/test_catalogo_orden.js`.
+
 **Acciones masivas**: marca varias con su checkbox y la barra de arriba permite
 poner o quitar el estado de revisión en bloque, y **mover todas a otra
 categoría** de una vez. Al mover, los números se reparten sobre la marcha (sin

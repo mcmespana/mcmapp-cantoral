@@ -209,6 +209,10 @@ function appBase() {
     mediaFilter: '',        // '' | 'no_youtube' | 'no_audio' | 'no_media' | 'any_media'
     tagFilter: '',          // '' | '__none__' | '__any__' | <slug>
     onlyInRepoFilter: false,
+    // Orden del catálogo (static/catalogo_orden.js); se recuerda en el navegador.
+    catalogSort: localStorage.catalogSort || 'category',
+    catalogSortDir: localStorage.catalogSortDir === '-1' ? -1 : 1,
+    catalogSorts: CATALOG_SORTS,
     selectedCatalogPaths: new Set(),
     bulkMoveCategory: '',         // categoría destino para mover en bloque
     bulkMoving: false,
@@ -684,7 +688,25 @@ function appBase() {
                                 || t.includes(q))
         );
       }
-      return list;
+      return sortCatalogRows(list, this.catalogSort, this.catalogSortDir,
+                             (this.data.categories || []).map(c => c.letter));
+    },
+    // Las filas de la tabla, en grupos: uno por categoría (con su cabecera) al
+    // ordenar por categoría sin filtrar una; si no, uno solo.
+    catalogGroups() {
+      return groupCatalogRows(this.filteredRepoSongs(), this.catalogSort, this.categoryFilter);
+    },
+    // Elegir orden; pulsar otra vez la misma columna le da la vuelta.
+    setCatalogSort(mode, toggle = false) {
+      if (toggle && this.catalogSort === mode) this.catalogSortDir = -this.catalogSortDir;
+      else { this.catalogSort = mode; this.catalogSortDir = 1; }
+      try {
+        localStorage.catalogSort = this.catalogSort;
+        localStorage.catalogSortDir = String(this.catalogSortDir);
+      } catch (_) { /* privado */ }
+    },
+    catalogSortMark(mode) {
+      return this.catalogSort === mode ? (this.catalogSortDir === 1 ? ' ▲' : ' ▼') : '';
     },
 
     // ─────────── Import view ───────────

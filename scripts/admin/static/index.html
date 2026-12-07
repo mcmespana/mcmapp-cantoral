@@ -291,6 +291,15 @@
           <option :value="t.slug" x-text="(t.emoji ? t.emoji + ' ' : '') + t.label + ' (' + t.count + ')'"></option>
         </template>
       </select>
+      <select class="status-filter-select" title="Orden de la lista (también pulsando en #, Título, Autor o Categoría)"
+              :value="catalogSort" @change="setCatalogSort($event.target.value)">
+        <template x-for="o in catalogSorts" :key="o.v">
+          <option :value="o.v" :selected="o.v === catalogSort" x-text="o.label"></option>
+        </template>
+      </select>
+      <button type="button" class="btn-mini" @click="setCatalogSort(catalogSort, true)"
+              :title="catalogSortDir === 1 ? 'Ascendente: pulsa para darle la vuelta' : 'Descendente: pulsa para darle la vuelta'"
+              x-text="catalogSortDir === 1 ? '▲ Ascendente' : '▼ Descendente'"></button>
       <label><input type="checkbox" x-model="onlyInRepoFilter" /> Solo manuales</label>
       <button @click="search=''; statusFilter=''; mediaFilter=''; tagFilter=''; onlyInRepoFilter=false; categoryFilter=''; clearCatalogSelect()">Limpiar</button>
       <span class="count" x-text="filteredRepoSongs().length + ' canciones'"></span>
@@ -389,18 +398,26 @@
           <th style="width:28px"><input type="checkbox"
             :checked="selectedCatalogPaths.size > 0 && filteredRepoSongs().every(r => selectedCatalogPaths.has(r.path))"
             @change="$event.target.checked ? selectAllCatalog() : clearCatalogSelect()" /></th>
-          <th style="width:36px">#</th>
-          <th>Título</th>
-          <th>Autor</th>
+          <th style="width:44px" class="th-sort" @click="setCatalogSort('number', true)" title="Ordenar por número">#<span x-text="catalogSortMark('number')"></span></th>
+          <th class="th-sort" @click="setCatalogSort('title', true)" title="Ordenar por título">Título<span x-text="catalogSortMark('title')"></span></th>
+          <th class="th-sort" @click="setCatalogSort('artist', true)" title="Ordenar por autor">Autor<span x-text="catalogSortMark('artist')"></span></th>
           <th style="width:46px">Tono</th>
-          <th style="width:90px">Categoría</th>
+          <th style="width:100px" class="th-sort" @click="setCatalogSort('category', true)" title="Ordenar por categoría">Categoría<span x-text="catalogSortMark('category')"></span></th>
           <th style="width:110px" title="Vídeos, audios y enlaces de la canción">🎬 Enlaces</th>
           <th style="width:130px">Estado revisión</th>
           <th class="acciones-col">Acciones</th>
         </tr>
       </thead>
+      <template x-for="g in catalogGroups()" :key="g.key">
       <tbody>
-        <template x-for="r in filteredRepoSongs()" :key="r.path">
+        <tr class="cat-group-row" x-show="g.letter">
+          <td colspan="9">
+            <a href="#" @click.prevent="categoryFilter = g.letter" title="Ver solo esta categoría"
+               x-text="categoryName(g.letter)"></a>
+            <span class="muted small" x-text="'· ' + g.rows.length"></span>
+          </td>
+        </tr>
+        <template x-for="r in g.rows" :key="r.path">
           <tr :class="{'selected-row': selectedCatalogPaths.has(r.path)}">
             <td><input type="checkbox" :checked="selectedCatalogPaths.has(r.path)" @change="toggleCatalogSelect(r.path)" /></td>
             <td style="color:var(--fg-3);font-size:11px" x-text="r.number"></td>
@@ -453,6 +470,7 @@
           </tr>
         </template>
       </tbody>
+      </template>
     </table>
   </section>
 
@@ -3923,6 +3941,7 @@
 <script src="mcm-sheet.js"></script>
 <script src="villancicos.js"></script>
 <script src="partituras.js"></script>
+<script src="catalogo_orden.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
