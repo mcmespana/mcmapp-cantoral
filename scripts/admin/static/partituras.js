@@ -417,6 +417,50 @@ const ABC_DURATIONS = [
   { v: 1, label: '𝅝', title: 'Redonda' },
 ];
 
+// Las figuras, dibujadas: 𝅝 𝅗𝅥 𝅘𝅥𝅯 (U+1D100…) salen como «?» en iOS y en
+// muchos Android, que es donde se abre el admin desde el móvil.
+function abcNoteSvg(v) {
+  const plain = { 1: 1, 0.5: 2, 0.25: 4, 0.125: 8, 0.0625: 16 };
+  let fig = plain[v];
+  let dotted = false;
+  if (!fig && plain[v / 1.5]) { fig = plain[v / 1.5]; dotted = true; }
+  fig = fig || 4;
+  const w = dotted ? 28 : 22;
+  const hollow = fig <= 2;
+  const head = '<ellipse cx="9" cy="25" rx="' + (fig === 1 ? 7.2 : 6.2) + '" ry="4.4"'
+    + (fig === 1 ? '' : ' transform="rotate(-22 9 25)"')
+    + (hollow ? ' fill="none" stroke="currentColor" stroke-width="2.2"' : ' fill="currentColor"') + '/>';
+  const stem = fig === 1 ? '' : '<line x1="14.6" y1="23.6" x2="14.6" y2="3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+  const flags = fig === 8 ? 1 : fig === 16 ? 2 : 0;
+  let fl = '';
+  for (let i = 0; i < flags; i++) {
+    fl += '<path d="M14.6 ' + (3 + i * 6) + ' c1 4 7 5 5.6 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  }
+  const dot = dotted ? '<circle cx="22" cy="26" r="2" fill="currentColor"/>' : '';
+  return '<svg width="' + Math.round(22 * w / 32) + '" height="22" viewBox="0 0 ' + w + ' 32" aria-hidden="true">'
+    + head + stem + fl + dot + '</svg>';
+}
+
+// Lo que suena al darle a ▶: las notas que da abcjs (`tune.setUpAudio()`:
+// altura MIDI, inicio y duración en redondas) pasadas a segundos. Un
+// triángulo con envolvente, como en MCM Cantoral (`utils/abcParts.ts`):
+// para aprender el riff, no para que suene bonito.
+function abcPlayNotes(audio, opts) {
+  const o = opts || {};
+  const whole = (240 / ((audio && audio.tempo) || 90)) * (o.slow ? 1.6 : 1);
+  const out = [];
+  ((audio && audio.tracks) || []).forEach((tr) => tr.forEach((ev) => {
+    if (ev.cmd !== 'note' || ev.pitch == null) return;
+    out.push({
+      freq: 440 * Math.pow(2, (ev.pitch + (o.tr || 0) - 69) / 12),
+      on: ev.start * whole,
+      dur: Math.max(0.06, ev.duration * whole * 0.92),
+      vol: Math.min(1, (ev.volume || 80) / 127) * 0.35,
+    });
+  }));
+  return out;
+}
+
 const ABCJS_URL = 'https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js';
 
 function partiturasMixin() {
@@ -430,6 +474,10 @@ function partiturasMixin() {
     // Teclado de piano: duración elegida (en redondas) y octava (0 = Do4).
     abcDurations: ABC_DURATIONS,
     abcKb: { dur: 1 / 4, oct: 0 },
+    abcNoteSvg,
+    // ▶ Escuchar: qué está sonando ('form' o 'b<i>') y si va despacio.
+    abcPlaying: null,
+    abcSlow: false,
 
     abcBlocks() {
       return parseAbcBlocks(this.editor.content);
@@ -467,6 +515,7 @@ function partiturasMixin() {
       this.ensureAbcjs();
     },
     abcCancel() {
+      this.abcStop();
       this.abcForm = null;
     },
     abcPlaceLabel(f) {
@@ -502,6 +551,7 @@ function partiturasMixin() {
       } else {
         next = placeAbcBlock(next, label, src, f.place, f.line);
       }
+      this.abcStop();
       if (next === before) { this.abcForm = null; return; }
       this.recordUndo(before);
       this.applyEditorContent(next);
@@ -548,13 +598,78 @@ function partiturasMixin() {
     abcOctave(d) {
       this.abcKb.oct = Math.max(-2, Math.min(1, this.abcKb.oct + d));
     },
+    abcAudioCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      // Con el móvil en silencio también (Safari 17+): es música, no un aviso.
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
+      this._abcAudio = this._abcAudio || new AC();
+      if (this._abcAudio.resume) this._abcAudio.resume();
+      return this._abcAudio;
+    },
+    // ▶ Escuchar la partitura (la del formulario o una de la lista).
+    abcPlay(key, src) {
+      if (this.abcPlaying === key) { this.abcStop(); return; }
+      this.abcStop();
+      this.ensureAbcjs().then(() => {
+        if (!window.ABCJS) {
+          this.announce('🎼 No se pudo cargar abcjs (¿sin internet?): no puede sonar');
+          return;
+        }
+        const text = normalizeAbc(src, this.editor.meta.key);
+        let audio = null;
+        try {
+          const tune = window.ABCJS.renderAbc('*', text)[0];
+          audio = tune && tune.setUpAudio && tune.setUpAudio(/^Q:/m.test(text) ? {} : { qpm: 90 });
+        } catch (e) { audio = null; }
+        const notes = abcPlayNotes(audio, { slow: this.abcSlow });
+        const ctx = notes.length && this.abcAudioCtx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + 0.08;
+        let end = 0;
+        this._abcNodes = notes.map((n) => {
+          const on = t0 + n.on;
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.value = n.freq;
+          g.gain.setValueAtTime(0, on);
+          g.gain.linearRampToValueAtTime(n.vol, on + 0.015);
+          g.gain.setValueAtTime(n.vol, on + n.dur * 0.7);
+          g.gain.linearRampToValueAtTime(0, on + n.dur);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(on);
+          o.stop(on + n.dur + 0.02);
+          end = Math.max(end, on + n.dur);
+          return o;
+        });
+        this.abcPlaying = key;
+        this._abcTimer = setTimeout(() => this.abcStop(), (end - ctx.currentTime) * 1000 + 150);
+      });
+    },
+    abcStop() {
+      (this._abcNodes || []).forEach((n) => { try { n.stop(); } catch (e) { /* ya parado */ } });
+      this._abcNodes = [];
+      if (this._abcTimer) { clearTimeout(this._abcTimer); this._abcTimer = null; }
+      this.abcPlaying = null;
+    },
+    abcToggleSlow() {
+      this.abcSlow = !this.abcSlow;
+      const playing = this.abcPlaying;
+      if (!playing) return;
+      // Vuelve a empezar al nuevo tempo.
+      const src = playing === 'form'
+        ? (this.abcForm && this.abcForm.src)
+        : (this.abcBlocks()[Number(playing.slice(1))] || {}).abc;
+      this.abcStop();
+      if (src) this.abcPlay(playing, src);
+    },
     // Un pitido corto con la nota (WebAudio; sin nada que descargar).
     abcBeep(midi) {
       try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        this._abcAudio = this._abcAudio || new AC();
-        const ctx = this._abcAudio;
+        const ctx = this.abcAudioCtx();
+        if (!ctx) return;
         const o = ctx.createOscillator();
         const g = ctx.createGain();
         o.type = 'triangle';
@@ -632,5 +747,7 @@ if (typeof module !== 'undefined') {
     abcAppendBar,
     abcUndoLast,
     pianoKeys,
+    abcNoteSvg,
+    abcPlayNotes,
   };
 }

@@ -3069,6 +3069,8 @@
                 <strong x-text="'🎼 ' + (b.label || 'Partitura')"></strong>
                 <span class="abc-card-line" x-text="'línea ' + (b.start + 1)"></span>
                 <span class="flex1"></span>
+                <button class="btn-mini" @click="abcPlay('b' + i, b.abc)" :aria-pressed="abcPlaying === 'b' + i"
+                        x-text="abcPlaying === 'b' + i ? '■ Parar' : '▶ Escuchar'"></button>
                 <button class="btn-mini" @click="abcEdit(i)">✎ Editar</button>
                 <button class="btn-mini" @click="abcDelete(i)">✕ Borrar</button>
               </div>
@@ -3118,6 +3120,11 @@
                 <div class="abc-preview">
                   <div class="abc-preview-title">Así se verá
                     <small x-text="'(' + (abcForm.inst || 'Partitura') + (abcPlaceLabel(abcForm) ? ' · ' + abcPlaceLabel(abcForm) : '') + ')'"></small>
+                    <span class="flex1"></span>
+                    <button type="button" class="btn-mini" @click="abcPlay('form', abcForm.src)" :aria-pressed="abcPlaying === 'form'"
+                            x-text="abcPlaying === 'form' ? '■ Parar' : '▶ Escuchar'"></button>
+                    <button type="button" class="btn-mini" :class="{active: abcSlow}" @click="abcToggleSlow()"
+                            :aria-pressed="abcSlow" title="Más despacio, para aprenderlo">🐢 Despacio</button>
                   </div>
                   <div class="abc-staff" x-effect="abcPaint($el, abcForm.src)"></div>
                 </div>
@@ -3128,7 +3135,7 @@
                   <span class="abc-kb-lbl">🎹 Escribir tocando:</span>
                   <template x-for="d in abcDurations" :key="d.title">
                     <button type="button" class="btn-mini abc-dur" :class="{active: abcKb.dur === d.v}"
-                            @click="abcKb.dur = d.v" :title="d.title" x-text="d.label"></button>
+                            @click="abcKb.dur = d.v" :title="d.title" :aria-label="d.title" x-html="abcNoteSvg(d.v)"></button>
                   </template>
                   <button type="button" class="btn-mini" @click="abcRest()" title="Un silencio de esa duración">𝄽 Silencio</button>
                   <button type="button" class="btn-mini" @click="abcBar()" title="Fin de compás">| Compás</button>

@@ -212,11 +212,24 @@ saber ABC**: debajo hay un **teclado de piano** (dos octavas, ± 8ª): se elige
 la duración (semicorchea … redonda), se tocan las teclas y cada nota se
 escribe al final del ABC con la armadura de `K:` y las alteraciones del
 compás en cuenta (en Sol, el Fa♯ sale «F» y el Fa natural «=F»); también
-silencio, fin de compás y ⌫. Suena un pitido con cada tecla. El editor
+silencio, fin de compás y ⌫. Las figuras de duración van dibujadas (SVG):
+los caracteres musicales de Unicode salían como «?» en iOS. Suena un pitido
+con cada tecla, y **▶ Escuchar** toca la partitura entera (en cada una de la
+lista y en la vista previa del formulario; **🐢 Despacio** la toca más lenta
+para aprenderla): las notas las da abcjs (`tune.setUpAudio()`) y suenan con
+WebAudio, sin soundfont ni nada que descargar (`abcPlayNotes`). En Safari 17+
+suena también con el móvil en silencio (`navigator.audioSession`). El editor
 visual enseña el bloque tal cual y no lo toca; la vista previa «como en la
 app» pone en su sitio una línea «🎼 Violín · Intro (partitura)» mientras MCM
 App no las pinte (`chordpro.APP_ABC`). Código en `static/partituras.js`; tests
 de lo puro: `node scripts/admin/test_partituras.js`.
+
+**Pendiente (lo hacemos luego):** importar una partitura de un programa de
+partituras estándar —**MusicXML** (`.musicxml`/`.mxl`, lo exportan MuseScore,
+Finale, Sibelius, Dorico, Noteflight…) o MIDI— y convertirla a ABC para el
+bloque. La idea: subir el fichero en esta pestaña, elegir el instrumento (la
+parte) y los compases, y que salga el ABC en el formulario para revisarlo
+antes de poner. Hay conversores libres de MusicXML a ABC (`xml2abc`).
 
 ### Etiquetas (🏷)
 

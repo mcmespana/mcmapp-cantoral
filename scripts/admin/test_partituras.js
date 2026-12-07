@@ -123,6 +123,38 @@ const tests = {
     const cs = keys.find((k) => k.midi === 61);
     assert.ok(cs.black && cs.left > 0 && cs.left < 1);
   },
+  'escuchar: las notas de abcjs pasan a segundos (y despacio, más largas)'() {
+    // Lo que da `tune.setUpAudio()` de abcjs: inicio y duración en redondas.
+    const audio = {
+      tempo: 120,
+      tracks: [[
+        { cmd: 'program', instrument: 0 },
+        { cmd: 'note', pitch: 69, start: 0, duration: 0.25, volume: 80 },
+        { cmd: 'note', pitch: 81, start: 0.25, duration: 0.5, volume: 127 },
+        { cmd: 'note', pitch: null, start: 0.75, duration: 0.25 },
+      ]],
+    };
+    const notes = p.abcPlayNotes(audio);
+    assert.strictEqual(notes.length, 2);
+    assert.strictEqual(notes[0].freq, 440);
+    assert.strictEqual(notes[1].freq, 880);
+    // Negra a 120: medio segundo; la blanca empieza al medio segundo.
+    assert.strictEqual(notes[1].on, 0.5);
+    assert.ok(Math.abs(notes[0].dur - 0.46) < 1e-9);
+    assert.ok(notes[1].vol <= 0.35);
+    const slow = p.abcPlayNotes(audio, { slow: true });
+    assert.ok(slow[1].on > notes[1].on);
+    assert.deepStrictEqual(p.abcPlayNotes(null), []);
+  },
+  'figuras dibujadas, no caracteres que iOS no tiene'() {
+    for (const v of [1 / 16, 1 / 8, 1 / 4, 3 / 8, 1 / 2, 1]) {
+      const svg = p.abcNoteSvg(v);
+      assert.ok(svg.startsWith('<svg') && !/[\u{1D100}-\u{1D1FF}]/u.test(svg));
+    }
+    assert.ok(p.abcNoteSvg(3 / 8).includes('<circle')); // puntillo
+    assert.ok(p.abcNoteSvg(1 / 2).includes('fill="none"')); // blanca hueca
+    assert.ok(!p.abcNoteSvg(1).includes('<line')); // redonda sin plica
+  },
 };
 
 let n = 0;
