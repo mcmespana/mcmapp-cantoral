@@ -4,6 +4,12 @@
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas}
 {subcategoria: clasicos}
 
+{start_of_abc: Trompeta · Intro}
+X:1
+L:1/8
+K:G
+FE DB Bc cd B |]
+{end_of_abc}
 {c: Intro musical 🎺}
 [G] [C] [D] [G] [Em] [C] [D] [G]
 
@@ -33,3 +39,5 @@ I wanna wish you a [C]Merry Christmas
 from the [D]bottom of my hear[G]t (x2)
 
 {chorus}
+{comment: }
+{comment: }
