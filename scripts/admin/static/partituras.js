@@ -360,7 +360,25 @@ function abcAppendNote(src, midi, dur) {
   const groupLen = abcGroupLength(group, base);
   const glue = !header && group && dur < 1 / 4 && groupLen > 0 && groupLen < 1 / 4 - 1e-9;
   const sep = header ? '\n' : glue ? '' : ' ';
-  return base + sep + token;
+  const out = base + sep + token;
+  // Compás completo: la barra va sola (como en MCM Cantoral, `abcCompose.ts`).
+  // Sin barras, abcjs no puede repartir la partitura en renglones.
+  const meter = abcMeter(out);
+  return meter && abcBarSoFar(out) >= meter - 1e-9 ? out + ' |' : out;
+}
+
+// Lo que dura un compás en redondas (M:3/4 → 0,75); 0 si no hay M:.
+function abcMeter(src) {
+  const m = abcHeaderValue(src, 'M');
+  if (m === 'C' || m === 'C|') return 1;
+  const f = m.match(/^(\d+)\s*\/\s*(\d+)/);
+  return f ? Number(f[1]) / Number(f[2]) : 0;
+}
+
+// Lo que llevamos del compás en curso (desde la última barra), en redondas.
+function abcBarSoFar(src) {
+  const music = abcMusic(src).replace(/"[^"]*"/g, '').replace(/![^!]*!/g, '');
+  return abcGroupLength(music.slice(music.lastIndexOf('|') + 1), src);
 }
 
 // Lo que dura un grupo de notas pegadas («B/A/G»), en redondas.
@@ -386,7 +404,14 @@ function abcAppendBar(src) {
 
 // Quita lo último (una nota, un silencio o una barra).
 function abcUndoLast(src) {
-  const base = String(src || '').replace(/\s+$/, '');
+  let base = String(src || '').replace(/\s+$/, '');
+  // Una barra que cierra un compás completo la puso el teclado: ⌫ quita la
+  // nota con ella (una puesta a mano a medio compás se quita sola).
+  if (/[^|\]\s]\s*\|$/.test(base)) {
+    const before = base.replace(/\s*\|$/, '');
+    const meter = abcMeter(base);
+    if (meter && abcBarSoFar(before) >= meter - 1e-9) base = before;
+  }
   const lastLine = base.split('\n').pop();
   if (/^[A-Za-z]:/.test(lastLine.trim())) return base + '\n';
   const out = base.replace(/(\|\]?|(?:\^\^|\^|__|_|=)?[A-Ga-gz][,']*\d*\/*\d*)$/, '').replace(/[ \t]+$/, '');
@@ -441,6 +466,20 @@ function abcNoteSvg(v) {
     + head + stem + fl + dot + '</svg>';
 }
 
+// El nombre de una parte de MusicXML → el instrumento del bloque: «Trumpet in
+// B♭» → «Trompeta»; si no se reconoce, el nombre tal cual.
+const PART_WORDS = [
+  [/trump|tromp/i, 'Trompeta'], [/flaut|flute/i, 'Flauta'], [/sax/i, 'Saxo'],
+  [/clarin/i, 'Clarinete'], [/trombo/i, 'Trombón'], [/viol[ií]n|violin/i, 'Violín'],
+  [/viola/i, 'Viola'], [/cello|chelo/i, 'Chelo'], [/piano|teclado|keyboard/i, 'Piano'],
+  [/guit/i, 'Guitarra'], [/bajo|bass/i, 'Bajo'], [/voz|voice|vocal|soprano|alto|tenor/i, 'Voz'],
+];
+function abcInstFromPart(name) {
+  const n = String(name || '').trim();
+  const hit = PART_WORDS.find(([rx]) => rx.test(n));
+  return hit ? hit[1] : (n || 'Partitura');
+}
+
 // Lo que suena al darle a ▶: las notas que da abcjs (`tune.setUpAudio()`:
 // altura MIDI, inicio y duración en redondas) pasadas a segundos. Un
 // triángulo con envolvente, como en MCM Cantoral (`utils/abcParts.ts`):
@@ -478,6 +517,9 @@ function partiturasMixin() {
     // ▶ Escuchar: qué está sonando ('form' o 'b<i>') y si va despacio.
     abcPlaying: null,
     abcSlow: false,
+    // 📥 MusicXML: el fichero subido (para volver a pedir otra parte u otros
+    // compases sin subirlo otra vez) y lo que devolvió el servidor.
+    abcImport: null, // { file, title, parts, part, first, last, busy, error }
 
     abcBlocks() {
       return parseAbcBlocks(this.editor.content);
@@ -492,7 +534,7 @@ function partiturasMixin() {
         place: place || 'intro',
         name: '',
         line: (this.abcLyricLines()[0] || { idx: 0 }).idx,
-        src: 'X:1\nL:1/8\nK:' + abcKeyFromSong(this.editor.meta.key) + '\n',
+        src: 'X:1\nM:4/4\nL:1/8\nK:' + abcKeyFromSong(this.editor.meta.key) + '\n',
         error: '',
       };
       this.ensureAbcjs();
@@ -514,9 +556,68 @@ function partiturasMixin() {
       };
       this.ensureAbcjs();
     },
+    // Compases por renglón según el hueco: 2 en un móvil, 3 en tablet, 4 en grande.
+    abcWrap(el) {
+      const w = (el && el.clientWidth) || 600;
+      return { minSpacing: 1.8, maxSpacing: 2.7, preferredMeasuresPerLine: w < 480 ? 2 : w < 800 ? 3 : 4 };
+    },
     abcCancel() {
       this.abcStop();
       this.abcForm = null;
+      this.abcImport = null;
+    },
+    // ── 📥 Importar de un programa de partituras (MusicXML) ──
+    // Desde la lista: abre el formulario y el selector de fichero de una vez.
+    abcImportStart() {
+      if (!this.abcForm) this.abcNew('intro');
+      this.$nextTick(() => {
+        const input = document.getElementById('abc-musicxml-file');
+        if (input) input.click();
+      });
+    },
+    async abcImportFile(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (ev && ev.target) ev.target.value = '';
+      if (!file) return;
+      this.abcImport = { file, title: '', parts: [], part: '', first: 1, last: 1, busy: false, error: '' };
+      await this.abcImportFetch(true);
+    },
+    async abcImportFetch(fresh) {
+      const im = this.abcImport;
+      if (!im || !this.abcForm) return;
+      im.busy = true;
+      im.error = '';
+      const fd = new FormData();
+      fd.append('file', im.file);
+      if (!fresh) {
+        fd.append('part', im.part);
+        fd.append('first', String(im.first));
+        fd.append('last', String(im.last));
+      }
+      try {
+        const r = await fetch('/api/abc/musicxml', { method: 'POST', body: fd });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        Object.assign(im, { title: j.title, parts: j.parts, part: j.part, first: j.first, last: j.last });
+        this.abcForm.src = j.abc;
+        this.abcForm.error = '';
+        // El instrumento, de la parte (solo en una partitura nueva).
+        const p = j.parts.find((x) => x.id === j.part);
+        if (fresh && p && this.abcForm.edit === null) this.abcForm.inst = abcInstFromPart(p.name);
+      } catch (e) {
+        im.error = String(e && e.message || e);
+      } finally {
+        im.busy = false;
+      }
+    },
+    abcImportPart() {
+      const im = this.abcImport;
+      const p = im && im.parts.find((x) => x.id === im.part);
+      if (!p) return;
+      im.first = 1;
+      im.last = p.measures;
+      if (this.abcForm.edit === null) this.abcForm.inst = abcInstFromPart(p.name);
+      this.abcImportFetch(false);
     },
     abcPlaceLabel(f) {
       if (f.name && f.name.trim()) return f.name.trim();
@@ -712,6 +813,8 @@ function partiturasMixin() {
         try {
           const out = window.ABCJS.renderAbc(el, text || 'X:1\nK:C\n', {
             responsive: 'resize',
+            staffwidth: Math.max(240, (el.clientWidth || 600) - 12),
+            wrap: this.abcWrap(el),
             add_classes: true,
             paddingtop: 0,
             paddingbottom: 0,
@@ -749,5 +852,6 @@ if (typeof module !== 'undefined') {
     pianoKeys,
     abcNoteSvg,
     abcPlayNotes,
+    abcInstFromPart,
   };
 }

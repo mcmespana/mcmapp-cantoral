@@ -115,6 +115,25 @@ const tests = {
     // Lo que escribe el teclado es ABC que se lee igual.
     assert.strictEqual(p.normalizeAbc(x, 'G'), x);
   },
+  'teclado: con M:, la barra se pone sola al completar el compás'() {
+    let x = 'X:1\nM:4/4\nL:1/8\nK:F\n';
+    for (let i = 0; i < 10; i++) x = p.abcAppendNote(x, 72, 1 / 8);
+    assert.strictEqual(x, 'X:1\nM:4/4\nL:1/8\nK:F\ncc cc cc cc | cc');
+    x = p.abcUndoLast(p.abcUndoLast(x));
+    assert.strictEqual(x, 'X:1\nM:4/4\nL:1/8\nK:F\ncc cc cc cc |');
+    // ⌫ quita la barra que puso el teclado junto con su nota.
+    assert.strictEqual(p.abcUndoLast(x), 'X:1\nM:4/4\nL:1/8\nK:F\ncc cc cc c');
+    let w = 'X:1\nM:3/4\nL:1/8\nK:C\n';
+    for (let i = 0; i < 4; i++) w = p.abcAppendNote(w, 60, 1 / 4);
+    assert.strictEqual(w, 'X:1\nM:3/4\nL:1/8\nK:C\nC2 C2 C2 | C2');
+  },
+  'importar MusicXML: el instrumento sale del nombre de la parte'() {
+    assert.strictEqual(p.abcInstFromPart('Trumpet in B♭'), 'Trompeta');
+    assert.strictEqual(p.abcInstFromPart('Flauta 1'), 'Flauta');
+    assert.strictEqual(p.abcInstFromPart('Alto Sax'), 'Saxo');
+    assert.strictEqual(p.abcInstFromPart('Ukelele'), 'Ukelele');
+    assert.strictEqual(p.abcInstFromPart(''), 'Partitura');
+  },
   'teclado: dos octavas, con las negras en su sitio'() {
     const { keys, whites } = p.pianoKeys(60, 2);
     assert.strictEqual(keys.length, 24);

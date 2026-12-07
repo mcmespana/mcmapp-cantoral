@@ -3059,6 +3059,8 @@
                 <button class="btn" @click="abcNew(pl.v)" :title="pl.help"
                         x-text="'＋ ' + pl.label"></button>
               </template>
+              <button class="btn" @click="abcImportStart()"
+                      title="Un MusicXML (.musicxml, .xml o .mxl) exportado de MuseScore, Finale, Sibelius, Dorico, Noteflight…">📥 De MuseScore / Finale…</button>
             </div>
           </div>
 
@@ -3083,6 +3085,34 @@
           <!-- Escribir / editar -->
           <template x-if="abcForm">
             <div class="abc-form">
+              <!-- 📥 Importar de un programa de partituras (MusicXML) -->
+              <div class="abc-import">
+                <label class="btn-mini abc-import-pick">📥 Importar MusicXML…
+                  <input type="file" id="abc-musicxml-file" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"
+                         @change="abcImportFile($event)" hidden />
+                </label>
+                <span class="abc-import-help" x-show="!abcImport">De MuseScore, Finale, Sibelius, Dorico… «Exportar → MusicXML». Sale escrita tal cual (la trompeta en Si♭, en Si♭).</span>
+                <template x-if="abcImport">
+                  <span class="abc-import-row">
+                    <b x-text="abcImport.title || abcImport.file.name"></b>
+                    <label x-show="abcImport.parts.length > 1">Parte
+                      <select x-model="abcImport.part" @change="abcImportPart()">
+                        <template x-for="p in abcImport.parts" :key="p.id">
+                          <option :value="p.id" x-text="p.name + ' (' + p.measures + ' c.)'"></option>
+                        </template>
+                      </select>
+                    </label>
+                    <label>Compases
+                      <input type="number" min="1" x-model.number="abcImport.first" class="abc-import-num" />
+                      a
+                      <input type="number" min="1" x-model.number="abcImport.last" class="abc-import-num" />
+                    </label>
+                    <button type="button" class="btn-mini" @click="abcImportFetch(false)" :disabled="abcImport.busy">↻ Aplicar</button>
+                    <span x-show="abcImport.busy">Leyendo…</span>
+                  </span>
+                </template>
+                <p class="abc-error" x-show="abcImport && abcImport.error" x-text="abcImport && abcImport.error"></p>
+              </div>
               <div class="abc-form-row">
                 <label>Instrumento
                   <input type="text" list="abc-inst-list" x-model="abcForm.inst" placeholder="Violín" />

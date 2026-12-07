@@ -224,12 +224,30 @@ app» pone en su sitio una línea «🎼 Violín · Intro (partitura)» mientras
 App no las pinte (`chordpro.APP_ABC`). Código en `static/partituras.js`; tests
 de lo puro: `node scripts/admin/test_partituras.js`.
 
-**Pendiente (lo hacemos luego):** importar una partitura de un programa de
-partituras estándar —**MusicXML** (`.musicxml`/`.mxl`, lo exportan MuseScore,
-Finale, Sibelius, Dorico, Noteflight…) o MIDI— y convertirla a ABC para el
-bloque. La idea: subir el fichero en esta pestaña, elegir el instrumento (la
-parte) y los compases, y que salga el ABC en el formulario para revisarlo
-antes de poner. Hay conversores libres de MusicXML a ABC (`xml2abc`).
+Una partitura nueva empieza en 4/4 (`M:4/4`) y el teclado **pone la barra de
+compás sola** al completarlo (⌫ la quita junto con su nota); con otro `M:`
+cuenta con ese. Los pentagramas se reparten en **compases por línea según el
+ancho** (2 en móvil, 3 en tablet, 4 en pantalla ancha, `abcWrap`), igual que
+en la app: por eso importa que el ABC tenga sus barras `|` bien puestas; si un
+«compás» lleva 18 corcheas, no hay por dónde partirlo y sale apelotonado.
+
+**📥 Importar de MuseScore / Finale / Sibelius…** (botón de la lista o
+«Importar MusicXML…» en el formulario): se sube el **MusicXML** que exporta
+cualquier programa de partituras (`.musicxml`, `.xml` o el comprimido `.mxl`;
+en MuseScore: Archivo → Exportar → MusicXML) y sale el ABC en el formulario
+para revisarlo y escucharlo antes de poner. Se elige la **parte**
+(instrumento; el nombre del bloque sale de ella: «Trumpet in B♭» → Trompeta) y
+los **compases** (desde/hasta, ↻ Aplicar), sin volver a subir el fichero. Se
+convierte: notas, silencios, puntillos, ligaduras, tresillos, alteraciones
+(según la armadura y el compás), cambios de armadura y de compás, tempo,
+repeticiones, dobles barras y el cifrado (`<harmony>` → `"D7/F#"`); las notas
+de adorno se saltan y de varias voces se coge la primera. Las notas salen
+**escritas tal cual** (la trompeta en Si♭ sigue en Si♭). **MIDI no**: no lleva
+compases ni alteraciones bien escritas; que lo abran en MuseScore y exporten
+MusicXML. No escribe nada: `POST /api/abc/musicxml` (multipart `file` y,
+opcionales, `part`, `first`, `last`, `voice`) → `{title, parts, part, first,
+last, abc}`. Código en `musicxml_import.py`; tests: `python
+scripts/admin/test_musicxml_import.py`.
 
 ### Etiquetas (🏷)
 

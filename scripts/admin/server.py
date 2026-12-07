@@ -69,6 +69,7 @@ import doceacordes_import as da  # noqa: E402
 import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directivas)
 import song_import as si  # noqa: E402  (canciones sueltas: texto pegado → .cho)
 import ai_review  # noqa: E402  (segunda mirada con Claude: señala, no reescribe)
+import musicxml_import as mxi  # noqa: E402  (🎼 MusicXML de MuseScore, Finale… → ABC)
 import song_reader as sr  # noqa: E402  (foto/PDF → canción, leída con Claude)
 import web_import as wi  # noqa: E402  (enlace → canción)
 import sincronizaCambiosDeFirebase as sync  # noqa: E402  (edición de la app → .cho)
@@ -1261,6 +1262,47 @@ def _read_uploaded_songs() -> dict:
         abort(400, str(e))
     except ai_review.ReviewError as e:
         abort(502, str(e))
+
+
+@app.route("/api/abc/musicxml", methods=["POST"])
+def api_abc_musicxml():
+    """🎼 Partitura: un MusicXML (`.musicxml`, `.xml` o `.mxl`, lo que exportan
+    MuseScore, Finale, Sibelius, Dorico…) → ABC para el bloque. No escribe nada.
+
+    multipart/form-data con `file` y, opcionales, `part` (id de la parte),
+    `first`/`last` (compases, desde 1) y `voice`. Devuelve {title, parts:
+    [{id, name, measures, voices}], part, first, last, abc}.
+    """
+    f = request.files.get("file")
+    if f is None:
+        abort(400, "Falta el fichero (MusicXML).")
+
+    def num(name):
+        v = (request.form.get(name) or "").strip()
+        return int(v) if v.isdigit() else None
+
+    try:
+        root = mxi.load(f.read(), f.filename or "")
+        parts = mxi.parts(root)
+        part = request.form.get("part") or (parts[0]["id"] if parts else None)
+        info = next((p for p in parts if p["id"] == part), None)
+        if info is None:
+            abort(400, f"No hay ninguna parte «{part}».")
+        first = num("first") or 1
+        last = num("last") or info["measures"]
+        last = max(1, min(last, info["measures"]))
+        first = max(1, min(first, last))
+        abc = mxi.to_abc(root, part, first, last, request.form.get("voice") or None)
+    except mxi.MusicXmlError as e:
+        abort(400, str(e))
+    return jsonify({
+        "title": mxi.title_of(root),
+        "parts": parts,
+        "part": part,
+        "first": first,
+        "last": last,
+        "abc": abc,
+    })
 
 
 @app.route("/api/song/read", methods=["POST"])
