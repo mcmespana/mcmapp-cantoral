@@ -22,11 +22,10 @@ from __future__ import annotations
 
 import io
 import posixpath
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Dict, List, Optional, Tuple
 
 MAX_BYTES = 8 * 1024 * 1024
 MEASURES_PER_LINE = 4
@@ -100,9 +99,9 @@ def _from_mxl(data: bytes) -> bytes:
 
 # ── Partes ─────────────────────────────────────────────────────────────────
 
-def parts(root: ET.Element) -> List[dict]:
+def parts(root: ET.Element) -> list[dict]:
     """Las partes (instrumentos): [{id, name, measures, voices}]."""
-    names: Dict[str, str] = {}
+    names: dict[str, str] = {}
     for sp in root.iter("score-part"):
         pid = sp.get("id", "")
         nm = (sp.findtext("part-name") or "").strip()
@@ -146,7 +145,7 @@ KIND = {
 }
 
 
-def key_alters(fifths: int) -> Dict[str, int]:
+def key_alters(fifths: int) -> dict[str, int]:
     """Alteración de cada nota en la armadura (fifths=1 → {'F': 1})."""
     alt = {s: 0 for s in "CDEFGAB"}
     if fifths > 0:
@@ -188,17 +187,17 @@ class _State:
     divisions: int = 1
     fifths: int = 0
     mode: str = "major"
-    beats: Optional[str] = None
-    tempo: Optional[int] = None
-    measure_acc: Dict[Tuple[str, int], int] = field(default_factory=dict)
+    beats: str | None = None
+    tempo: int | None = None
+    measure_acc: dict[tuple[str, int], int] = field(default_factory=dict)
 
 
 def to_abc(
     root: ET.Element,
-    part_id: Optional[str] = None,
+    part_id: str | None = None,
     first: int = 1,
-    last: Optional[int] = None,
-    voice: Optional[str] = None,
+    last: int | None = None,
+    voice: str | None = None,
     unit: Fraction = Fraction(1, 8),
 ) -> str:
     """La parte `part_id` (la primera si no se dice), compases `first`…`last`
@@ -221,8 +220,8 @@ def to_abc(
         voice = (v or "1").strip()
 
     st = _State()
-    header: Optional[Tuple[str, str, Optional[int]]] = None
-    bars: List[str] = []
+    header: tuple[str, str, int | None] | None = None
+    bars: list[str] = []
     for idx, m in enumerate(measures, start=1):
         inside = first <= idx <= last
         body, changes = _measure(m, st, voice, unit, emit=inside)
@@ -240,8 +239,8 @@ def to_abc(
     if tempo:
         lines.append(f"Q:1/4={tempo}")
     lines.append(f"K:{key}")
-    music: List[str] = []
-    row: List[str] = []
+    music: list[str] = []
+    row: list[str] = []
     for i, b in enumerate(bars):
         row.append(b)
         if len(row) == MEASURES_PER_LINE or i == len(bars) - 1:
@@ -257,15 +256,15 @@ def to_abc(
     return "\n".join(lines + [text])
 
 
-def _measure(m: ET.Element, st: _State, voice: str, unit: Fraction, emit: bool) -> Tuple[str, str]:
+def _measure(m: ET.Element, st: _State, voice: str, unit: Fraction, emit: bool) -> tuple[str, str]:
     """Un compás → (música con su barra final, cambios de armadura/compás al empezar)."""
     st.measure_acc = {}
     changes = ""
-    out: List[Tuple[str, Fraction]] = []
+    out: list[tuple[str, Fraction]] = []
     pending_chord = ""
     start_repeat = False
     end_bar = "|"
-    events: List[ET.Element] = list(m)
+    events: list[ET.Element] = list(m)
     i = 0
     while i < len(events):
         el = events[i]
@@ -349,7 +348,7 @@ def _harmony(el: ET.Element) -> str:
     return name
 
 
-def _notes(group: List[ET.Element], st: _State, voice: str, unit: Fraction) -> Tuple[str, Fraction]:
+def _notes(group: list[ET.Element], st: _State, voice: str, unit: Fraction) -> tuple[str, Fraction]:
     """Una nota, un silencio o un acorde de notas → (token ABC, lo que dura en
     negras de verdad); ('', 0) si no es de la voz."""
     none = ("", Fraction(0))
@@ -385,7 +384,7 @@ def _notes(group: List[ET.Element], st: _State, voice: str, unit: Fraction) -> T
             continue
         step = (p.findtext("step") or "C").strip().upper()
         octave = int((p.findtext("octave") or "4").strip())
-        alter = int(round(float((p.findtext("alter") or "0").strip())))
+        alter = round(float((p.findtext("alter") or "0").strip()))
         current = st.measure_acc.get((step, octave), key_alters(st.fifths)[step])
         acc = ""
         if alter != current:
@@ -400,7 +399,7 @@ def _notes(group: List[ET.Element], st: _State, voice: str, unit: Fraction) -> T
     return tuplet + core + length + ("-" if tie else ""), real
 
 
-def _beat(meter: Optional[str]) -> Fraction:
+def _beat(meter: str | None) -> Fraction:
     """El pulso en negras: 1 en 4/4 y 3/4; 1,5 (negra con puntillo) en 6/8,
     9/8 y 12/8; 2 en 2/2."""
     if meter in (None, "C"):
@@ -416,7 +415,7 @@ def _beat(meter: Optional[str]) -> Fraction:
     return Fraction(4, d)
 
 
-def _beam(tokens: List[Tuple[str, Fraction]], beat: Fraction) -> str:
+def _beam(tokens: list[tuple[str, Fraction]], beat: Fraction) -> str:
     """Las notas más cortas que una negra se escriben pegadas dentro de su
     pulso (así abcjs las une con su barra, «GA Bc»); lo demás, separado."""
     out = ""

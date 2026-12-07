@@ -13,7 +13,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import musicxml_import as mx  # noqa: E402
+import musicxml_import as mx
 
 
 def note(step, octave, dur, typ="quarter", alter=None, dot=False, extra=""):
@@ -178,7 +178,7 @@ def test_piezas_sueltas():
 def test_endpoint_del_admin():
     """/api/abc/musicxml con el cliente de pruebas de Flask (se salta sin Flask)."""
     try:
-        import server  # noqa: PLC0415
+        import server
     except ImportError:
         print("  (sin Flask: se salta el endpoint)")
         return
