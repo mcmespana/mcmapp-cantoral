@@ -676,6 +676,11 @@ table.songs tr.is-selected td { background: rgba(37, 99, 235, 0.12) !important; 
 .reorder-list .grip { color: var(--fg-3); cursor: grab; }
 .reorder-list .new-num { font-weight: 700; color: var(--accent); }
 .reorder-list .old-num { color: var(--fg-3); font-size: 11px; }
+.reorder-num { width: 58px; font-weight: 700; color: var(--accent); padding: 3px 4px; border: 1px solid var(--border);
+  border-radius: 4px; background: var(--bg); font-size: 13px; cursor: text; }
+.reorder-num:focus { border-color: var(--accent); outline: none; }
+.reorder-zero { margin-bottom: 0; border-left: 3px solid var(--accent); }
+.reorder-zero li { cursor: default; }
 .reorder-list .filename { color: var(--fg-3); font-family: monospace; font-size: 11px; text-align: right; }
 
 /* Editor overlay */
@@ -1405,6 +1410,14 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-add-head { display: flex; gap: 6px 12px; align-items: baseline; flex-wrap: wrap; }
 .vill-add-routes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .vill-end-hint { margin: 6px 0 0; }
+.vill-num-cell { white-space: nowrap; }
+.vill-num { width: 52px; padding: 3px 4px; border: 1px solid transparent; border-radius: 4px; background: transparent;
+  color: var(--fg-2); font-size: 13px; }
+.vill-num:hover, .vill-num:focus { border-color: var(--border-strong); background: var(--bg); color: var(--fg); outline: none; }
+.vill-num.warn { border-color: #ea580c; color: #ea580c; font-weight: 600; }
+.vill-to-end { margin-left: 2px; }
+.vill-misplaced { border-left: 4px solid #ea580c; }
+.vill-misplaced-item { display: inline; margin-right: 6px; }
 .vill-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
 .vill-chip { border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--fg); border-radius: 16px;
   padding: 5px 12px; cursor: pointer; font-size: 13px; }

@@ -304,6 +304,7 @@ function appBase() {
     // Reorder
     reorderCategory: '',
     reorderSlots: [],              // [{number, filename, title, gap: bool}]
+    reorderZero: [],               // las del nº 0 (especiales): [{filename, title, originalNumber}]
     reorderOriginal: '',
     reorderDragIdx: null,
 
@@ -1691,6 +1692,7 @@ function appBase() {
     async loadReorder() {
       if (!this.reorderCategory) {
         this.reorderSlots = [];
+        this.reorderZero = [];
         this.reorderOriginal = '';
         return;
       }
@@ -1706,12 +1708,16 @@ function appBase() {
           return {
             number: s.number,
             filename: s.filename,
-            title: info ? info.title : null,
+            title: info ? info.title : s.filename,
             originalNumber: info ? info.number : null,
+            dup: s.dup ?? null,
             gap: !s.filename,
           };
         });
-        this.reorderOriginal = JSON.stringify(this.reorderSlots.map(s => s.filename));
+        this.reorderZero = (j.zero || []).map(fn => ({
+          filename: fn, title: byFn[fn]?.title || fn, originalNumber: 0, gap: false,
+        }));
+        this.reorderOriginal = this.reorderSnapshot();
       } catch (e) {
         alert('No pude cargar slots: ' + e.message);
       }
@@ -1721,7 +1727,46 @@ function appBase() {
       // con '' y salía true: la pantalla decía que tenías cambios pendientes
       // recién entrar, sin haber tocado nada.
       if (!this.reorderCategory) return false;
-      return JSON.stringify((this.reorderSlots || []).map(s => s.filename)) !== this.reorderOriginal;
+      return this.reorderSnapshot() !== this.reorderOriginal;
+    },
+    reorderSnapshot() {
+      let slots = (this.reorderSlots || []).map(s => s.filename);
+      while (slots.length && slots[slots.length - 1] === null) slots.pop();   // huecos al final no cuentan
+      return JSON.stringify({ slots, zero: (this.reorderZero || []).map(s => s.filename) });
+    },
+    // «Ponerle un número y ya»: la canción va a ese número. Si es un hueco (o
+    // más allá del final) se queda ahí; si lo tiene otra, se intercambian. 0 =
+    // especiales (pueden ser varias).
+    reorderSetNumber(idx, value, input) {
+      const n = parseInt(value, 10);
+      if (isNaN(n) || n < 0 || n > 999 || n === idx + 1) { if (input) input.value = idx + 1; return; }
+      const gap = () => ({ number: null, filename: null, title: null, gap: true });
+      const arr = [...this.reorderSlots];
+      const item = arr[idx];
+      if (n === 0) {
+        arr[idx] = gap();
+        this.reorderZero = [...this.reorderZero, item];
+      } else {
+        while (arr.length < n) arr.push(gap());
+        const other = arr[n - 1];
+        arr[n - 1] = item;
+        arr[idx] = other;
+      }
+      this.reorderSlots = arr;
+    },
+    reorderZeroSetNumber(zi, value, input) {
+      const n = parseInt(value, 10);
+      if (isNaN(n) || n < 1 || n > 999) { if (input) input.value = 0; return; }
+      const gap = () => ({ number: null, filename: null, title: null, gap: true });
+      const arr = [...this.reorderSlots];
+      const zero = [...this.reorderZero];
+      const [item] = zero.splice(zi, 1);
+      while (arr.length < n) arr.push(gap());
+      const other = arr[n - 1];
+      arr[n - 1] = item;
+      if (other && !other.gap) zero.push(other);   // intercambio: la que estaba pasa al 0
+      this.reorderSlots = arr;
+      this.reorderZero = zero;
     },
     onReorderDrop(targetIdx) {
       if (this.reorderDragIdx == null || this.reorderDragIdx === targetIdx) return;
@@ -1755,6 +1800,7 @@ function appBase() {
           body: JSON.stringify({
             category: this.reorderCategory,
             order: this.reorderSlots.map(s => s.filename),  // null = hueco
+            zero: this.reorderZero.map(s => s.filename),     // las del 0 (especiales)
           }),
         });
         if (!r.ok) {
