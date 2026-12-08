@@ -5,13 +5,9 @@
 {subcategoria: clasicos}
 
 {start_of_abc: Trompeta · Intro}
-X:1
-L:1/8
-K:G
-FE DB Bc cd B |]
 {end_of_abc}
-{c: Intro musical 🎺}
-[G] [C] [D] [G] [Em] [C] [D] [G]
+{c: Intro musical 🎺 - Empieza trompeta y...}
+[C] [D] [G] [Em] [C] [D] [G]
 
 {soc}
 [G]Feliz Navi[C]dad, [D] feliz Navi[G]dad [Em] 
@@ -30,8 +26,10 @@ que lleve amor a todos [G]los hogares [Em]
 y que en el mundo no haya [C]más pesares
 y que [D]todos tengan [G]paz (x2)
 
-{arr: Capella}
+{arr: Capella y palmas 👏👏 | 👏}
 {chorus}
+{arr: Solo: trompeta I wanna Wish You}
+[C] [D] [G] [Em] [C] [D] [G]
 
 [G]I wannaa wish you a [C]Merry Christmas [D]  
 I wanna wish you a [G]Merry Christmas [Em] 
@@ -39,5 +37,3 @@ I wanna wish you a [C]Merry Christmas
 from the [D]bottom of my hear[G]t (x2)
 
 {chorus}
-{comment: }
-{comment: }
