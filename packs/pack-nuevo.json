@@ -1,0 +1,68 @@
+{
+  "title": "Pack nuevo",
+  "event": "Ensayo 1 - Villancicos Solidarios 2026 - Parte 1",
+  "date": "2026-12-08",
+  "targetMinutes": 120,
+  "items": [
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/dime_nino",
+      "title": "Dime Niño"
+    },
+    {
+      "song": "navidad/mi_navidad",
+      "title": "Mi Navidad"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero"
+    },
+    {
+      "song": "navidad/sonare",
+      "title": "Soñaré"
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella Noche sin Sueño"
+    },
+    {
+      "song": "navidad/vere_la_estrella",
+      "title": "Veré la Estrella"
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores"
+    },
+    {
+      "song": "navidad/burrito_sabanero",
+      "title": "Burrito Sabanero"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha Nacido"
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán"
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah"
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios Anduvo en Pañales"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    }
+  ]
+}
