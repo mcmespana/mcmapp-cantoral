@@ -4,6 +4,14 @@
 {capo: 1}
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas}
 {subcategoria: versiones}
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:E
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 |
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 |]
+{end_of_abc}
 {arr: Intro: trompeta - 1 rueda solo golpes + 2 ruedas normal}
 
 [Am] [F] [C] [G]
@@ -24,6 +32,15 @@ Que Dios [C]va a nacer esta noche dentro [G]de un portal
 [C] Canta conmigo porque [G]ya es Navidad
 
 {soc}
+{start_of_abc: Trompeta · Puente}
+X:1
+M:4/4
+L:1/8
+K:E
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 |
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 :|
+c3/2c/ z2 z4 | c3/2c/ z2 z4 |]
+{end_of_abc}
 [Am] [F] Las calles llenas de ale[C]gría,[G]
 Una ilusión por compar[Am]tir [F]
 El darnos siempre sin me[C]dida
@@ -90,6 +107,16 @@ Porque hoy es [G]Él quién vive en TI
 {eoc}
 
 {arr: Intrumental trompeta (lolololo) + presentación proyecto}
+
+{start_of_abc: Trompeta · Final}
+X:1
+M:4/4
+L:1/8
+K:E
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 |
+c2 G2 c G2 A- | A2 z G AB cd | e2 B2 e f2 d- | d2 z2 z4 :|
+c3/2c/ z2 z4 | c3/2c/ z2 z4 |]
+{end_of_abc}
 
 
 
