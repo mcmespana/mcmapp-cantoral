@@ -1066,7 +1066,12 @@ def _create_song(body: dict) -> Path:
     if isinstance(num, str) and num.strip().isdigit():
         num = int(num)
     if not (isinstance(num, int) and num > 0):
-        num = preferred_number(folder, None, set(reserved_numbers_for(cat_letter)))
+        if cat.get("indice_key") == villancicos_api.NAVIDAD:
+            # Navidad: los villancicos nuevos van al final (los huecos son del
+            # cantoral de 2008 y del Word por importar).
+            num = villancicos_api.end_number(sys.modules[__name__], folder)
+        else:
+            num = preferred_number(folder, None, set(reserved_numbers_for(cat_letter)))
     slug = d2c.slugify(d2c.pretty_title_case(title))
     fname = f"{num:02d}.{slug}.cho"
     fpath = folder / fname
@@ -2392,7 +2397,10 @@ def api_category_number_map():
 
     folder = SONGS_DIR / cat["folder"]
     used = used_numbers(folder)
-    reserved = reserved_numbers_for(letter)
+    at_end = cat.get("indice_key") == villancicos_api.NAVIDAD
+    # Navidad: lo apalabrado es el cantoral de 2008 y el Word de villancicos.
+    reserved = (villancicos_api.reserved_numbers(sys.modules[__name__], folder) if at_end
+                else reserved_numbers_for(letter))
     titles = {r["number"]: r["title"] for r in list_repo_songs(letter) if r.get("number")}
 
     top = max([upto] + list(used) + list(reserved))
@@ -2407,11 +2415,15 @@ def api_category_number_map():
             entries.append({"number": n, "state": "free", "title": ""})
 
     suggested = next((e["number"] for e in entries if e["state"] == "free"), top + 1)
+    if at_end:
+        # Navidad: lo propuesto es el final, no el primer hueco (ver villancicos_api.end_number).
+        suggested = villancicos_api.end_number(sys.modules[__name__], folder)
     return jsonify({
         "category": letter,
         "category_title": cat["title"],
         "numbers": entries,
         "suggested": suggested,
+        "suggested_at_end": at_end,
         "used_count": len(used),
         "reserved_count": len(reserved),
     })

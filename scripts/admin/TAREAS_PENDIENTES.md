@@ -45,7 +45,8 @@ que **no** se hicieron en esa iteración pero merecen la pena:
 
 Hecho: subcategorías, «también en», duración, importador del Word, lectura del
 cantoral de 2008 por páginas, packs con exportar/imprimir, prompt para la app
-(`docs/PROMPT_APP_NAVIDAD.md`). Falta:
+(`docs/PROMPT_APP_NAVIDAD.md`), **✨ Añadir villancico** (texto, enlace, foto/PDF
+o en blanco, siempre al final de la numeración). Falta:
 
 - **Cuando la app pinte `<i>`/`<u>`/`<b>`**: `APP_MARKUP = True` en
   `scripts/chordpro.py` (y regenerar `static/mcm-sheet.js` desde mcmapp).

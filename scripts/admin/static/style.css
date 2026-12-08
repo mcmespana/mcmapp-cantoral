@@ -1397,6 +1397,14 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-tabs button.active { background: var(--bg-2); border-color: var(--border); color: var(--fg); font-weight: 600;
   margin-bottom: -1px; }
 .vill-tab-n { font-size: 11px; color: var(--fg-3); font-weight: 400; margin-left: 4px; }
+.vill-tabs button.vill-tabs-add { margin: 0 0 4px auto; border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--accent); color: var(--accent-fg); font-weight: 600; padding: 6px 14px; }
+.vill-tabs button.vill-tabs-add:hover { filter: brightness(1.08); }
+.vill-add { background: var(--bg-2); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  border-radius: 6px; padding: 10px 12px; margin: 14px 0 0; }
+.vill-add-head { display: flex; gap: 6px 12px; align-items: baseline; flex-wrap: wrap; }
+.vill-add-routes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.vill-end-hint { margin: 6px 0 0; }
 .vill-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
 .vill-chip { border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--fg); border-radius: 16px;
   padding: 5px 12px; cursor: pointer; font-size: 13px; }
