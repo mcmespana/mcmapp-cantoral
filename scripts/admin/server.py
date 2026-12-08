@@ -1446,6 +1446,105 @@ def api_song_move():
     })
 
 
+def _num_of(name: str) -> Optional[int]:
+    """Número del nombre de archivo («19.hoy.cho» → 19, «00.x.cho» → 0); None si no lleva."""
+    m = re.match(r"(\d+)\.", name)
+    return int(m.group(1)) if m else None
+
+
+def _with_number(name: str, num: int) -> str:
+    """El mismo nombre con otro número: «19.hoy.cho» → «05.hoy.cho» (y «01. Somos….cho»
+    conserva su espacio); a uno sin número se le pone delante."""
+    base = re.sub(r"^\d+\.", "", name) if _num_of(name) is not None else name
+    return f"{num:02d}.{base}"
+
+
+def _end_number(cat: dict, folder: Path) -> int:
+    """El número «del final» de una categoría: en Navidad el de los villancicos
+    nuevos (villancicos_api.end_number); en el resto, detrás del mayor usado o
+    apalabrado por el docx."""
+    if cat.get("indice_key") == villancicos_api.NAVIDAD:
+        return villancicos_api.end_number(sys.modules[__name__], folder)
+    taken = list(used_numbers(folder)) + list(reserved_numbers_for(cat["letter"]))
+    return max([0, *taken]) + 1
+
+
+def _renumber_song(p: Path, number, swap: bool = False):
+    """Le pone otro número a una canción dentro de su categoría (renombra el .cho).
+
+    - `number`: 0..999, o "end" para mandarla al final de la categoría.
+    - El 0 es para las especiales (el himno, Feliz Navidad…): puede haber varias.
+    - Si el número ya lo tiene otra canción: sin `swap` devuelve 409 con quién
+      lo tiene (para preguntar); con `swap` las dos se intercambian el número.
+    Devuelve (dict, código HTTP).
+    """
+    folder = p.parent
+    cat = next((c for c in list_categories() if c["folder"] == folder.name), None)
+    if cat is None:
+        abort(400, "La canción no está en una carpeta de categoría")
+    if number == "end":
+        number = _end_number(cat, folder)
+    if isinstance(number, str) and number.strip().isdigit():
+        number = int(number)
+    if not isinstance(number, int) or isinstance(number, bool) or not 0 <= number <= 999:
+        abort(400, "Número no válido (de 0 a 999)")
+    cur = _num_of(p.name)
+    if cur == number:
+        return {"ok": True, "unchanged": True, "path": str(p.relative_to(REPO_DIR)),
+                "filename": p.name, "number": number, "swapped": None}, 200
+    occupant = None
+    if number != 0:
+        occupant = next((f for f in sorted(folder.glob("*.cho"))
+                         if f != p and _num_of(f.name) == number), None)
+    if occupant is not None and not swap:
+        title = parse_cho_metadata(occupant.read_text(encoding="utf-8")).get("title") or occupant.name
+        return {"error": f"El {number:02d} ya lo tiene «{title}».",
+                "occupied": {"path": str(occupant.relative_to(REPO_DIR)), "filename": occupant.name,
+                             "title": title, "number": number},
+                "current": cur}, 409
+    if occupant is not None and cur is None:
+        abort(409, "Esta canción no tiene número: no hay qué intercambiar. Elige uno libre.")
+    moves = [(p, _with_number(p.name, number))]
+    if occupant is not None:
+        moves.append((occupant, _with_number(occupant.name, cur)))
+    moving = {src for src, _ in moves}
+    for _, name in moves:
+        dest = folder / name
+        if dest.exists() and dest not in moving:
+            abort(409, f"Ya existe {name}.")
+    for src, _ in moves:
+        backup_file(src)
+    stamp = f".renumber-{int(time.time() * 1000)}-"
+    temps = []
+    for i, (src, name) in enumerate(moves):
+        tmp = folder / f"{stamp}{i}"
+        src.rename(tmp)
+        temps.append((tmp, folder / name))
+    for tmp, dest in temps:
+        tmp.rename(dest)
+    new_p = temps[0][1]
+    swapped = None
+    if occupant is not None:
+        o = temps[1][1]
+        swapped = {"path": str(o.relative_to(REPO_DIR)), "filename": o.name, "number": cur}
+    return {"ok": True, "path": str(new_p.relative_to(REPO_DIR)), "filename": new_p.name,
+            "number": number, "swapped": swapped}, 200
+
+
+@app.route("/api/song/renumber", methods=["POST"])
+def api_song_renumber():
+    """Cambia el número de una canción en su categoría: «ponerle un número y ya».
+
+    Body: {path, number (0..999 | "end"), swap?}. Ver _renumber_song.
+    """
+    body = request.get_json(silent=True) or {}
+    p = safe_relpath((body.get("path") or "").strip())
+    if not p.exists() or p.suffix != ".cho":
+        abort(404, "No existe")
+    out, code = _renumber_song(p, body.get("number"), bool(body.get("swap")))
+    return jsonify(out), code
+
+
 @app.route("/api/songs/bulk-move", methods=["POST"])
 def api_songs_bulk_move():
     """Mueve varias canciones a una categoría de golpe.
@@ -2356,22 +2455,30 @@ def api_category_slots():
         abort(404, "Categoría no encontrada")
     folder = SONGS_DIR / cat["folder"]
     by_num: Dict[int, str] = {}
+    zero: List[str] = []         # nº 0: las especiales (puede haber varias)
     unnumbered: List[str] = []
+    duplicated: List[str] = []   # número repetido: van al final para darles uno
     for p in sorted(folder.glob("*.cho")):
-        m = re.match(r"(\d+)\.", p.name)
-        if m:
-            by_num[int(m.group(1))] = p.name
-        else:
+        n = _num_of(p.name)
+        if n is None:
             unnumbered.append(p.name)
+        elif n == 0:
+            zero.append(p.name)
+        elif n in by_num:
+            duplicated.append(p.name)
+        else:
+            by_num[n] = p.name
     slots: List[dict] = []
     if by_num:
         max_num = max(by_num)
         for n in range(1, max_num + 1):
             slots.append({"number": n, "filename": by_num.get(n)})
-    # Sin numerar al final
+    # Repetidos y sin numerar, al final
+    for fn in duplicated:
+        slots.append({"number": None, "filename": fn, "dup": _num_of(fn)})
     for fn in unnumbered:
         slots.append({"number": None, "filename": fn})
-    return jsonify({"category": letter, "slots": slots})
+    return jsonify({"category": letter, "slots": slots, "zero": zero})
 
 
 @app.route("/api/category/number-map")
@@ -2433,32 +2540,38 @@ def api_category_number_map():
 def api_reorder():
     """Reordena una categoría aceptando huecos.
 
-    Body: {category: "A", order: [<filename> | null, ...]}
+    Body: {category: "A", order: [<filename> | null, ...], zero?: [<filename>, ...]}
       - Cada índice i (1-based) es el número que tendrá esa canción.
       - `null` = slot vacío (no se asigna ningún archivo a ese número).
+      - `zero`: las que van al 0 (las especiales; puede haber varias). Si no
+        viene, las que ya están en el 0 se quedan ahí.
       - Compatible con el formato antiguo `order: [filename, ...]` (sin nulls).
     """
     body = request.get_json(silent=True) or {}
     letter = body.get("category", "").upper()
     order = body.get("order", [])
-    if not letter or not isinstance(order, list):
+    zero = body.get("zero")
+    if not letter or not isinstance(order, list) or not (zero is None or isinstance(zero, list)):
         abort(400, "Falta category u order")
     cat = next((c for c in list_categories() if c["letter"] == letter), None)
     if not cat:
         abort(404, "Categoría no encontrada")
-    final_names = _reorder_category(cat, order)
+    final_names = _reorder_category(cat, order, zero)
     return jsonify({"ok": True, "category": letter, "new_order": final_names})
 
 
-def _reorder_category(cat: dict, order: list) -> list:
-    """Renumera los .cho de una categoría según `order` (lo usan el admin y la app)."""
+def _reorder_category(cat: dict, order: list, zero: Optional[list] = None) -> list:
+    """Renumera los .cho de una categoría según `order` (lo usan el admin y la app).
+
+    `zero` son las que van al número 0 (las especiales); si es None, las que ya
+    están en el 0 y no aparecen en `order` se quedan en el 0.
+    """
     folder = SONGS_DIR / cat["folder"]
     current = {p.name: p for p in folder.glob("*.cho")}
     # Validar: todos los filenames no-null deben existir y ser únicos
     seen = set()
-    for item in order:
-        if item is None:
-            continue
+
+    def check(item):
         if not isinstance(item, str):
             abort(400, f"Item inválido: {item!r}")
         if item not in current:
@@ -2466,6 +2579,14 @@ def _reorder_category(cat: dict, order: list) -> list:
         if item in seen:
             abort(400, f"Archivo duplicado en order: {item}")
         seen.add(item)
+
+    for item in order:
+        if item is not None:
+            check(item)
+    if zero is None:
+        zero = [fn for fn in sorted(current) if _num_of(fn) == 0 and fn not in seen]
+    for item in zero:
+        check(item)
     # Crítico: el order debe cubrir TODOS los .cho de la carpeta, si no
     # quedarían archivos con número duplicado tras el rename.
     missing = set(current.keys()) - seen
@@ -2474,7 +2595,7 @@ def _reorder_category(cat: dict, order: list) -> list:
     # Quitar trailing nulls (huecos al final no tienen sentido)
     while order and order[-1] is None:
         order.pop()
-    if not order:
+    if not order and not zero:
         abort(400, "order vacío")
     # Backup
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -2484,22 +2605,19 @@ def _reorder_category(cat: dict, order: list) -> list:
         shutil.copy2(p, backup_folder / p.name)
     # Paso 1: mover todo a temporales
     tmp_prefix = f".reorder-{int(time.time())}-"
-    temp_pairs: List[tuple] = []  # (slot_number, tmp_path, base_name)
-    for idx, fn in enumerate(order, start=1):
-        if fn is None:
-            continue
-        p = folder / fn
-        base = re.sub(r"^\d+\.", "", fn)
-        tp = folder / (tmp_prefix + str(idx) + "-" + base)
-        p.rename(tp)
-        temp_pairs.append((idx, tp, base))
+    temp_pairs: List[tuple] = []  # (slot_number, tmp_path, final_name)
+    targets = [(idx, fn) for idx, fn in enumerate(order, start=1) if fn is not None]
+    targets += [(0, fn) for fn in zero]
+    for i, (idx, fn) in enumerate(targets):
+        tp = folder / f"{tmp_prefix}{i}"
+        (folder / fn).rename(tp)
+        temp_pairs.append((idx, tp, _with_number(fn, idx)))
     # Paso 2: renombrar al número final
     final_names: List[Optional[str]] = [None] * len(order)
-    for slot, tp, base in temp_pairs:
-        final_name = f"{slot:02d}.{base}"
-        (folder / final_name).exists()  # no debería existir; backup ya hecho
+    for slot, tp, final_name in temp_pairs:
         tp.rename(folder / final_name)
-        final_names[slot - 1] = final_name
+        if slot:
+            final_names[slot - 1] = final_name
     return final_names
 
 

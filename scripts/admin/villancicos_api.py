@@ -10,6 +10,7 @@ cabecera de metadatos…). Va aparte para no engordar más server.py.
                                           prestadas) por subcategoría, y el
                                           `nextNumber` de los villancicos nuevos
   GET  /api/villancicos/next-number       el número del final de Navidad
+  (el número de cada canción se cambia con POST /api/song/renumber, en server.py)
   POST /api/villancicos/subcategory       {paths, subcategory}
   POST /api/song/also-in                  {path, category, subcategory?, remove?}
   GET  /api/villancicos/word/list         canciones del Word y si ya están
@@ -44,20 +45,66 @@ NAVIDAD = "navidad"
 CANTORAL_2008_MAX = 18
 
 
+def _word_songs() -> list:
+    try:
+        return vd.load_songs()
+    except Exception:  # noqa: BLE001 — sin Word legible, valen los del 2008
+        return []
+
+
+def _index_2008() -> List[dict]:
+    """Las canciones del índice del cantoral de 2008 (scripts/villancicos/cantoral-2008.json)."""
+    import json
+    try:
+        data = json.loads((vd.VILLANCICOS_DIR / "cantoral-2008.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [s for pg in data.get("pages") or [] for s in pg.get("songs") or []]
+
+
+def owners() -> Dict[int, dict]:
+    """{número: {title, source}} de TODO lo apalabrado en Navidad, esté o no ocupado:
+    del 1 al 18 el cantoral de 2008 (con el título si el índice lo sabe) y cada
+    número del Word de villancicos. El 0 no es de nadie: es el de las especiales."""
+    out: Dict[int, dict] = {n: {"title": "", "source": "2008"} for n in range(1, CANTORAL_2008_MAX + 1)}
+    for s in _index_2008():
+        n = s.get("n")
+        if isinstance(n, int) and 1 <= n <= CANTORAL_2008_MAX:
+            out[n] = {"title": s.get("title") or "", "source": "2008"}
+    for s in _word_songs():
+        if s.number:
+            out[s.number] = {"title": s.title, "source": "word"}
+    return out
+
+
+def owner_label(o: dict) -> str:
+    where = "del cantoral de 2008" if o["source"] == "2008" else "del Word de villancicos"
+    return f"«{o['title']}» ({where[4:]})" if o["title"] else where[4:].capitalize()
+
+
+def misplaced(number, title: str, source: str, own: Dict[int, dict]) -> str:
+    """Si una canción de Navidad está en un número que es de otra, de quién es
+    ("" si está bien). Bien = el 0 (especiales), un número que no es de nadie, o
+    el suyo: del 2008 si su {fuente:} es el de 2008; del Word si su {fuente:}
+    lleva ese «(nº N)» o se llama como la del Word."""
+    o = own.get(number) if isinstance(number, int) else None
+    if not number or o is None:
+        return ""
+    if o["source"] == "2008" and "2008" in (source or ""):
+        return ""
+    if o["source"] == "word":
+        m = re.search(r"\(nº\s*(\d+)\)", source or "")
+        if (m and int(m.group(1)) == number) or pk.title_key(title) == pk.title_key(o["title"]):
+            return ""
+    return owner_label(o)
+
+
 def reserved_numbers(srv, folder: Path) -> Dict[int, str]:
     """{número: de quién es} de lo apalabrado en Navidad y aún libre en disco:
     el cantoral de 2008 (1-18 en el papel) y las canciones del Word (cada una
     trae su número) que todavía no se han importado."""
-    out: Dict[int, str] = {n: "Cantoral de 2008" for n in range(1, CANTORAL_2008_MAX + 1)}
-    try:
-        word = vd.load_songs()
-    except Exception:  # noqa: BLE001 — sin Word legible, valen los del 2008
-        word = []
-    for s in word:
-        if s.number is not None:
-            out[s.number] = s.title
     used = srv.used_numbers(folder)
-    return {n: t for n, t in out.items() if n not in used}
+    return {n: owner_label(o) for n, o in owners().items() if n not in used}
 
 
 def end_number(srv, folder: Path) -> int:
@@ -103,8 +150,12 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         path.write_text(new, encoding="utf-8")
         return True
 
-    def song_view(r: dict, home: bool) -> dict:
+    def song_view(r: dict, home: bool, own: Dict[int, dict]) -> dict:
         also = next((a for a in r.get("alsoIn") or [] if a["category"] == NAVIDAD), None)
+        wrong = ""
+        if home:
+            src = srv.parse_cho_metadata((srv.REPO_DIR / r["path"]).read_text(encoding="utf-8")).get("source") or ""
+            wrong = misplaced(r["number"], r["title"], src, own)
         return {
             "path": r["path"], "filename": r["filename"], "number": r["number"],
             "title": r["title"], "artist": r.get("artist", ""), "key": r.get("key", ""),
@@ -115,6 +166,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             "home": home,
             "subcategory": (r.get("subcategory") if home else (also or {}).get("subcategory")) or "",
             "alsoIn": r.get("alsoIn") or [],
+            # Su número es de otra (del cantoral de 2008 o del Word): «Es de …».
+            "misplaced": wrong,
         }
 
     # ─────────── Resumen ─────────── #
@@ -124,11 +177,12 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         nav = cat_by_key(NAVIDAD)
         subs = nav.get("subcategories") or {}
         songs = []
+        own = owners()
         for r in rows_with_keys():
             if r["category_key"] == NAVIDAD:
-                songs.append(song_view(r, True))
+                songs.append(song_view(r, True, own))
             elif any(a["category"] == NAVIDAD for a in r.get("alsoIn") or []):
-                songs.append(song_view(r, False))
+                songs.append(song_view(r, False, own))
         counts: Dict[str, int] = {}
         for s in songs:
             k = s["subcategory"] if s["subcategory"] in subs else ""

@@ -1656,6 +1656,15 @@
                 x-show="villCount('')">❔ Sin clasificar <b x-text="villCount('')"></b></button>
       </div>
 
+      <div class="sub-banner vill-misplaced" x-show="villMisplaced().length" x-cloak>
+        <span>⚠ En un número que es de otra:
+          <template x-for="s in villMisplaced()" :key="s.path">
+            <span class="vill-misplaced-item"><b x-text="s.title"></b> está en el
+              <b x-text="String(s.number).padStart(2, '0')"></b>, que es de <span x-text="s.misplaced"></span>.</span>
+          </template>
+        </span>
+        <button class="btn-mini" @click="villMisplacedToEnd()" x-text="'⤓ Llevar al final (nº ' + vill.data?.nextNumber + (villMisplaced().length > 1 ? '…' : '') + ')'"></button>
+      </div>
       <div class="sub-banner" x-show="villCount('') > 0" x-cloak>
         <span>⚠ <b x-text="villCount('')"></b> canciones de Navidad sin subcategoría: en la app salen en «Sin clasificar».</span>
         <button class="btn-mini" @click="vill.subFilter = ''">Verlas y ponérsela</button>
@@ -1709,9 +1718,12 @@
           alguna del cantoral normal con <strong>➕ Traer del cantoral normal</strong>.</p>
       </div>
 
+      <p class="muted small vill-num-help" x-show="vill.data && vill.data.songs.length">
+        ✎ Para cambiar el número de una canción, escríbelo en su <b>Nº</b> y pulsa Intro: si lo tiene otra,
+        te ofrece intercambiarlas. El <b>0</b> es para las especiales (el himno y Feliz Navidad).</p>
       <table class="songs vill-table" x-show="vill.data && vill.data.songs.length">
         <thead><tr>
-          <th style="width:26px"></th><th style="width:40px">Nº</th><th>Canción</th>
+          <th style="width:26px"></th><th style="width:86px" title="Escribe el número y pulsa Intro. 0 = especiales">Nº ✎</th><th>Canción</th>
           <th style="width:80px">Tono</th><th style="width:56px">Dura</th>
           <th style="width:170px">Subcategoría</th><th style="width:210px">Dónde vive</th>
         </tr></thead>
@@ -1725,7 +1737,23 @@
                 <td><input type="checkbox" :checked="vill.selected.includes(row.s.path)" @change="villToggle(row.s.path)"></td>
               </template>
               <template x-if="!row.head">
-                <td class="muted" x-text="row.s.home ? (row.s.number ?? '') : '↗'"></td>
+                <td class="vill-num-cell">
+                  <template x-if="row.s.home">
+                    <input type="number" min="0" max="999" class="vill-num" :class="{warn: row.s.misplaced}"
+                           :value="row.s.number ?? ''"
+                           :title="row.s.misplaced ? '⚠ Este número es de ' + row.s.misplaced + '. Escribe otro o pulsa ⤓.'
+                                                   : 'Escribe otro número y pulsa Intro. 0 = especiales (himno, Feliz Navidad).'"
+                           @change="villRenumber(row.s, $event.target.value, $event.target)"
+                           @keydown.enter.prevent="$event.target.blur()">
+                  </template>
+                  <template x-if="row.s.home && row.s.misplaced">
+                    <button class="link-mini vill-to-end" @click="villRenumber(row.s, 'end')"
+                            :title="'Su número es de ' + row.s.misplaced + ': llevarla al final'">⤓</button>
+                  </template>
+                  <template x-if="!row.s.home">
+                    <span class="muted" :title="'Su número es el de ' + row.s.category_title + ': se cambia allí'">↗</span>
+                  </template>
+                </td>
               </template>
               <template x-if="!row.head">
                 <td>
@@ -2116,10 +2144,12 @@
   <section x-show="view === 'reorder' && data" x-cloak>
     <h1>🔀 Reordenar canciones</h1>
     <p class="muted">Cambia el <strong>número</strong> con el que sale cada canción en la app:
-       elige una categoría, arrastra las canciones al orden que quieras y pulsa
-       <em>Aplicar</em>. Puedes <strong>dejar huecos</strong> (líneas grises) para reservar
-       números. Antes de tocar nada se guarda una copia de seguridad, así que se puede
-       deshacer.</p>
+       elige una categoría y <strong>escribe el número</strong> en la casilla de cada canción
+       (si ya lo tiene otra, se intercambian; si es un hueco, va ahí) o arrástralas, y pulsa
+       <em>Aplicar</em>. El <strong>0</strong> es para las especiales (en Navidad, el himno y
+       Feliz Navidad) y puede haber varias. Puedes <strong>dejar huecos</strong> (líneas grises)
+       para reservar números. Antes de tocar nada se guarda una copia de seguridad, así que se
+       puede deshacer.</p>
     <div class="filter-bar">
       <select x-model="reorderCategory" @change="loadReorder()">
         <option value="">— Elige categoría —</option>
@@ -2135,23 +2165,53 @@
       <template x-if="reorderCategory && reorderSlots.some(s => s.gap)">
         <button @click="compactGaps()" title="Quita todos los huecos y deja números consecutivos">📐 Compactar huecos</button>
       </template>
+      <label class="reorder-hide" x-show="reorderCategory && reorderSlots.some(s => s.gap)"
+             title="Los huecos siguen ahí (y cuentan para el número); solo no se ven">
+        <input type="checkbox" x-model="reorderHideGaps"> Ocultar huecos
+        <span class="muted small" x-text="'(' + reorderSlots.filter(s => s.gap).length + ')'"></span>
+      </label>
     </div>
 
     <p class="muted" x-show="!reorderCategory" style="padding:8px 2px">
       Elige una categoría arriba para ver sus canciones y poder arrastrarlas.
     </p>
+    <ul class="reorder-list reorder-zero" x-show="reorderCategory && reorderZero.length">
+      <template x-for="(s, zi) in reorderZero" :key="'zero-' + s.filename">
+        <li>
+          <span class="grip" title="Las del 0 no se arrastran: escribe su número">⭐</span>
+          <input type="number" min="0" class="reorder-num" value="0"
+                 title="Escribe otro número para sacarla del 0"
+                 @change="reorderZeroSetNumber(zi, $event.target.value, $event.target)"
+                 @keydown.enter.prevent="$event.target.blur()">
+          <span class="reorder-row-main">
+            <span class="old-num" x-text="s.originalNumber != null && s.originalNumber !== 0 ? `(was ${s.originalNumber.toString().padStart(2,'0')})` : 'especial'"></span>
+            <span class="title" x-text="s.title"></span>
+            <span class="filename" x-text="s.filename"></span>
+          </span>
+        </li>
+      </template>
+    </ul>
     <ul class="reorder-list" x-show="reorderCategory">
       <template x-for="(s, idx) in reorderSlots" :key="(s.filename || 'gap-') + idx">
-        <li draggable="true"
+        <li draggable="true" x-show="!(reorderHideGaps && s.gap)"
             :class="{ 'reorder-gap': s.gap }"
             @dragstart="reorderDragIdx = idx"
             @dragover.prevent
             @drop="onReorderDrop(idx)">
           <span class="grip">⋮⋮</span>
-          <span class="new-num" x-text="(idx + 1).toString().padStart(2,'0')"></span>
+          <template x-if="s.gap">
+            <span class="new-num" x-text="(idx + 1).toString().padStart(2,'0')"></span>
+          </template>
+          <template x-if="!s.gap">
+            <input type="number" min="0" class="reorder-num" :value="idx + 1"
+                   title="Escribe el número que quieres y pulsa Intro (0 = especiales)"
+                   @change="reorderSetNumber(idx, $event.target.value, $event.target)"
+                   @keydown.enter.prevent="$event.target.blur()"
+                   draggable="false" @dragstart.prevent.stop>
+          </template>
           <template x-if="!s.gap">
             <span class="reorder-row-main">
-              <span class="old-num" x-text="s.originalNumber != null && s.originalNumber !== (idx + 1) ? `(was ${s.originalNumber.toString().padStart(2,'0')})` : ''"></span>
+              <span class="old-num" x-text="s.dup != null ? `(repetido: era el ${String(s.dup).padStart(2,'0')})` : (s.originalNumber != null && s.originalNumber !== (idx + 1) ? `(was ${s.originalNumber.toString().padStart(2,'0')})` : '')"></span>
               <span class="title" x-text="s.title"></span>
               <span class="filename" x-text="s.filename"></span>
               <button class="link-mini" @click="insertGapAt(idx + 1)"

@@ -338,6 +338,13 @@ tres pestañas:
   cantoral de 2008 y del Word por importar, así que un villancico nuevo no
   ocupa «el primer hueco» sino el mayor número en uso + 1
   (`villancicos_api.end_number`; también al crear sin número desde la app).
+- **Nº ✎** — en 🎶 Canciones el número de cada canción se escribe en su fila
+  (Intro): libre → va ahí; ocupado → pregunta e intercambia; **0 = especiales**
+  (himno y *Feliz Navidad*, las dos en el 0). Si una canción está en un número
+  **apalabrado** que no es el suyo (1-18 = cantoral de 2008; 19-66 = cada
+  canción del Word), sale un aviso naranja con **⤓ Llevar al final**
+  (`villancicos_api.misplaced`: vale si su `{fuente:}` es la del 2008 o el
+  «(nº N)» del Word, o si se llama como la del Word).
   Tests: `python scripts/admin/test_villancicos_api.py`.
 - **📄 Importar → 📕 Cantoral 2008** — el PDF escaneado página a página: la
   página al lado de sus canciones (índice a mano en
@@ -512,8 +519,25 @@ cambia el criterio en un lado, hay que cambiarlo en el otro**. Lo que no es de
 YouTube (Vimeo, un mp3, un Drive) se deja intacto.
 
 ### Reordenar (🔀)
-Elige categoría, arrastra filas, "Aplicar nuevo orden" renombra los archivos
-`01.xxx.cho`, `02.yyy.cho`… con backup previo de la carpeta entera.
+Elige categoría y **escribe el número** en la casilla de cada canción (si es un
+hueco va ahí; si lo tiene otra, se intercambian) o arrastra filas; "Aplicar
+nuevo orden" renombra los archivos `01.xxx.cho`, `02.yyy.cho`… con backup previo
+de la carpeta entera.
+
+- **El 0 es para las especiales** (en Navidad, el himno y *Feliz Navidad*) y
+  puede haber varias: salen en un bloque ⭐ aparte, no se arrastran; se ponen o
+  se quitan escribiendo 0 / otro número. `/api/category/slots` las devuelve en
+  `zero` y `/api/reorder` acepta `zero: [filename, …]` (si no viene, las del 0
+  se quedan en el 0: así sigue valiendo `/api/app/category/reorder`). Antes las
+  del 0 no entraban en la lista y en Navidad «Aplicar» fallaba con «Faltan
+  archivos».
+- Los **números repetidos** salen al final («repetido: era el 19») para darles uno.
+- Con muchos huecos (Navidad tiene ~45 apalabrados) se ocultan solos; «Ocultar
+  huecos» los vuelve a enseñar.
+- Para una canción suelta, `POST /api/song/renumber` `{path, number, swap?}`:
+  `number` de 0 a 999 o `"end"` (al final de la categoría). Si el número ya lo
+  tiene otra, `409` con `occupied` (quién) y, con `swap: true`, se intercambian.
+  Es lo que usa la columna Nº de 🎄 Villancicos.
 
 ### ✨ Añadir canción
 La forma de meter una canción que te pasan **como venga**. Botón verde arriba del
@@ -741,7 +765,7 @@ Esto se apoya en las reglas de la base de datos: cada usuario tiene que poder
 | `POST /api/app/song/new` | `{category, title, artist?, key?, capo?, number?, content}` (`content` en ChordPro; `category`, clave de Firebase o letra). Mismas reglas que ✨ Añadir canción: lleva su `TO DO` y el primer número libre. Responde `{ok, path, filename, committed, pushed, warning?}`. |
 | `POST /api/app/song/fetch-url` | `{url}` → `{source, title, cho, meta, notes}`. Un enlace de **doceacordes** (`doceacordes.es/cancion/<id>`) se convierte con su conversor, sin IA; una web con formato conocido, con el de ✨; lo demás (foto, PDF, web cualquiera), con la IA. |
 | `GET /api/app/job/<id>` | Estado de un trabajo largo: `{status: pending\|done\|error, result?, error?, code?}`. `song/read?async=1` y `song/fetch-url` con `{async: true}` responden `202 {job}` al momento: leer con la IA pasa a menudo del minuto, y en el iPhone una petición se corta a los 60 s. El estado se guarda en `.uploads/jobs/` (los dos workers de gunicorn lo ven) y se borra a la hora. |
-| `POST /api/app/category/reorder` | `{category, order: [filename, …]}` con todas las canciones de la categoría en el orden nuevo. Renumera los `.cho` (como arrastrar en el admin), commit de la carpeta y push. Responde `{ok, category, new_order, committed, pushed, warning?}`. |
+| `POST /api/app/category/reorder` | `{category, order: [filename, …]}` con todas las canciones de la categoría en el orden nuevo (las del nº 0, las especiales, pueden quedarse fuera: siguen en el 0). Renumera los `.cho` (como arrastrar en el admin), commit de la carpeta y push. Responde `{ok, category, new_order, committed, pushed, warning?}`. |
 
 Detalles de `save` y `new`:
 

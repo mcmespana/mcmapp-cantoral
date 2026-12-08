@@ -198,6 +198,65 @@ function villancicosMixin() {
         return true;
       } catch (e) { alert('No se pudo: ' + e.message); return false; }
     },
+    // ─────────── Nº: ponerle un número y ya ─────────── #
+    // Se escribe en la columna Nº. Libre → va ahí; ocupado → se ofrece
+    // intercambiarlas; el 0 es de las especiales (himno, Feliz Navidad…) y lo
+    // comparten. "end" = al final (villancicos_api.end_number).
+    async villRenumber(s, value, input) {
+      const num = value === 'end' ? 'end' : parseInt(value, 10);
+      const reset = () => { if (input) input.value = s.number ?? ''; };
+      if (num !== 'end' && (isNaN(num) || num < 0 || num > 999)) { reset(); return; }
+      if (num === s.number) return;
+      const send = (swap) => fetch('/api/song/renumber', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: s.path, number: num, swap }),
+      });
+      try {
+        let r = await send(false);
+        let j = await r.json().catch(() => ({}));
+        if (r.status === 409 && j.occupied) {
+          const other = j.occupied;
+          const back = s.number != null ? `al ${String(s.number).padStart(2, '0')}` : 'su número';
+          if (!confirm(`El ${String(other.number).padStart(2, '0')} ya es «${other.title}».
+
+` +
+                       `¿Las intercambio? «${other.title}» pasaría ${back}.`)) { reset(); return; }
+          r = await send(true);
+          j = await r.json().catch(() => ({}));
+        }
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        await this.villAfterRenumber();
+      } catch (e) {
+        reset();
+        alert('No se pudo cambiar el número: ' + e.message);
+      }
+    },
+    async villAfterRenumber() {
+      await this.villLoad();
+      if (this.vill.word) this.villLoadWord(true);
+      if (this.vill.pdf) this.villLoadPdf();
+      this.loadCatalog && this.loadCatalog();
+      this.loadGitStatus && this.loadGitStatus(true);
+    },
+    villMisplaced() { return (this.vill.data?.songs || []).filter(s => s.home && s.misplaced); },
+    // Todas las que están en un número apalabrado, al final (una a una: cada una
+    // coge el siguiente).
+    async villMisplacedToEnd() {
+      const list = this.villMisplaced();
+      if (!list.length) return;
+      if (!confirm(`¿Llevar al final ${list.length === 1 ? '«' + list[0].title + '»' : 'estas ' + list.length + ' canciones'}?`)) return;
+      try {
+        for (const s of list) {
+          const r = await fetch('/api/song/renumber', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: s.path, number: 'end' }),
+          });
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+        }
+      } catch (e) { alert('No se pudo: ' + e.message); }
+      await this.villAfterRenumber();
+    },
+
     // Canciones del cantoral normal que se pueden traer (las que no son ya de Navidad).
     villBringResults() {
       const q = villNorm(this.vill.bring.search).trim();
