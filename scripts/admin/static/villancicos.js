@@ -216,11 +216,11 @@ function villancicosMixin() {
         let j = await r.json().catch(() => ({}));
         if (r.status === 409 && j.occupied) {
           const other = j.occupied;
-          const back = s.number != null ? `el ${String(s.number).padStart(2, '0')}` : 'su número';
+          const back = s.number != null ? `al ${String(s.number).padStart(2, '0')}` : 'su número';
           if (!confirm(`El ${String(other.number).padStart(2, '0')} ya es «${other.title}».
 
 ` +
-                       `¿Las intercambio? «${other.title}» pasaría a ${back}.`)) { reset(); return; }
+                       `¿Las intercambio? «${other.title}» pasaría ${back}.`)) { reset(); return; }
           r = await send(true);
           j = await r.json().catch(() => ({}));
         }

@@ -120,13 +120,23 @@ hace lo mismo para cualquier categoría.
 
 Del cantoral de 2008, ya están en el normal: *Somos Consolación*, *Gratis*,
 *Alma misionera*, *Surgirá un mundo nuevo*… Esas se traen, no se importan.
+(*Somos Consolación* se llegó a importar del Word como copia en Navidad; se
+quitó y ahora se trae la de K. Himnos, que es la buena.)
 
 ### 2.4 Numeración
 
 El número del fichero es el del cantoral de villancicos, el que la gente conoce
 («la 19»): las nuevas traen el suyo (19–66), las de 2008 van del 1 al 18 (el
-importador no da esos números a otras) y el himno y *Feliz Navidad* pueden ir
-en el 0. Se cambia con 🔀 Reordenar como en cualquier categoría.
+importador no da esos números a otras) y **el himno y *Feliz Navidad* van las
+dos en el 0**: son las especiales (abren y cierran cada pack) y el 0 se puede
+compartir.
+
+**Cambiar un número**: en 🎶 Canciones, escríbelo en la columna **Nº** y pulsa
+Intro. Si está libre, la canción va ahí; si lo tiene otra, te pregunta y las
+intercambia. También en 🔀 Reordenar (casilla de número o arrastrando; las del 0
+salen aparte, en ⭐). Si una canción está en un número **apalabrado** que no es
+el suyo (p. ej. una nueva que se coló en el 1, que es de *Dime Niño* del 2008),
+sale un aviso naranja con **⤓ Llevar al final**.
 
 **Un villancico nuevo va siempre al final.** En Navidad los números bajos no son
 huecos libres (son del cantoral de 2008 y del Word por importar), así que, a

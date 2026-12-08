@@ -305,6 +305,7 @@ function appBase() {
     reorderCategory: '',
     reorderSlots: [],              // [{number, filename, title, gap: bool}]
     reorderZero: [],               // las del nº 0 (especiales): [{filename, title, originalNumber}]
+    reorderHideGaps: false,        // en Navidad hay decenas de huecos apalabrados: se pueden ocultar
     reorderOriginal: '',
     reorderDragIdx: null,
 
@@ -1718,6 +1719,7 @@ function appBase() {
           filename: fn, title: byFn[fn]?.title || fn, originalNumber: 0, gap: false,
         }));
         this.reorderOriginal = this.reorderSnapshot();
+        this.reorderHideGaps = this.reorderSlots.filter(s => s.gap).length > 15;
       } catch (e) {
         alert('No pude cargar slots: ' + e.message);
       }

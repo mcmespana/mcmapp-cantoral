@@ -669,7 +669,7 @@ table.songs tr.is-selected td { background: rgba(37, 99, 235, 0.12) !important; 
 /* Reorder */
 .reorder-list { list-style: none; padding: 0; margin: 16px 0; background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; }
 .reorder-list li {
-  display: grid; grid-template-columns: 30px 50px 90px 1fr 220px; gap: 10px; align-items: center;
+  display: grid; grid-template-columns: 24px 64px 1fr; gap: 10px; align-items: center;
   padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: grab; font-size: 13px;
 }
 .reorder-list li:hover { background: var(--bg-3); }
@@ -682,6 +682,9 @@ table.songs tr.is-selected td { background: rgba(37, 99, 235, 0.12) !important; 
 .reorder-zero { margin-bottom: 0; border-left: 3px solid var(--accent); }
 .reorder-zero li { cursor: default; }
 .reorder-list .filename { color: var(--fg-3); font-family: monospace; font-size: 11px; text-align: right; }
+.reorder-list .title { font-weight: 500; }
+.reorder-list .new-num { display: inline-block; min-width: 28px; padding: 0 4px; border-radius: 3px; color: var(--bg); text-align: center; }
+.reorder-hide { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--fg-2); }
 
 /* Editor overlay */
 .editor-overlay {
@@ -1411,6 +1414,7 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-add-routes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .vill-end-hint { margin: 6px 0 0; }
 .vill-num-cell { white-space: nowrap; }
+.vill-num-help { margin: 0 0 6px; }
 .vill-num { width: 52px; padding: 3px 4px; border: 1px solid transparent; border-radius: 4px; background: transparent;
   color: var(--fg-2); font-size: 13px; }
 .vill-num:hover, .vill-num:focus { border-color: var(--border-strong); background: var(--bg); color: var(--fg); outline: none; }

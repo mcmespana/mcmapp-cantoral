@@ -1632,8 +1632,7 @@
         <div class="vill-add-head">
           <strong>✨ Añadir un villancico nuevo</strong>
           <span class="muted small">Se crea en <b>N. Navidad</b>, <b>al final</b>: nº <b x-text="vill.data?.nextNumber"></b>
-            (los números de antes son del Word y del cantoral de 2008). Eliges la subcategoría al crearlo.
-            Para cambiar el número de una canción, escríbelo en su <b>Nº</b> y pulsa Intro; el <b>0</b> es para las especiales.</span>
+            (los números de antes son del Word y del cantoral de 2008). Eliges la subcategoría al crearlo.</span>
         </div>
         <div class="vill-add-routes">
           <button class="btn" @click="villAddSong('paste')"
@@ -1719,6 +1718,9 @@
           alguna del cantoral normal con <strong>➕ Traer del cantoral normal</strong>.</p>
       </div>
 
+      <p class="muted small vill-num-help" x-show="vill.data && vill.data.songs.length">
+        ✎ Para cambiar el número de una canción, escríbelo en su <b>Nº</b> y pulsa Intro: si lo tiene otra,
+        te ofrece intercambiarlas. El <b>0</b> es para las especiales (el himno y Feliz Navidad).</p>
       <table class="songs vill-table" x-show="vill.data && vill.data.songs.length">
         <thead><tr>
           <th style="width:26px"></th><th style="width:86px" title="Escribe el número y pulsa Intro. 0 = especiales">Nº ✎</th><th>Canción</th>
@@ -2163,6 +2165,11 @@
       <template x-if="reorderCategory && reorderSlots.some(s => s.gap)">
         <button @click="compactGaps()" title="Quita todos los huecos y deja números consecutivos">📐 Compactar huecos</button>
       </template>
+      <label class="reorder-hide" x-show="reorderCategory && reorderSlots.some(s => s.gap)"
+             title="Los huecos siguen ahí (y cuentan para el número); solo no se ven">
+        <input type="checkbox" x-model="reorderHideGaps"> Ocultar huecos
+        <span class="muted small" x-text="'(' + reorderSlots.filter(s => s.gap).length + ')'"></span>
+      </label>
     </div>
 
     <p class="muted" x-show="!reorderCategory" style="padding:8px 2px">
@@ -2186,7 +2193,7 @@
     </ul>
     <ul class="reorder-list" x-show="reorderCategory">
       <template x-for="(s, idx) in reorderSlots" :key="(s.filename || 'gap-') + idx">
-        <li draggable="true"
+        <li draggable="true" x-show="!(reorderHideGaps && s.gap)"
             :class="{ 'reorder-gap': s.gap }"
             @dragstart="reorderDragIdx = idx"
             @dragover.prevent
