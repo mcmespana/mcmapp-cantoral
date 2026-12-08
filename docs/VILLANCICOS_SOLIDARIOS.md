@@ -128,6 +128,32 @@ El número del fichero es el del cantoral de villancicos, el que la gente conoce
 importador no da esos números a otras) y el himno y *Feliz Navidad* pueden ir
 en el 0. Se cambia con 🔀 Reordenar como en cualquier categoría.
 
+**Un villancico nuevo va siempre al final.** En Navidad los números bajos no son
+huecos libres (son del cantoral de 2008 y del Word por importar), así que, a
+diferencia de las demás categorías (primer hueco libre), el número automático es
+el mayor en uso o apalabrado **más uno** (`villancicos_api.end_number`). Vale
+igual para ✨ Añadir canción, ➕ Nueva canción y el editor de la app; en el
+selector 🔢 lo apalabrado sale como «reservado». Si hace falta uno concreto, se
+escribe a mano.
+
+### 2.5 Añadir un villancico que no está en ninguna fuente
+
+**✨ Añadir villancico** (botón azul junto a las pestañas de 🎄, y la tarjeta
+al principio de 🎶 Canciones) abre las mismas vías que ✨ Añadir canción, ya con
+**N. Navidad**, el número del final y —si estás filtrando una subcategoría— esa
+subcategoría elegida:
+
+- **📋 Pegar letra, enlace o captura**: lee el portapapeles (una letra con
+  acordes, un enlace —doceacordes, Cifra Club…— o una captura de pantalla).
+- **📷 Foto o PDF**: abre el selector de archivos; lo lee la IA.
+- **⌨️ Escribir o pegar a mano**: el asistente con la caja de texto, también
+  admite arrastrar un archivo.
+- **➕ En blanco**: ➕ Nueva canción con Navidad puesta, para rellenar en el
+  editor.
+
+La subcategoría es obligatoria en todas. Al crear, el villancico queda con su TO
+DO de revisión y se abre en el editor; la lista de 🎄 se refresca sola.
+
 ## 3. Packs (playlists)
 
 Los Villancicos Solidarios se cantan en **bloques de ~1 hora** (24 canciones,

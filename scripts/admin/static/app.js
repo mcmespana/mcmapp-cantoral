@@ -366,7 +366,7 @@ function appBase() {
     editorQueue: [],            // [{path, source, label}]
     editorQueueIdx: 0,
     newSong: { open: false, category: '', title: '', artist: '', key: '', capo: 0,
-               number: null, mode: 'blank', content: '', creating: false },
+               number: null, mode: 'blank', content: '', creating: false, subcategory: '' },
     // ✨ Añadir canción (texto pegado → .cho con song_import.py)
     addSong: { open: false },
     readLeftovers: null,  // canciones de la última foto que quedan por añadir
@@ -1100,7 +1100,9 @@ function appBase() {
           categoryTitle: d.category_title,
           numbers: d.numbers,
           suggested: d.suggested,
-          // Por defecto el primer hueco libre, saltándose los del docx pendientes.
+          suggestedAtEnd: !!d.suggested_at_end,
+          // Por defecto el primer hueco libre, saltándose los del docx pendientes
+          // (en Navidad, el final: ver villancicos_api.end_number).
           selected: current || d.suggested,
           loading: false,
         };
@@ -3799,6 +3801,30 @@ function appBase() {
         fetching: false, urlFetched: '', source: null,
       };
       this.$nextTick(() => document.querySelector('.add-song-input textarea')?.focus());
+      this.addSongSuggestEnd();
+    },
+    // Navidad: los villancicos nuevos van al final (los números de antes son del
+    // Word y del cantoral de 2008). Precarga ese número en ✨ y en ➕ Nueva.
+    isNavidadLetter(letter) {
+      return !!letter && (this.data?.categories || []).some(c => c.letter === letter && c.indice_key === 'navidad');
+    },
+    async endNumberFor(letter) {
+      if (!this.isNavidadLetter(letter)) return null;
+      try {
+        const r = await fetch('/api/villancicos/next-number');
+        const j = await r.json();
+        return r.ok && j.letter === letter ? j.number : null;
+      } catch (e) { return null; }
+    },
+    async addSongSuggestEnd() {
+      const a = this.addSong;
+      const n = await this.endNumberFor(a.category);
+      if (n && a.open && !a.number && this.isNavidadLetter(a.category)) a.number = n;
+    },
+    async onAddSongCategoryChange() {
+      this.addSong.number = null;
+      this.addSong.subcategory = '';
+      await this.addSongSuggestEnd();
     },
     closeAddSong() {
       if (this.addSong.text && this.addSong.text.trim().length > 40 && !this.addSong.creating
@@ -3971,7 +3997,7 @@ function appBase() {
       c.on = !c.on;
       const v = c.on ? c.to : c.from;
       a[c.field] = c.field === 'capo' ? (parseInt(v) || 0) : v;
-      if (c.field === 'category') a.number = null;
+      if (c.field === 'category') { a.number = null; this.addSongSuggestEnd(); }
     },
     aiChangeCount(ai) {
       return ai ? ai.edits.length + (ai.metaChanges || []).length : 0;
@@ -4090,6 +4116,7 @@ function appBase() {
         a.category = s.category;
         a.read.autoCategory = s.category;  // si la cambias a mano, la siguiente no la pisa
         a.number = null;
+        this.addSongSuggestEnd();
       }
       this.refreshAddSongPreview();
     },
@@ -4222,12 +4249,30 @@ function appBase() {
     },
 
     // ─────────── Nueva canción ───────────
-    openNewSongModal() {
-      this.newSong = { open: true, category: '', title: '', artist: '', key: '', capo: 0,
-                       number: null, mode: 'blank', content: '', creating: false };
+    openNewSongModal(category) {
+      this.newSong = { open: true, category: category || '', title: '', artist: '', key: '', capo: 0,
+                       number: null, mode: 'blank', content: '', creating: false, subcategory: '' };
+      this.newSongSuggestEnd();
+    },
+    newSongSubcats() {
+      const cat = (this.data?.categories || []).find(c => c.letter === this.newSong.category);
+      return cat ? this.subcategoriesOf(cat.indice_key) : [];
+    },
+    async newSongSuggestEnd() {
+      const n = await this.endNumberFor(this.newSong.category);
+      if (n && this.newSong.open && !this.newSong.number) this.newSong.number = n;
+    },
+    async onNewSongCategoryChange() {
+      this.newSong.number = null;
+      this.newSong.subcategory = '';
+      await this.newSongSuggestEnd();
+    },
+    canCreateNewSong() {
+      const n = this.newSong;
+      return !!(n.category && n.title && !n.creating && (!this.newSongSubcats().length || n.subcategory));
     },
     async createNewSong() {
-      if (!this.newSong.category || !this.newSong.title) return;
+      if (!this.canCreateNewSong()) return;
       this.newSong.creating = true;
       try {
         const r = await fetch('/api/song/new', {
@@ -4242,6 +4287,7 @@ function appBase() {
             number: this.newSong.number || undefined,
             mode: this.newSong.mode,
             content: this.newSong.content,
+            subcategory: this.newSong.subcategory || undefined,
           }),
         });
         if (!r.ok) {
@@ -4251,6 +4297,7 @@ function appBase() {
         const { path } = await r.json();
         this.newSong.open = false;
         await this.loadCatalog();
+        if (this.vill?.data) this.villLoad();   // 🎄 al día si hay un villancico nuevo
         await this.openEditor(path);
       } catch (e) {
         alert('Error creando: ' + e.message);

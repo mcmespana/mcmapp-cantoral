@@ -999,9 +999,16 @@
             <span class="muted" style="margin-left:auto;font-size:11px" x-text="numberPickerCounts()"></span>
           </div>
           <p class="muted small" x-show="numberPicker && numberPicker.suggested">
-            Por defecto se propone el <strong x-text="numberPicker && numberPicker.suggested"></strong>:
-            el primer hueco libre <em>saltándose</em> los números que le corresponden a canciones
-            del cantoral que aún no has importado (así no les quitas el sitio).
+            <template x-if="numberPicker && numberPicker.suggestedAtEnd">
+              <span>Por defecto se propone el <strong x-text="numberPicker.suggested"></strong>:
+              en Navidad los villancicos nuevos van <em>al final</em>, porque los números de antes
+              son del cantoral de 2008 y del Word de villancicos.</span>
+            </template>
+            <template x-if="numberPicker && !numberPicker.suggestedAtEnd">
+              <span>Por defecto se propone el <strong x-text="numberPicker.suggested"></strong>:
+              el primer hueco libre <em>saltándose</em> los números que le corresponden a canciones
+              del cantoral que aún no has importado (así no les quitas el sitio).</span>
+            </template>
             Puedes elegir uno reservado si quieres; sólo los ocupados están vetados.
           </p>
           <div x-show="numberPicker && numberPicker.loading" class="muted">Cargando números…</div>
@@ -1615,10 +1622,27 @@
         📄 Importar <span class="vill-tab-n" x-show="vill.word" x-text="villWordCount('pending') + ' faltan del Word'"></span></button>
       <button :class="{active: vill.tab === 'packs'}" @click="villTab('packs')">
         🎼 Packs <span class="vill-tab-n" x-text="vill.packs.length || ''"></span></button>
+      <button class="vill-tabs-add" @click="villAddSong('text')"
+              title="Pega una letra, un enlace o una foto: se crea en Navidad, al final">✨ Añadir villancico</button>
     </div>
 
     <!-- ───── 🎶 Canciones ───── -->
     <div x-show="vill.tab === 'songs'">
+      <div class="vill-add" x-show="vill.data">
+        <div class="vill-add-head">
+          <strong>✨ Añadir un villancico nuevo</strong>
+          <span class="muted small">Se crea en <b>N. Navidad</b>, <b>al final</b>: nº <b x-text="vill.data?.nextNumber"></b>
+            (los números de antes son del Word y del cantoral de 2008). Eliges la subcategoría al crearlo.</span>
+        </div>
+        <div class="vill-add-routes">
+          <button class="btn" @click="villAddSong('paste')"
+                  title="Lee lo que tengas copiado: una letra con acordes, un enlace (doceacordes, Cifra Club…) o una captura">📋 Pegar letra, enlace o captura</button>
+          <button class="btn" @click="villAddSong('photo')"
+                  :title="aiStatus.enabled ? 'Foto, captura o PDF de un cancionero: la lee la IA' : aiMissingText()">📷 Foto o PDF</button>
+          <button class="btn" @click="villAddSong('text')" title="Abre el asistente: escribe, pega o arrastra aquí un archivo">⌨️ Escribir o pegar a mano</button>
+          <button class="btn" @click="villAddBlank()" title="Una canción vacía que rellenas en el editor">➕ En blanco</button>
+        </div>
+      </div>
       <div class="vill-chips" x-show="vill.data">
         <button class="vill-chip" :class="{on: vill.subFilter === null}" @click="vill.subFilter = null">
           Todas <b x-text="vill.data?.songs.length"></b></button>
@@ -1680,7 +1704,8 @@
 
       <div class="tags-empty" x-show="vill.data && !vill.data.songs.length">
         <p style="font-size:15px">Todavía no hay canciones de Navidad.</p>
-        <p>Empieza por <a href="#" @click.prevent="villTab('word')">📄 Importar del Word</a>, o trae
+        <p>Añade una con <strong>✨ Añadir villancico</strong>, empieza por
+          <a href="#" @click.prevent="villTab('word')">📄 Importar del Word</a>, o trae
           alguna del cantoral normal con <strong>➕ Traer del cantoral normal</strong>.</p>
       </div>
 
@@ -3785,7 +3810,7 @@
                 <label>Categoría</label>
                 <!-- :selected además del x-model: el select nace (x-if) antes que sus
                      opciones (x-for) y sin esto se queda en «Elige» con categoría puesta. -->
-                <select x-model="addSong.category" @change="addSong.number = null; addSong.subcategory = ''">
+                <select x-model="addSong.category" @change="onAddSongCategoryChange()">
                   <option value="">— Elige —</option>
                   <template x-for="cat in (data ? data?.categories : [])" :key="cat.letter">
                     <option :value="cat.letter" x-text="cat.title" :selected="cat.letter === addSong.category"></option>
@@ -3814,6 +3839,9 @@
                     </div>
                   </div>
                 </div>
+                <p class="muted small vill-end-hint" x-show="isNavidadLetter(addSong.category)">
+                  🎄 Los villancicos nuevos van <b>al final</b>: los números de antes son del Word y del cantoral de 2008.
+                </p>
               </div>
 
               <ul class="add-song-notes" x-show="addSong.preview.notes.length">
@@ -3858,12 +3886,24 @@
         <div class="editor-pane" style="overflow:auto">
           <div class="form-grid">
             <label>Categoría</label>
-            <select x-model="newSong.category">
+            <select x-model="newSong.category" @change="onNewSongCategoryChange()">
               <option value="">— Elige —</option>
               <template x-for="cat in (data ? data?.categories : [])" :key="cat.letter">
-                <option :value="cat.letter" x-text="cat.letter + '. ' + cat.title.replace(/^[A-Z+\d]+\.\s*/, '')"></option>
+                <option :value="cat.letter" x-text="cat.letter + '. ' + cat.title.replace(/^[A-Z+\d]+\.\s*/, '')"
+                        :selected="cat.letter === newSong.category"></option>
               </template>
             </select>
+            <template x-if="newSongSubcats().length">
+              <label>Subcategoría <span class="vill-need-txt" x-show="!newSong.subcategory">(obligatoria)</span></label>
+            </template>
+            <template x-if="newSongSubcats().length">
+              <div class="sub-pick">
+                <template x-for="s in newSongSubcats()" :key="s.slug">
+                  <button type="button" :class="{on: newSong.subcategory === s.slug}" @click="newSong.subcategory = s.slug"
+                          :title="s.description || ''" x-text="(s.emoji ? s.emoji + ' ' : '') + s.title"></button>
+                </template>
+              </div>
+            </template>
             <label>Número</label>
             <div style="display:flex;gap:6px;align-items:center">
               <input type="number" min="1" max="199" style="width:70px"
@@ -3871,8 +3911,11 @@
               <button class="numpick-open" :disabled="!newSong.category"
                       :title="newSong.category ? 'Ver los números ocupados y elegir uno' : 'Elige primero la categoría'"
                       @click="openNumberPicker(newSong.category, {kind:'new'}, newSong.number)">🔢 elegir…</button>
-              <span class="muted" style="font-size:11px">
+              <span class="muted" style="font-size:11px" x-show="!isNavidadLetter(newSong.category)">
                 Vacío = primer hueco libre, respetando los números del cantoral por importar.
+              </span>
+              <span class="muted" style="font-size:11px" x-show="isNavidadLetter(newSong.category)">
+                🎄 Navidad: vacío = al final (los números de antes son del Word y del cantoral de 2008).
               </span>
             </div>
             <label>Título</label>
@@ -3898,7 +3941,7 @@
             con el editor visual (badge 📝 en el catálogo).
           </p>
           <div class="actions-row">
-            <button class="btn primary" :disabled="!newSong.category || !newSong.title || newSong.creating"
+            <button class="btn primary" :disabled="!canCreateNewSong()"
                     @click="createNewSong()" x-text="newSong.creating ? 'Creando…' : 'Crear y abrir editor'"></button>
           </div>
         </div>

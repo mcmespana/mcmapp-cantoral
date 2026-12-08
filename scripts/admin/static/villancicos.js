@@ -115,6 +115,25 @@ function villancicosMixin() {
     },
     villCount(slug) { return (this.vill.data && this.vill.data.counts[slug || '']) || 0; },
 
+    // ─────────── ✨ Añadir un villancico ─────────── #
+    // Las mismas vías que ✨ Añadir canción (pegar letra, enlace o captura, foto
+    // o PDF) y ➕ En blanco, pero ya en N. Navidad, con el número del final
+    // (villancicos_api.end_number) y la subcategoría que se esté mirando.
+    //   route: 'paste' (portapapeles) · 'photo' (selector de foto/PDF) · 'text' (a mano)
+    villAddSong(route) {
+      this.openAddSong();
+      const a = this.addSong;
+      a.category = this.vill.data?.category.letter || 'N';
+      if (this.vill.subFilter) a.subcategory = this.vill.subFilter;
+      this.addSongSuggestEnd();
+      if (route === 'photo') this.$refs.addSongFile?.click();   // sin esperar: el navegador exige el clic
+      else if (route === 'paste') this.pasteIntoAddSong();
+    },
+    villAddBlank() {
+      this.openNewSongModal(this.vill.data?.category.letter || 'N');
+      if (this.vill.subFilter) this.newSong.subcategory = this.vill.subFilter;
+    },
+
     // ─────────── 🎶 Canciones ─────────── #
     villFiltered() {
       const d = this.vill.data;
@@ -391,7 +410,7 @@ function villancicosMixin() {
     // su {fuente:} con la página (así se sabe que ya está) y la subcategoría.
     async villAfterAddSong(path, a) {
       const m = /^cantoral-2008-p(\d+)\.pdf$/.exec(a?.photos?.[0]?.name || '');
-      if (!m) return;
+      if (!m) { if (this.vill.data) this.villLoad(); return; }   // 🎄 al día con el villancico nuevo
       const page = Number(m[1]);
       if (!this.vill.pdf) await this.villLoadPdf();
       const pg = (this.vill.pdf?.pages || []).find(x => x.page === page);

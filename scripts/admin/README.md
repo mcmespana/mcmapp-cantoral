@@ -331,6 +331,14 @@ tres pestañas:
   no se copian ni se mueven). Cambiar la subcategoría en la fila o en bloque,
   **➕ Traer del cantoral normal**, «Quitar de Navidad» y «＋ también en…» para
   llevar una de Navidad a otra categoría.
+- **✨ Añadir villancico** (botón junto a las pestañas y tarjeta de 🎶) — las
+  vías de ✨ Añadir canción (pegar letra, enlace o captura · 📷 foto o PDF ·
+  escribir a mano) y ➕ En blanco, ya en Navidad, con la subcategoría que estés
+  mirando y el número **del final**: en Navidad los números bajos son del
+  cantoral de 2008 y del Word por importar, así que un villancico nuevo no
+  ocupa «el primer hueco» sino el mayor número en uso + 1
+  (`villancicos_api.end_number`; también al crear sin número desde la app).
+  Tests: `python scripts/admin/test_villancicos_api.py`.
 - **📄 Importar → 📕 Cantoral 2008** — el PDF escaneado página a página: la
   página al lado de sus canciones (índice a mano en
   `scripts/villancicos/cantoral-2008.json`) y **✨ Leer con IA**, que manda solo

@@ -7,7 +7,9 @@ módulo server, para reutilizar sus utilidades: listado del repo, backups,
 cabecera de metadatos…). Va aparte para no engordar más server.py.
 
   GET  /api/villancicos/overview          canciones de Navidad (propias y
-                                          prestadas) por subcategoría
+                                          prestadas) por subcategoría, y el
+                                          `nextNumber` de los villancicos nuevos
+  GET  /api/villancicos/next-number       el número del final de Navidad
   POST /api/villancicos/subcategory       {paths, subcategory}
   POST /api/song/also-in                  {path, category, subcategory?, remove?}
   GET  /api/villancicos/word/list         canciones del Word y si ya están
@@ -38,6 +40,35 @@ import packs as pk
 import villancicos_docx as vd
 
 NAVIDAD = "navidad"
+# El cantoral de 2008 en papel ocupa del 1 al 18: los villancicos nuevos no lo pisan.
+CANTORAL_2008_MAX = 18
+
+
+def reserved_numbers(srv, folder: Path) -> Dict[int, str]:
+    """{número: de quién es} de lo apalabrado en Navidad y aún libre en disco:
+    el cantoral de 2008 (1-18 en el papel) y las canciones del Word (cada una
+    trae su número) que todavía no se han importado."""
+    out: Dict[int, str] = {n: "Cantoral de 2008" for n in range(1, CANTORAL_2008_MAX + 1)}
+    try:
+        word = vd.load_songs()
+    except Exception:  # noqa: BLE001 — sin Word legible, valen los del 2008
+        word = []
+    for s in word:
+        if s.number is not None:
+            out[s.number] = s.title
+    used = srv.used_numbers(folder)
+    return {n: t for n, t in out.items() if n not in used}
+
+
+def end_number(srv, folder: Path) -> int:
+    """Número de un villancico nuevo: SIEMPRE detrás de todo.
+
+    En Navidad los números bajos no son «huecos» libres: son del cantoral de 2008
+    y de las canciones del Word por importar (reserved_numbers). Así que, a
+    diferencia de las demás categorías (primer hueco libre), un villancico nuevo
+    va al final: el mayor número en uso o apalabrado, más uno.
+    """
+    return max([CANTORAL_2008_MAX, *srv.used_numbers(folder), *reserved_numbers(srv, folder)]) + 1
 
 
 def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
@@ -107,7 +138,14 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             "subcategories": [dict(v, slug=k) for k, v in sorted(subs.items(), key=lambda kv: kv[1]["order"])],
             "songs": songs,
             "counts": counts,
+            "nextNumber": end_number(srv, srv.SONGS_DIR / nav["folder"]),
         })
+
+    @app.route("/api/villancicos/next-number")
+    def vill_next_number():
+        """El número que le toca a un villancico nuevo (el del final)."""
+        nav = cat_by_key(NAVIDAD)
+        return jsonify({"letter": nav["letter"], "number": end_number(srv, srv.SONGS_DIR / nav["folder"])})
 
     @app.route("/api/villancicos/subcategory", methods=["POST"])
     def vill_subcategory():
@@ -198,7 +236,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             return s.number
         # Sin número: detrás de todo, sin pisar las del Word que faltan ni las
         # del cantoral de 2008 (1-18 en el papel).
-        reserved = set(range(1, 19)) | pending_nums
+        reserved = set(range(1, CANTORAL_2008_MAX + 1)) | pending_nums
         n = 1
         while n in used or n in reserved:
             n += 1
