@@ -2,10 +2,20 @@
 {key: C}
 {capo: 2}
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 22)}
+
 {video: https://www.youtube.com/embed/cbgCFy8YR7E}
 {subcategoria: clasicos}
 
 {arr: Intro: trompeta}
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:C
+z z/ c/ cc cc cc | f3/2f/ ff dd cd/e/ | c z/ c/ cc cc cc | f3/2f/ ff dd cd/e/ |
+c z cc A z cc | G z ee dd cB/c/- | c z cc A z cc | G z ee dd cB/c/- |
+c2 z2 z4 |]
+{end_of_abc}
 [F] [G] [C] [F] [G] [C]
 [F] [C] [G] [C] [F] [C] [G] [C]
 
@@ -29,6 +39,15 @@ El lucerito maña[F]nero ilu[G]mina mi sen[C]dero (x2)
 Si me [F]ven, si me [C]ven, voy ca[F]mino [G]de Be[C]lén (x2)
 
 {arr: Solo: trompeta}
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:C
+z z/ c/ cc cc cc | f3/2f/ ff dd cd/e/ | c z/ c/ cc cc cc | f3/2f/ ff dd cd/e/ |
+c z cc A z cc | G z ee dd cB/c/- | c z cc A z cc | G z ee dd cB/c/- |
+c2 z2 z4 |]
+{end_of_abc}
 [F] [G][C]  [F] [G] [C]
 [F] [C] [G] [C] [F] [C] [G] [C]
 
