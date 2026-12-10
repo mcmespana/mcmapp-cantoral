@@ -26,7 +26,7 @@
     {"page": 7, "songs": [
       {"title": "Veinticinco de Diciembre", "sub": "clasicos"},
       {"title": "Navidad, Navidad (Jingle Bells)", "sub": "versiones"},
-      {"title": "Navidad (Mientras haya en la tierra un niño feliz)", "sub": "actuales"}]},
+      {"title": "Navidad (Mientras haya en la tierra un niño feliz)", "n": 13, "sub": "actuales"}]},
     {"page": 8, "songs": [
       {"title": "Feliz Navidad", "n": 0, "sub": "versiones"},
       {"title": "Ya vienen los Reyes Magos", "sub": "clasicos"},

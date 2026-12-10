@@ -1831,6 +1831,40 @@
           <span class="muted small">Está escaneado (con acordes a mano en algunas): cada página se lee con Claude
             en ✨ Añadir canción, que te deja elegir la canción si hay varias.</span>
         </div>
+        <!-- ✨ En lote: marcar varias y que el servidor las lea solo, una página tras otra -->
+        <div class="filter-bar vill-lote-bar">
+          <b>✨ En lote:</b>
+          <button class="btn-mini" @click="villPdfMarkPending(true)" title="Las que faltan y tienen número en el papel (1–18)">☑ Marcar las numeradas</button>
+          <button class="btn-mini" @click="villPdfMarkPending(false)">☑ Marcar todas las que faltan</button>
+          <button class="btn-mini" x-show="villPdfMarkedList().length" @click="vill.pdfSel = {}">✕ Desmarcar</button>
+          <button class="btn-mini primary" :disabled="!villPdfMarkedList().length || villBulkRunning()" @click="villBulkStart()"
+                  x-text="villBulkRunning() ? '✨ Leyendo el lote…' : '✨ Leer las marcadas (' + villPdfMarkedList().length + ')'"></button>
+          <span class="muted small">Las lee el servidor con la clave de la API, una página tras otra, y las deja
+            en borrador (TO DO) con su número, subcategoría y página. Puedes cerrar: sigue solo.</span>
+        </div>
+        <div class="vill-lote" x-show="vill.bulk" x-cloak>
+          <div class="vill-lote-head">
+            <b x-text="villBulkRunning() ? '✨ Leyendo el lote…' : '✨ Último lote'"></b>
+            <span class="small muted" x-text="'✅ ' + villBulkCount('done') + ' · ⚠️ ' + villBulkCount('error')
+                  + (villBulkRunning() ? ' · ⏳ ' + (villBulkCount('waiting') + villBulkCount('reading')) + ' por leer' : '')"></span>
+            <button class="btn-mini" x-show="!villBulkRunning()" @click="vill.bulk = null">✕</button>
+          </div>
+          <template x-for="it in (vill.bulk?.items || [])" :key="it.page + '|' + it.title">
+            <div class="small vill-lote-item">
+              <span x-text="villBulkIcon(it)"></span>
+              <span class="muted" x-text="'p. ' + it.page"></span>
+              <span x-text="(it.n != null ? it.n + '. ' : '') + it.title"></span>
+              <template x-if="it.status === 'reading'"><span class="muted">leyendo…</span></template>
+              <template x-if="it.status === 'done'">
+                <span>→ <a href="#" @click.prevent="openEditor(it.path)" x-text="it.filename"></a>
+                  <span class="muted" x-show="(it.doubts || []).length" x-text="'· ❓ ' + (it.doubts || []).length + ' duda(s)'"
+                        :title="(it.doubts || []).join('\n')"></span>
+                  <span class="muted" x-show="(it.notes || []).length" :title="(it.notes || []).join('\n')">· ℹ️</span></span>
+              </template>
+              <template x-if="it.status === 'error'"><span class="vill-lote-error" x-text="it.error"></span></template>
+            </div>
+          </template>
+        </div>
         <div class="vill-word">
           <div class="vill-word-list">
             <table class="songs"><tbody>
@@ -1840,6 +1874,8 @@
                   <td>
                     <template x-for="s in pg.songs" :key="s.title + (s.repeat ? '*' : '')">
                       <div class="small" :class="{muted: s.repeat}">
+                        <input type="checkbox" x-show="villPdfCanMark(s)" :checked="villPdfMarked(pg, s)"
+                               @click.stop="villPdfToggle(pg, s)" title="Marcar para ✨ en lote">
                         <span x-text="{pending: '⏳', imported: '✅', elsewhere: '↪', linked: '🔗'}[s.status]"></span>
                         <span x-text="s.title"></span>
                         <span class="muted" x-show="s.n != null" x-text="'· nº ' + s.n"></span>

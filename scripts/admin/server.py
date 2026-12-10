@@ -1262,7 +1262,9 @@ def _read_uploaded_songs() -> dict:
     files = request.files.getlist("files")
     try:
         payload = [sr.prepare_upload(f.read(), f.mimetype or "", f.filename or "") for f in files]
-        return sr.read_files(payload, categories=_category_titles())
+        # `only`: de una página con varias, las que hacen falta (🎄 cantoral de 2008).
+        return sr.read_files(payload, categories=_category_titles(),
+                             only=request.form.getlist("only") or None)
     except sr.ReadError as e:
         abort(400, str(e))
     except ai_review.ReviewError as e:

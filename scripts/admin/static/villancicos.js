@@ -66,6 +66,9 @@ function villancicosMixin() {
       pdf: null,               // /api/villancicos/pdf/index
       pdfPage: null,
       pdfFilter: 'pending',
+      pdfSel: {},              // «página|título» marcadas para ✨ en lote
+      bulk: null,              // /api/villancicos/pdf/bulk → {id, items, finished}
+      bulkSaved: {},           // rutas cuyo 📄 Original ya se guardó
       // Packs
       packs: [],
       packSlug: null,          // slug guardado del pack abierto (null = nuevo)
@@ -426,6 +429,7 @@ function villancicosMixin() {
           this.vill.pdfPage = first ? first.page : 2;
         }
       } catch (e) { alert('No pude leer el índice del cantoral de 2008: ' + e.message); }
+      if (!this.vill.bulk) this.villBulkPoll();   // ¿hay un lote de antes (o en marcha)?
     },
     villSetImportSrc(src) {
       this.vill.importSrc = src;
@@ -453,7 +457,9 @@ function villancicosMixin() {
       } catch (e) { alert('No pude sacar la página: ' + e.message); return; }
       this.openAddSong();
       this.addSong.category = this.vill.data?.category.letter || 'N';
-      await this.readAddSongFiles([new File([blob], `cantoral-2008-p${pg.page}.pdf`, { type: 'application/pdf' })]);
+      // Solo la pedida: la IA no transcribe las vecinas de página (más rápido y no se confunde).
+      await this.readAddSongFiles([new File([blob], `cantoral-2008-p${pg.page}.pdf`, { type: 'application/pdf' })],
+                                  { only: [song.title] });
       // Una página trae varias: se elige la que se pidió.
       const want = villNorm(song.title).replace(/\([^)]*\)|[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
       const songs = this.addSong.read?.songs || [];
@@ -465,6 +471,89 @@ function villancicosMixin() {
       if (song.n !== undefined && song.n !== null && song.n > 0) this.addSong.number = song.n;
       this.addSong.subcategory = song.sub || '';
     },
+    // ─── ✨ En lote: las marcadas se leen en el servidor, con la clave de la API ───
+    villPdfKey(pg, s) { return pg.page + '|' + s.title; },
+    villPdfCanMark(s) { return !s.repeat && ['pending', 'elsewhere'].includes(s.status); },
+    villPdfMarked(pg, s) { return !!this.vill.pdfSel[this.villPdfKey(pg, s)]; },
+    villPdfToggle(pg, s) {
+      const k = this.villPdfKey(pg, s);
+      const sel = { ...this.vill.pdfSel };
+      if (sel[k]) delete sel[k]; else sel[k] = { page: pg.page, title: s.title };
+      this.vill.pdfSel = sel;
+    },
+    villPdfMarkedList() { return Object.values(this.vill.pdfSel); },
+    // Marca de golpe las que faltan: todas, o solo las que tienen número (1–18 del papel).
+    villPdfMarkPending(numbered) {
+      const sel = {};
+      for (const pg of this.vill.pdf?.pages || []) {
+        for (const s of pg.songs) {
+          if (s.status === 'pending' && !s.repeat && (!numbered || (s.n != null && s.n > 0))) {
+            sel[this.villPdfKey(pg, s)] = { page: pg.page, title: s.title };
+          }
+        }
+      }
+      this.vill.pdfSel = sel;
+    },
+    villBulkRunning() { return !!(this.vill.bulk && !this.vill.bulk.finished); },
+    villBulkCount(status) { return (this.vill.bulk?.items || []).filter(it => it.status === status).length; },
+    async villBulkStart() {
+      if (!this.aiStatus?.enabled) { alert(this.aiMissingText ? this.aiMissingText() : 'La IA no está activada (⚙️ Ajustes).'); return; }
+      const songs = this.villPdfMarkedList();
+      if (!songs.length) return;
+      const pages = new Set(songs.map(s => s.page)).size;
+      if (!confirm(`Se van a leer ${songs.length} canción${songs.length > 1 ? 'es' : ''} (${pages} página${pages > 1 ? 's' : ''}) `
+                   + 'en el servidor, una página tras otra, con la clave de la API del admin.\n\n'
+                   + 'Se crean en borrador (TO DO) con su número del papel, su subcategoría y la página en la fuente. '
+                   + 'Puedes seguir trabajando (o cerrar): el lote sigue solo.')) return;
+      try {
+        const r = await fetch('/api/villancicos/pdf/bulk', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ songs }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        this.vill.bulk = j.job;
+        this.vill.pdfSel = {};
+        this.villBulkSchedule();
+      } catch (e) { alert('No se pudo empezar el lote: ' + e.message); }
+    },
+    villBulkSchedule() {
+      clearTimeout(this.vill._bulkTimer);
+      this.vill._bulkTimer = setTimeout(() => this.villBulkPoll(), 4000);
+    },
+    async villBulkPoll() {
+      let job;
+      try {
+        const r = await fetch('/api/villancicos/pdf/bulk');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        job = (await r.json()).job;
+      } catch (e) { if (this.villBulkRunning()) this.villBulkSchedule(); return; }
+      if (!job) return;
+      const before = (this.vill.bulk?.id === job.id ? this.vill.bulk.items : []).filter(it => it.status === 'done').length;
+      this.vill.bulk = job;
+      // 📄 Original de cada una (lo que leyó la IA, con sus dudas, y la página),
+      // como al crear con ✨ Añadir canción: para revisarla en el editor.
+      for (const it of job.items) {
+        if (it.status !== 'done' || !it.path || this.vill.bulkSaved[it.path]) continue;
+        const doubts = (it.doubts || []).length ? '❓ Dudas de la IA:\n' + it.doubts.map(d => '· ' + d).join('\n') + '\n\n' : '';
+        try {
+          localStorage.setItem('cantoral.original:' + it.path, JSON.stringify({
+            text: doubts + (it.text || ''), files: it.uploads || [], url: '', at: Date.now() }));
+        } catch (e) { /* sin localStorage: no pasa nada */ }
+        this.vill.bulkSaved[it.path] = true;
+      }
+      const done = job.items.filter(it => it.status === 'done').length;
+      if (done !== before || job.finished) {
+        this.vill.pdf = null;
+        await this.villLoadPdf();
+        if (this.vill.data) this.villLoad();
+      }
+      if (!job.finished) this.villBulkSchedule();
+      else if (done && this.loadCatalog && before !== done) this.loadCatalog();
+    },
+    villBulkIcon(it) {
+      return { waiting: '⏳', reading: '✨', done: '✅', error: '⚠️' }[it.status] || '·';
+    },
+
     // Tras crear con ✨ una canción leída de una página del cantoral de 2008:
     // su {fuente:} con la página (así se sabe que ya está) y la subcategoría.
     async villAfterAddSong(path, a) {

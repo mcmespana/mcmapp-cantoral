@@ -4100,7 +4100,8 @@ function appBase() {
         URL.revokeObjectURL(url);
       }
     },
-    async readAddSongFiles(fileList) {
+    // `opts.only`: de una página con varias, los títulos de las que hacen falta.
+    async readAddSongFiles(fileList, opts = {}) {
       const a = this.addSong;
       const files = Array.from(fileList || []).filter(f => f && (f.type.startsWith('image/') || f.type === 'application/pdf'
                                                                  || /\.(pdf|jpe?g|png|heic|heif|webp|gif)$/i.test(f.name || '')));
@@ -4120,6 +4121,7 @@ function appBase() {
         a.photoIdx = 0;
         const fd = new FormData();
         ready.forEach(f => fd.append('files', f, f.name || 'foto.jpg'));
+        (opts.only || []).forEach(t => fd.append('only', t));
         const r = await fetch('/api/song/read', { method: 'POST', body: fd });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || (r.status === 413 ? 'Pesa demasiado.' : 'HTTP ' + r.status));

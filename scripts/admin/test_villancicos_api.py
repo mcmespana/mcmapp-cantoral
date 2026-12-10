@@ -313,6 +313,179 @@ def test_el_front_tiene_las_vias_de_entrada_en_navidad():
     assert "zero: this.reorderZero.map(s => s.filename)" in app
 
 
+# ── 📕 Cantoral 2008: emparejar títulos y ✨ en lote ──────────────────────────
+import song_reader as sr  # noqa: E402
+import ai_review  # noqa: E402
+
+ai_review.SETTINGS_PATH = Path(tempfile.mkdtemp()) / "settings.json"
+sr.UPLOADS_DIR = Path(tempfile.mkdtemp()) / ".uploads"
+FAKE_PDF = b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF"
+
+
+def row(title, path, cat="navidad", also=None):
+    return {"title": title, "path": path, "category_key": cat, "alsoIn": also or []}
+
+
+def test_navidad_mientras_haya_no_es_mi_navidad():
+    rows = [row("Mi Navidad", "N/03.mi_navidad.cho"), row("Ya es Navidad", "N/55.ya_es_navidad.cho")]
+    # El fallo de antes: «Navidad (Mientras haya…)» y «Es Navidad» salían ya importadas.
+    assert va.match_2008("Navidad (Mientras haya en la tierra un niño feliz)", rows) == (None, "")
+    assert va.match_2008("Es Navidad", rows) == (None, "")
+    assert va.match_2008("Mi Navidad", rows)[1] == "imported"
+    # Parecidas de verdad (≥ 3 palabras) sí; en otra categoría, solo sugerida.
+    rows.append(row("Ande la Marimorena", "N/14.ande.cho"))
+    rows.append(row("Somos Hijas de la Iglesia", "A/07.somos.cho", cat="entrada"))
+    assert va.match_2008("Ande, ande la Marimorena", rows)[0]["path"] == "N/14.ande.cho"
+    assert va.match_2008("Somos Hijos de la Iglesia", rows)[1] == "elsewhere"
+
+
+def test_emparejar_lo_leido_con_lo_pedido():
+    read = [{"title": "Los peces en el río", "text": "La Virgen se está peinando"},
+            {"title": "Hacia Belén", "text": "Hacia Belén va una burra"}]
+    assert va.pair_read_songs(["Hacia Belén", "Los Peces en el Río"], read) == {0: 1, 1: 0}
+    # Por el primer verso entre paréntesis, aunque el título impreso sea otro.
+    read = [{"title": "Navidad, navidad", "text": "{title: x}\n[G]Navidad, navidad, hoy es Navidad"},
+            {"title": "Navidad", "text": "[Am]Mientras haya en la [E]tierra un niño feliz"}]
+    assert va.pair_read_songs(["Navidad (Mientras haya en la tierra un niño feliz)"], read) == {0: 1}
+    # Una pedida y una leída: es esa. Nada parecido: no se empareja.
+    assert va.pair_read_songs(["Ilusión, Navidad"], [{"title": "Ilusion navidad", "text": ""}]) == {0: 0}
+    assert va.pair_read_songs(["Niño Lindo", "Hacia Belén"], [{"title": "Otra cosa", "text": ""}]) == {}
+
+
+class FakeStream:
+    def __init__(self, resp):
+        self._resp = resp
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def get_final_message(self):
+        return self._resp
+
+
+class FakeClaude:
+    """Lee «páginas» de mentira: cada llamada devuelve el siguiente payload."""
+
+    def __init__(self, *payloads):
+        self.calls, self._payloads = [], list(payloads)
+        self.beta = SimpleNamespace(messages=SimpleNamespace(stream=self._stream))
+
+    def _stream(self, **kw):
+        self.calls.append(kw)
+        payload = self._payloads.pop(0)
+        return FakeStream(SimpleNamespace(stop_reason="end_turn", model="claude-test",
+                                          content=[SimpleNamespace(type="text", text=json.dumps(payload))]))
+
+
+def read_song(title, lines, capo=-1):
+    return {"title": title, "artist": "", "key": "", "capo": capo, "category": "N", "doubts": [],
+            "sections": [{"kind": "verse", "label": "", "lines": lines}]}
+
+
+def test_lote_lee_cada_pagina_una_vez_y_crea_en_borrador():
+    wanted = [{"page": 6, "title": "Hacia Belén", "n": 11, "sub": "clasicos"},
+              {"page": 6, "title": "Los Peces en el Río", "n": 12, "sub": "clasicos"},
+              {"page": 7, "title": "Navidad (Mientras haya en la tierra un niño feliz)", "n": 13, "sub": "actuales"},
+              {"page": 9, "title": "Está Nevando", "n": 15, "sub": "actuales"}]
+    fake = FakeClaude(
+        {"songs": [read_song("Los peces en el río", ["[Lam]Una línea inventada del río"]),
+                   read_song("Hacia Belén", ["[Do]Una línea inventada de [Sol]Belén"], capo=2)], "ignored": []},
+        {"songs": [read_song("Navidad", ["[Lam]Mientras haya en la tierra un niño feliz"])],
+         "ignored": ["Veinticinco de diciembre: no pedida"]},
+        {"songs": [], "ignored": ["Está nevando: cortada"]},
+    )
+    seen = []
+    with sandbox(navidad=(12,)) as (_, songs):   # el 12 ya lo tiene otra
+        items = va.read_2008_batch(server, wanted, lambda n: FAKE_PDF, client=fake,
+                                   on_update=lambda its: seen.append([i["status"] for i in its]))
+        folder = songs / "N. Navidad"
+        # Una petición por página (la 6 trae dos) y pidiendo solo las marcadas.
+        assert len(fake.calls) == 3
+        prompt = fake.calls[0]["messages"][0]["content"][-1]["text"]
+        assert "Hacia Belén" in prompt and "Los Peces en el Río" in prompt and "SOLO" in prompt
+        assert ["done", "done", "done", "error"] == [i["status"] for i in items]
+        assert seen[0] == ["waiting"] * 4 and seen[1][:2] == ["reading", "reading"]
+        belen = (folder / "11.hacia_belen.cho").read_text(encoding="utf-8")
+        assert belen.startswith(server.TODO_COMMENT_LINE)          # borrador
+        assert "{capo: 2}" in belen and "[C]Una línea inventada de [G]Belén" in belen
+        assert "{subcategoria: clasicos}" in belen
+        assert "Cantoral Villancicos Solidarios 2008 (p. 6)" in belen
+        # El 12 estaba ocupado: va al final y lo dice.
+        assert items[1]["filename"] == "19.los_peces_en_el_rio.cho"
+        assert any("ocupado" in n or "ya lo tiene" in n for n in items[1]["notes"])
+        assert (folder / "13.navidad.cho").exists() and items[2]["path"].endswith("13.navidad.cho")
+        assert "no la ha encontrado" in items[3]["error"] and "cortada" in items[3]["error"]
+        # Lo que necesita el 📄 Original del editor
+        assert items[0]["text"] and items[0]["uploads"]
+
+
+def test_lote_una_pagina_que_falla_no_para_las_demas():
+    wanted = [{"page": 4, "title": "Ilusión, Navidad", "n": 7, "sub": "actuales"},
+              {"page": 15, "title": "Niño Lindo", "n": 18, "sub": "clasicos"}]
+
+    def page_pdf(n):
+        if n == 4:
+            raise ValueError("Falta el paquete «pypdf»")
+        return FAKE_PDF
+
+    fake = FakeClaude({"songs": [read_song("Niño lindo", ["[Lam]Una línea inventada"])], "ignored": []})
+    with sandbox() as (_, songs):
+        items = va.read_2008_batch(server, wanted, page_pdf, client=fake)
+        assert items[0]["status"] == "error" and "pypdf" in items[0]["error"]
+        assert items[1]["status"] == "done" and (songs / "N. Navidad" / "18.nino_lindo.cho").exists()
+
+
+def test_lote_por_la_api():
+    calls = []
+    saved = va.read_2008_batch, ai_review.is_configured
+    try:
+        ai_review.is_configured = lambda: True
+
+        def fake_batch(srv, wanted, page_pdf, on_update=None, **kw):
+            calls.append(wanted)
+            items = [dict(w, status="done", error="", path="x", filename="x.cho") for w in wanted]
+            on_update(items)
+            return items
+        va.read_2008_batch = fake_batch
+        with sandbox() as (client, _):
+            r = client.post("/api/villancicos/pdf/bulk", json={"songs": [
+                {"page": 6, "title": "Hacia Belén"}, {"page": 6, "title": "Hacia Belén"},
+                {"page": 7, "title": "Navidad (Mientras haya en la tierra un niño feliz)"}]})
+            assert r.status_code == 200, r.get_json()
+            import time
+            for _ in range(50):
+                job = client.get("/api/villancicos/pdf/bulk").get_json()["job"]
+                if job["finished"]:
+                    break
+                time.sleep(0.02)
+            assert job["finished"] and [i["status"] for i in job["items"]] == ["done", "done"]
+            # Con su número y subcategoría del índice, sin repetir.
+            assert calls[0][0] == {"page": 6, "title": "Hacia Belén", "n": 11, "sub": "clasicos"}
+            assert calls[0][1]["n"] == 13
+            bad = client.post("/api/villancicos/pdf/bulk", json={"songs": [{"page": 6, "title": "Inventada"}]})
+            assert bad.status_code == 400
+            assert client.post("/api/villancicos/pdf/bulk", json={"songs": []}).status_code == 400
+            ai_review.is_configured = lambda: False
+            assert client.post("/api/villancicos/pdf/bulk", json={"songs": [
+                {"page": 6, "title": "Hacia Belén"}]}).status_code == 503
+    finally:
+        va.read_2008_batch, ai_review.is_configured = saved
+
+
+def test_el_front_tiene_el_lote_del_2008():
+    static = HERE / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    vill = (static / "villancicos.js").read_text(encoding="utf-8")
+    app = (static / "app.js").read_text(encoding="utf-8")
+    assert "villBulkStart()" in html and "villPdfToggle(pg, s)" in html and "villPdfMarkPending(true)" in html
+    assert "/api/villancicos/pdf/bulk" in vill and "cantoral.original:" in vill
+    # ✨ Leer con IA (una) pide solo la canción marcada
+    assert "{ only: [song.title] }" in vill and "fd.append('only', t)" in app
+
+
 if __name__ == "__main__":
     failed = 0
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_")]

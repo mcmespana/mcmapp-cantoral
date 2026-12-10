@@ -468,12 +468,29 @@ def _tail(categories: Optional[List[str]]) -> List[str]:
     return out
 
 
+def only_hint(only: Optional[List[str]]) -> str:
+    """«De esta página solo estas»: menos que escribir para Claude (va más
+    rápido y se lía menos) y no confunde una con su vecina de página."""
+    titles = [re.sub(r"\s+", " ", str(t)).strip()[:160] for t in (only or [])]
+    titles = [t for t in titles if t][:MAX_FILES * 3]
+    if not titles:
+        return ""
+    lines = "\n".join(f"- {t}" for t in titles)
+    return ("De esta página solo hacen falta estas canciones (es su título en el índice: lo de "
+            "entre paréntesis es una pista, como su primer verso, otro nombre o el autor):\n"
+            f"{lines}\n"
+            "Transcribe SOLO esas, cada una entera. Las demás canciones de la página no las "
+            "transcribas: pon en \"ignored\" su título y «no pedida». En \"title\" va el título "
+            "impreso en la hoja.")
+
+
 def read_files(files: List[Tuple[bytes, str]], categories: Optional[List[str]] = None,
-               client=None, save: bool = True) -> Dict[str, object]:
+               client=None, save: bool = True, only: Optional[List[str]] = None) -> Dict[str, object]:
     """Fotos / PDF (ya preparados con prepare_upload) → canciones leídas.
 
-    Devuelve {songs: [{title, text, capo, category, doubts, notes}], ignored,
-    uploads: [ids], model}.
+    `only`: los títulos de las canciones que hacen falta, si en la página hay
+    más (ver only_hint). Devuelve {songs: [{title, text, capo, category,
+    doubts, notes}], ignored, uploads: [ids], model}.
     """
     if not files:
         raise ReadError("No ha llegado ninguna foto.")
@@ -488,7 +505,8 @@ def read_files(files: List[Tuple[bytes, str]], categories: Optional[List[str]] =
     if len(files) > 1:
         parts.append(f"Son {len(files)} páginas seguidas, en este orden.")
     parts += _tail(categories)
-    parts.append("Transcribe la canción.")
+    hint = only_hint(only)
+    parts.append(hint or "Transcribe la canción.")
     content.append({"type": "text", "text": "\n\n".join(parts)})
     res = _ask(content, client)
     # La misma foto dos veces es el mismo archivo: un id solo una vez.
