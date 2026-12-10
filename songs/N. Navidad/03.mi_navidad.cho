@@ -4,6 +4,14 @@
 {tags: consolacion}
 {fuente: Cantoral Villancicos Solidarios 2008 (p. 3)}
 {subcategoria: actuales}
+{start_of_abc: Violín · Intro}
+X:1
+M:4/4
+L:1/8
+K:E
+z2 B,2 C2 D2 | F2 E2 F2 EF- | FE z E F2 G2 | F2 E2 F2 EF- |
+FE z E F2 G2 | F2 E2 F2 EF- | F2 E2 F2 EE- | E2 z2 z4 |]
+{end_of_abc}
 {c: Es mejor 4 cejillas si se puede, sino 2}
 {artist: Anabel Jiménez}
 {arr: Intro: violín "en esa Madre..."}
@@ -21,6 +29,13 @@ en esa [F]madre que te [G]da su cora[C]zón.
 {arr: Solo: violín libre y divertido}
 
 [C]Era de noche en [Am]un portal y en la [Dm]tierra reinó la [G]paz.
+{start_of_abc: Violín · Puente}
+X:1
+M:4/4
+L:1/8
+K:E
+z2 E2 F2 GF- | F
+{end_of_abc}
 [C]Esas pobres gentes se [Am]fueron a adorar,  
 no nos [Dm]llores te ve[F]nimos a can[G]tar[G7]
 
@@ -31,3 +46,11 @@ Mi Navi[C]dad es cada día en esos [Am]niños que sonríen,
 en esa [F]madre que te [G]da su cora[C]zón (2)
 {arr: Outro: violín "en esa Madre..."}
 {eoc}
+
+{start_of_abc: Violín · Final}
+X:1
+M:4/4
+L:1/8
+K:E
+z2 z E F2 G2 | F2 E2 F2 EF- | F2 E2 F2 EE- | E2 z2 z4 |]
+{end_of_abc}

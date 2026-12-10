@@ -1,31 +1,47 @@
-{comment: TO DO: PENDIENTE REVISIÓN ACORDES}
 {title: Hacia Belén}
-{key: C}
-{capo: 2}
+{key: D}
+{capo: 0}
+{artist: Villancicos Tradicionales}
 {fuente: Cantoral Villancicos Solidarios 2008 (p. 6)}
 {subcategoria: clasicos}
 
-[C]Hacia Belén va una burra, Rin, Rin...
-yo me [G7]remendaba, yo me remendé,
+{arr: Intro: trompeta "María, María..."}
+[A] [D] [A] [G] [D] [A] [D]
+
+[D]Hacia Belén va una burra, Rin, [A7]Rin...
+yo me remendaba, yo me remendé,
 yo me eché un remiendo, yo me lo quité,
-cargada de choco[C]late.
-Lleva su chocolatera, Rin, Rin...
-yo me [G7]remendaba, yo me remendé,
+{arr: Golpes en quité, chocolate...}
+cargada de choco[D]late.
+Lleva su chocolatera, Rin, [A7]Rin...
+yo me remendaba, yo me remendé,
 yo me eché un remiendo, yo me lo quité,
-su molinillo y su [C]anafre.
+su molinillo y su ana[D]fre.
 
 {soc}
-[G]María, [C]María, ven a[G]cá co[C]rriendo
-que el chocolati[F]llo [C]se lo es[G]tán co[C]miendo.
-[G]María, [C]María, ven a[G]cá vo[C]lando
-que el chocolati[F]llo [C]se lo es[G]tán lle[C]vando.
+[A]María, Ma[D]ría, ven a[A]cá corrien[D]do
+que el cho[G]colati[D]llo se lo es[A]tán comien[D]do.
+{arr: 2 voz: Que el chocooooolaaaatiiiiillo}
+[A]María, Ma[D]ría, ven a[A]cá volan[D]do
+que el cho[G]colati[D]llo se lo es[A]tán llevan[D]do.
 {eoc}
 
-[C]En el portal de Belén, Rin, Rin...
-yo me [G7]remendaba, yo me remendé,
+[D]En el portal de Belén, Rin, Rin...
+yo me [A7]remendaba, yo me remendé,
 yo me eché un remiendo, yo me lo quité,
-han entrado los ra[C]tones
-y al bueno de San José
-yo me [G7]remendaba, yo me remendé,
+han entrado los ra[D]tones
+y al bueno de San José, Rin, Rin...
+yo me [A7]remendaba, yo me remendé,
 yo me eché un remiendo, yo me lo quité,
-le han roído los [C]calzones.
+le han roído los [D]calzones.
+
+{soc}
+[A]María, Ma[D]ría, ven a[A]cá corrien[D]do
+que el cho[G]colati[D]llo se lo es[A]tán comien[D]do.
+{arr: 2 voz: Que el chocooooolaaaatiiiiillo}
+[A]María, Ma[D]ría, ven a[A]cá volan[D]do
+que el cho[G]colati[D]llo se lo es[A]tán llevan[D]do.
+{eoc}
+
+{arr: Outro: trompeta "María, María... relantando"}
+[A] [D] [A] [G] [D] [A] [D]
