@@ -96,8 +96,30 @@ margen y notación antigua. No hace falta hacer capturas:
   pedida (una página trae 2-5) y pone la categoría Navidad y el número. Se
   revisa como siempre (las 🔎 dudas de la lectura primero) y al crear queda con
   `{fuente: Cantoral Villancicos Solidarios 2008 (p. 6)}` y su subcategoría.
+  Solo le pide a Claude ESA canción de la página (no las vecinas): tarda
+  menos y no confunde una con otra.
+- **✨ En lote**: marca varias (casilla junto a cada una, o **☑ Marcar las
+  numeradas** / **☑ Marcar todas las que faltan**) y **✨ Leer las marcadas**.
+  Las lee el **servidor**, con la clave de la API del admin
+  (`ANTHROPIC_API_KEY`) y el modelo de ⚙️ Ajustes, una página tras otra (una
+  petición por página aunque traiga dos marcadas) y las crea **en borrador**
+  (con el TO DO), con su número del papel (si está ocupado, al final y lo
+  avisa), subcategoría y `{fuente: … (p. N)}`. Debajo sale cómo va cada una
+  (✅ con su enlace y sus ❓ dudas · ⚠️ con el motivo); se puede cerrar el
+  navegador: el lote sigue. El 📄 Original del editor lleva lo leído y las
+  dudas. Lo mismo desde la terminal:
+  `python scripts/admin/lote_2008.py 7 10 11` (números del papel; sin nada,
+  lista las que faltan; `--pagina N`, `--todas`, `--prueba`).
+  Código: `villancicos_api.read_2008_batch`; tests en
+  `scripts/admin/test_villancicos_api.py`. **Para otro cantoral escaneado**,
+  la receta está en `docs/IMPORTAR_CANTORAL_ESCANEADO.md`.
 - Las que ya están en el cantoral normal (Alma misionera, Gratis, Himno del
   COM, Surgirá un mundo nuevo… unas 12) ofrecen **↪ Traer a Navidad**.
+- Si ya está se sabe por su `{fuente:}` con la página o por el título: igual,
+  o parecido solo si los dos tienen 3 palabras o más
+  (`villancicos_api.match_2008`). Así «Navidad (Mientras haya en la tierra un
+  niño feliz)» ya no sale como *Mi Navidad*, ni «Es Navidad» como *Ya es
+  Navidad*.
 
 El lector (`scripts/admin/song_reader.py`) sabe de este cantoral: los acordes
 escritos **a mano** cuentan (y si corrigen uno impreso, manda el de mano), los

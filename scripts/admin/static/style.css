@@ -1812,3 +1812,12 @@ table.catalog-table tr.cat-group-row td {
 }
 table.catalog-table tr.cat-group-row a { color: inherit; text-decoration: none; }
 table.catalog-table tr.cat-group-row a:hover { text-decoration: underline; }
+
+/* 🎄 Cantoral 2008 · ✨ en lote */
+.vill-lote-bar { align-items: center; flex-wrap: wrap; gap: 6px; }
+.vill-lote-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+.vill-lote { border: 1px solid var(--border); border-radius: 8px; background: var(--bg-2); padding: 8px 12px; margin: 8px 0; }
+.vill-lote-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.vill-lote-head button { margin-left: auto; }
+.vill-lote-item { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0; }
+.vill-lote-error { color: var(--danger); }

@@ -352,6 +352,12 @@ tres pestañas:
   esa página a ✨ Añadir canción y elige la canción pedida. Al crearla queda con
   su página en `{fuente:}` y su subcategoría. Necesita `pypdf` (en
   `requirements.txt`: hay que reconstruir la imagen de Docker).
+  **✨ En lote**: marca varias (o ☑ Marcar las numeradas) y ✨ Leer las
+  marcadas: las lee el servidor con la clave de la API, una página tras otra,
+  y las deja en borrador (TO DO) con número, subcategoría y página
+  (`POST/GET /api/villancicos/pdf/bulk`; terminal:
+  `python scripts/admin/lote_2008.py 7 10 11`). Para otro cantoral
+  escaneado: `docs/IMPORTAR_CANTORAL_ESCANEADO.md`.
 - **📄 Importar → 📄 Word** — las 51 canciones del Word de canciones nuevas, una
   a una: a la izquierda cómo están en el Word («como en el papel», cada acorde en
   su columna) y a la derecha cómo se verán en la app (o el ChordPro, editable).

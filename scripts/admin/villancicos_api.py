@@ -19,6 +19,10 @@ cabecera de metadatos…). Va aparte para no engordar más server.py.
   POST /api/villancicos/word/refresh      {url}: baja el Google Doc como .docx
   GET  /api/villancicos/pdf/index         cantoral de 2008: canciones por página
   GET  /api/villancicos/pdf/page/<n>      una página suelta del PDF
+  POST /api/villancicos/pdf/bulk          {songs: [{page, title}]}: las lee con IA
+                                          en el servidor, una página tras otra, y
+                                          las crea en borrador (TO DO)
+  GET  /api/villancicos/pdf/bulk          cómo va el último lote
   POST /api/villancicos/mark              {path, source, subcategory}
   GET  /api/packs                         packs resueltos
   PUT  /api/packs/<slug>                  guarda (y renombra con {oldSlug})
@@ -32,7 +36,7 @@ import re
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 from flask import abort, jsonify, request
 
@@ -118,6 +122,228 @@ def end_number(srv, folder: Path) -> int:
     return max([CANTORAL_2008_MAX, *srv.used_numbers(folder), *reserved_numbers(srv, folder)]) + 1
 
 
+# ─────────── Cantoral de 2008: emparejar títulos ─────────── #
+#
+# Los títulos del índice son cortos y se parecen mucho («Navidad (Mientras haya
+# en la tierra un niño feliz)», «Es Navidad», «Mi Navidad», «Ya es Navidad»).
+# El parecido de los packs (≥ 0,82) las confunde: aquí, por parecido solo
+# cuando los dos títulos tienen al menos 3 palabras.
+
+SOURCE_2008 = "Cantoral Villancicos Solidarios 2008 (p. {page})"
+_FUZZY_MIN_WORDS = 3
+
+
+def title_variants(title: str) -> List[str]:
+    """«Navidad (Mientras haya en la tierra…)» → ["navidad", "mientras haya en la tierra…"]."""
+    out = [pk.title_key(title)]
+    out += [pk.title_key(p) for p in re.findall(r"\(([^)]*)\)", title or "")]
+    return [v for v in dict.fromkeys(out) if v]
+
+
+def title_score(wanted: str, title: str, text: str = "", lenient: bool = False) -> float:
+    """Cuánto se parece `title` (y su letra, `text`) a la canción `wanted` del
+    índice: 1 = mismo título; un primer verso entre paréntesis que sale en la
+    letra también vale casi 1. `lenient`: parecido también con títulos cortos
+    (solo entre pocas candidatas, p. ej. las de una misma página)."""
+    import difflib
+    key = pk.title_key(title)
+    body = pk.title_key(re.sub(r"\[[^\]]*\]|\{[^}]*\}", " ", text or ""))[:600]
+    best = 0.0
+    for v in title_variants(wanted):
+        if v == key:
+            return 1.0
+        if body and len(v.split()) >= 4 and v in body:
+            best = max(best, 0.95)
+        if key and (lenient or min(len(v.split()), len(key.split())) >= _FUZZY_MIN_WORDS):
+            best = max(best, difflib.SequenceMatcher(None, v, key).ratio())
+    return best
+
+
+def match_2008(title: str, rows: List[dict]) -> Tuple[Optional[dict], str]:
+    """La canción del repo que es `title` del cantoral de 2008 → (fila, estado).
+
+    Estado como en el índice: imported (en Navidad) · linked (traída a Navidad
+    con {tambien_en}) · elsewhere (solo en otra categoría: se sugiere) · "".
+    Exacto por título; parecido solo si los dos tienen ≥ 3 palabras.
+    """
+    best, score = None, 0.0
+    for r in rows:
+        sc = title_score(title, r.get("title") or "")
+        if sc > score:
+            best, score = r, sc
+    if best is None or score < 0.82:
+        return None, ""
+    if best.get("category_key") == NAVIDAD:
+        return best, "imported"
+    return best, ("linked" if pk.in_navidad(best) else "elsewhere")
+
+
+def pair_page_songs(wanted: List[str], rows: List[dict]) -> Dict[int, int]:
+    """Canciones del índice de UNA página ↔ las del repo con esa página en su
+    {fuente:}: {i del índice: j fila}. Con parecido aunque el título sea corto
+    (la IA pudo imprimir «Blanca Navidad» por «Oh, Blanca Navidad»), las mejores
+    primero y cada fila para una sola canción."""
+    scored = sorted(((title_score(w, r.get("title") or "", lenient=True), i, j)
+                     for i, w in enumerate(wanted) for j, r in enumerate(rows)), reverse=True)
+    out: Dict[int, int] = {}
+    used = set()
+    for sc, i, j in scored:
+        if sc < 0.7 or i in out or j in used:
+            continue
+        out[i] = j
+        used.add(j)
+    return out
+
+
+def pair_read_songs(wanted: List[str], read: List[dict]) -> Dict[int, int]:
+    """Canciones pedidas de una página ↔ las que ha leído la IA: {i pedida: j leída}.
+
+    Por parecido de título (y del primer verso, si va entre paréntesis), las
+    mejores primero. Si se pidió una y la IA trajo una, es esa.
+    """
+    if len(wanted) == 1 and len(read) == 1:
+        return {0: 0}
+    scored = sorted(((title_score(w, s.get("title") or "", s.get("text") or ""), i, j)
+                     for i, w in enumerate(wanted) for j, s in enumerate(read)), reverse=True)
+    out: Dict[int, int] = {}
+    used = set()
+    for sc, i, j in scored:
+        if sc < 0.6 or i in out or j in used:
+            continue
+        out[i] = j
+        used.add(j)
+    return out
+
+
+def write_meta(srv, path: Path, **changes) -> bool:
+    """Cambia campos meta de un .cho (con backup). True si cambió algo."""
+    content = path.read_text(encoding="utf-8")
+    meta = srv.parse_cho_metadata(content)
+    meta.update(changes)
+    new = srv._replace_meta_block(content, srv._render_meta_directive_lines(meta))
+    if new == content:
+        return False
+    srv.backup_file(path)
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
+def create_2008_song(srv, want: dict, read: dict, uploads: List[str], *,
+                     category_key: str = NAVIDAD, source: str = SOURCE_2008) -> dict:
+    """Una canción leída de una página del cantoral de 2008 → su .cho en
+    Navidad, en borrador (TO DO), igual que ✨ Añadir canción: el conversor de
+    siempre, su número del papel (si está libre), su subcategoría y su
+    {fuente:} con la página. Devuelve lo que pinta el admin.
+
+    `category_key` (clave de songs/indice.json) y `source` («… (p. {page})»):
+    para otro cantoral escaneado (ver docs/IMPORTAR_CANTORAL_ESCANEADO.md)."""
+    import song_import as si
+    from werkzeug.exceptions import HTTPException
+
+    conv = si.import_text(read["text"])
+    meta = conv.meta
+    title = (meta.get("title") or read.get("title") or re.sub(r"\s*\([^)]*\)", "", want["title"])).strip()
+    cat = next((c for c in srv.list_categories() if c.get("indice_key") == category_key), None)
+    if cat is None:
+        raise ValueError(f"No existe la categoría «{category_key}» en songs/indice.json")
+    folder = srv.SONGS_DIR / cat["folder"]
+    notes = []
+    n = want.get("n")
+    number = n if isinstance(n, int) and n > 0 else None
+    if number is not None and number in srv.used_numbers(folder):
+        notes.append(f"El nº {number} ya lo tiene {srv.used_numbers(folder)[number]}: "
+                     "va al final (cámbialo con Nº ✎).")
+        number = None
+    try:
+        path = srv._create_song({
+            "category": cat["letter"], "title": title, "artist": meta.get("artist") or "",
+            "key": meta.get("key") or "", "capo": meta.get("capo") or 0, "number": number,
+            "mode": "import", "content": conv.cho, "subcategory": want.get("sub") or "",
+        })
+    except HTTPException as e:
+        raise ValueError(e.description or str(e)) from e
+    write_meta(srv, path, source=source.format(page=want["page"]))
+    notes += [x.msg for x in conv.notes if x.level != "info"]
+    return {
+        "path": str(path.relative_to(srv.REPO_DIR)), "filename": path.name, "title": title,
+        "doubts": read.get("doubts") or [], "notes": (read.get("notes") or []) + notes,
+        "text": read["text"], "uploads": uploads,
+    }
+
+
+def bulk_wanted_from_index(pairs) -> List[dict]:
+    """[(página, canción del índice)] → lo que pide read_2008_batch (sin repetidas)."""
+    out, seen = [], set()
+    for page, song in pairs:
+        if (page, song["title"]) in seen:
+            continue
+        seen.add((page, song["title"]))
+        out.append({"page": int(page), "title": song["title"], "n": song.get("n"), "sub": song.get("sub") or ""})
+    return out
+
+
+def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update=None,
+                    retries: int = 1, category_key: str = NAVIDAD, source: str = SOURCE_2008,
+                    file_label: str = "cantoral-2008") -> List[dict]:
+    """Lee con IA unas canciones del cantoral de 2008 y las crea en borrador.
+
+    `wanted`: [{page, title, n?, sub?}] (las del índice). `page_pdf(n)` → los
+    bytes de la página n en PDF. Va página a página, de una en una (cada
+    página una sola petición, aunque traiga dos de las pedidas, y pidiendo
+    solo esas: sr.only_hint). Devuelve los ítems con su estado: waiting →
+    reading → done | error; `on_update(items)` se llama en cada cambio.
+    Cada petición va con la clave del servidor (ANTHROPIC_API_KEY).
+
+    Vale para cualquier cantoral escaneado: `category_key` (dónde se crean),
+    `source` (su {fuente:}, con «{page}») y `file_label` (nombre del PDF que ve
+    la IA). Receta en docs/IMPORTAR_CANTORAL_ESCANEADO.md.
+    """
+    import ai_review
+    import song_reader as sr
+
+    items = [dict(w, status="waiting", error="") for w in wanted]
+    notify = on_update or (lambda _items: None)
+    pages: Dict[int, List[dict]] = {}
+    for it in items:
+        pages.setdefault(int(it["page"]), []).append(it)
+    cats = [c["title"] for c in srv.list_categories()]
+    notify(items)
+    for page, group in pages.items():
+        for it in group:
+            it["status"] = "reading"
+        notify(items)
+        res, err = None, ""
+        for _attempt in range(retries + 1):
+            try:
+                data, mt = sr.prepare_upload(page_pdf(page), "application/pdf", f"{file_label}-p{page}.pdf")
+                res = sr.read_files([(data, mt)], categories=cats, client=client,
+                                    only=[it["title"] for it in group])
+                break
+            except (sr.ReadError, ai_review.ReviewError, OSError, ValueError) as e:
+                err = str(e)
+        if res is None:
+            for it in group:
+                it.update(status="error", error=f"No se pudo leer la página {page}: {err}")
+            notify(items)
+            continue
+        pairs = pair_read_songs([it["title"] for it in group], res["songs"])
+        for i, it in enumerate(group):
+            j = pairs.get(i)
+            if j is None:
+                why = "; ".join(res.get("ignored") or [])
+                it.update(status="error", error="La IA no la ha encontrado en la página"
+                          + (f" ({why})" if why else "") + ". Prueba con ✨ Leer con IA.")
+                continue
+            try:
+                it.update(create_2008_song(srv, it, res["songs"][j], res.get("uploads") or [],
+                                           category_key=category_key, source=source),
+                          status="done")
+            except (ValueError, OSError) as e:
+                it.update(status="error", error=f"No se pudo crear: {e}")
+        notify(items)
+    return items
+
+
 def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     # ─────────── Utilidades ─────────── #
@@ -137,18 +363,6 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         for r in rows:
             r["category_key"] = keys.get(r["category_letter"], "")
         return rows
-
-    def write_meta(path: Path, **changes) -> bool:
-        """Cambia campos meta de un .cho (con backup). True si cambió algo."""
-        content = path.read_text(encoding="utf-8")
-        meta = srv.parse_cho_metadata(content)
-        meta.update(changes)
-        new = srv._replace_meta_block(content, srv._render_meta_directive_lines(meta))
-        if new == content:
-            return False
-        srv.backup_file(path)
-        path.write_text(new, encoding="utf-8")
-        return True
 
     def song_view(r: dict, home: bool, own: Dict[int, dict]) -> dict:
         also = next((a for a in r.get("alsoIn") or [] if a["category"] == NAVIDAD), None)
@@ -214,12 +428,12 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             if not p.exists():
                 continue
             if p.parent.name == nav_folder:
-                changed += write_meta(p, subcategory=sub)
+                changed += write_meta(srv, p, subcategory=sub)
             else:
                 meta = srv.parse_cho_metadata(p.read_text(encoding="utf-8"))
                 also = [a for a in meta.get("alsoIn") or [] if a["category"] != NAVIDAD]
                 also.append({"category": NAVIDAD, **({"subcategory": sub} if sub else {})})
-                changed += write_meta(p, alsoIn=also)
+                changed += write_meta(srv, p, alsoIn=also)
         return jsonify({"ok": True, "changed": changed})
 
     @app.route("/api/song/also-in", methods=["POST"])
@@ -242,7 +456,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         also = [a for a in meta.get("alsoIn") or [] if a["category"] != cat]
         if not body.get("remove"):
             also.append({"category": cat, **({"subcategory": sub} if sub else {})})
-        changed = write_meta(p, alsoIn=also)
+        changed = write_meta(srv, p, alsoIn=also)
         return jsonify({"ok": True, "changed": changed,
                         "meta": srv.parse_cho_metadata(p.read_text(encoding="utf-8"))})
 
@@ -419,7 +633,6 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             return jsonify({"available": False, "pages": []})
         data = json.loads(PDF_INDEX.read_text(encoding="utf-8"))
         rows = rows_with_keys()
-        index = pk.SongIndex(rows)
         by_page: Dict[int, List[dict]] = {}
         for r in rows:
             if r["category_key"] != NAVIDAD:
@@ -431,16 +644,15 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         pages = []
         for pg in data["pages"]:
             songs = []
-            for song in pg["songs"]:
+            here = by_page.get(pg["page"], [])
+            # Primero las que llevan esta página en su {fuente:} (parecido
+            # aunque el título sea corto); si no, por título (estricto: match_2008).
+            on_page = pair_page_songs([s["title"] for s in pg["songs"]], here)
+            for i, song in enumerate(pg["songs"]):
                 out = dict(song)
-                cand = next((r for r in by_page.get(pg["page"], [])
-                             if pk.title_key(r["title"]) == pk.title_key(song["title"])), None)
-                status = "imported" if cand else ""
+                cand, status = (here[on_page[i]], "imported") if i in on_page else (None, "")
                 if cand is None:
-                    cand, st = index.find(None, song["title"])
-                    if cand is not None:
-                        status = ("imported" if cand["category_key"] == NAVIDAD else
-                                  "linked" if st == "by_title" else "elsewhere")
+                    cand, status = match_2008(song["title"], rows)
                 out["status"] = status or "pending"
                 if cand is not None:
                     out.update(path=cand["path"], category_title=cand["category_title"])
@@ -448,26 +660,100 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             pages.append(dict(pg, songs=songs))
         return jsonify({"available": pdf_path().exists(), "file": data["file"], "pages": pages})
 
-    @app.route("/api/villancicos/pdf/page/<int:n>")
-    def pdf_page(n):
-        from flask import Response
+    def page_bytes(n: int) -> bytes:
+        """La página n del PDF como un PDF suelto (ValueError si no se puede)."""
         if n not in pdf_cache:
             try:
                 from pypdf import PdfReader, PdfWriter
             except ImportError:
-                abort(500, "Falta el paquete «pypdf» en el servidor (requirements.txt del admin): "
-                           "pip install pypdf, o reconstruir la imagen de Docker.")
+                raise ValueError("Falta el paquete «pypdf» en el servidor (requirements.txt del admin): "
+                                 "pip install pypdf, o reconstruir la imagen de Docker.")
             reader = PdfReader(str(pdf_path()))
             if not 1 <= n <= len(reader.pages):
-                abort(404, "Esa página no existe")
+                raise LookupError("Esa página no existe")
             w = PdfWriter()
             w.add_page(reader.pages[n - 1])
             import io
             buf = io.BytesIO()
             w.write(buf)
             pdf_cache[n] = buf.getvalue()
-        return Response(pdf_cache[n], mimetype="application/pdf",
+        return pdf_cache[n]
+
+    @app.route("/api/villancicos/pdf/page/<int:n>")
+    def pdf_page(n):
+        from flask import Response
+        try:
+            data = page_bytes(n)
+        except LookupError as e:
+            abort(404, str(e))
+        except ValueError as e:
+            abort(500, str(e))
+        return Response(data, mimetype="application/pdf",
                         headers={"Content-Disposition": f'inline; filename="cantoral-2008-p{n}.pdf"'})
+
+    # ✨ En lote: las canciones marcadas se leen en el servidor, una página tras
+    # otra, con la clave de la API del admin, y se crean en borrador (TO DO).
+    # Un lote cada vez; el navegador pregunta cómo va (y puede cerrarse: el
+    # lote sigue y al volver se ve cómo acabó).
+    import threading
+    bulk = {"job": None}
+    bulk_lock = threading.Lock()
+
+    def bulk_wanted(songs: list) -> List[dict]:
+        """[{page, title}] del navegador → las del índice (con su nº y subcategoría)."""
+        import json
+        data = json.loads(PDF_INDEX.read_text(encoding="utf-8"))
+        pairs = []
+        for want in songs or []:
+            try:
+                page = int(want.get("page"))
+            except (TypeError, ValueError, AttributeError):
+                abort(400, "Cada canción va como {page, title}")
+            pg = next((x for x in data["pages"] if x["page"] == page), None)
+            song = next((x for x in (pg or {}).get("songs") or [] if x["title"] == want.get("title")), None)
+            if song is None:
+                abort(400, f"No está en el índice: «{want.get('title')}» (p. {page})")
+            pairs.append((page, song))
+        return bulk_wanted_from_index(pairs)
+
+    @app.route("/api/villancicos/pdf/bulk", methods=["GET"])
+    def pdf_bulk_status():
+        return jsonify({"job": bulk["job"]})
+
+    @app.route("/api/villancicos/pdf/bulk", methods=["POST"])
+    def pdf_bulk_start():
+        import ai_review
+        import uuid
+        if not ai_review.is_configured():
+            abort(503, ai_review.not_configured_message())
+        wanted = bulk_wanted((request.get_json(silent=True) or {}).get("songs"))
+        if not wanted:
+            abort(400, "No hay ninguna canción marcada.")
+        if len(wanted) > 60:
+            abort(400, "Como mucho 60 canciones por lote.")
+        with bulk_lock:
+            job = bulk["job"]
+            if job and not job["finished"]:
+                abort(409, "Ya hay un lote leyéndose: espera a que acabe.")
+            job = {"id": uuid.uuid4().hex[:12], "started": datetime.now().isoformat(timespec="seconds"),
+                   "finished": None, "items": [dict(w, status="waiting", error="") for w in wanted]}
+            bulk["job"] = job
+
+        def update(items):
+            job["items"] = [dict(it) for it in items]
+
+        def run():
+            try:
+                read_2008_batch(srv, wanted, page_bytes, on_update=update)
+            except Exception as e:  # noqa: BLE001 — que el lote no se quede «leyendo» para siempre
+                for it in job["items"]:
+                    if it["status"] in ("waiting", "reading"):
+                        it.update(status="error", error=f"El lote se ha parado: {e}")
+            finally:
+                job["finished"] = datetime.now().isoformat(timespec="seconds")
+
+        threading.Thread(target=run, daemon=True).start()
+        return jsonify({"job": job})
 
     @app.route("/api/villancicos/mark", methods=["POST"])
     def vill_mark():
@@ -482,7 +768,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             changes["source"] = srv._sanitize_directive_value(body["source"])
         if "subcategory" in body:
             changes["subcategory"] = cp.slugify_tag(body.get("subcategory") or "")
-        return jsonify({"ok": True, "changed": write_meta(p, **changes) if changes else False})
+        return jsonify({"ok": True, "changed": write_meta(srv, p, **changes) if changes else False})
 
     # ─────────── Packs ─────────── #
 

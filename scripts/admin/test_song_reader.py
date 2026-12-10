@@ -264,6 +264,20 @@ def test_too_many_files():
     raise AssertionError("debería fallar")
 
 
+def test_only_pide_solo_esas_canciones():
+    c = FakeClient({"songs": [song([sec("verse", ["[C]Una línea inventada"])], title="Hacia Belén")],
+                    "ignored": ["Los peces en el río: no pedida"]})
+    sr.read_files([(b"%PDF-1.4 /Type /Page", "application/pdf")], client=c, save=False,
+                  only=["Hacia Belén", "Navidad (Mientras haya en la tierra un niño feliz)"])
+    text = c.calls[0]["messages"][0]["content"][-1]["text"]
+    assert "- Hacia Belén" in text and "- Navidad (Mientras haya" in text and "SOLO" in text
+    assert "Transcribe la canción." not in text
+    # Sin `only`, como siempre.
+    c2 = FakeClient({"songs": [], "ignored": []})
+    sr.read_files([(b"%PDF-1.4 /Type /Page", "application/pdf")], client=c2, save=False)
+    assert c2.calls[0]["messages"][0]["content"][-1]["text"].endswith("Transcribe la canción.")
+
+
 if __name__ == "__main__":
     failed = 0
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_")]
