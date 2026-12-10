@@ -310,7 +310,7 @@ function appBase() {
     reorderDragIdx: null,
 
     // Vista previa «como en la app»: el mismo código que pinta la canción en
-    // el móvil (static/mcm-sheet.js, generado desde el repo mcmapp). Las
+    // el móvil (static/mcm-sheet.js, generado desde el repo mcmcantoral). Las
     // opciones se recuerdan en este navegador.
     appPv: loadAppPreviewOptions(),
     appPvStrip: null,   // RegExp de directivas que no llegan a la app

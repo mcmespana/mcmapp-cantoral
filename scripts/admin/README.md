@@ -186,7 +186,7 @@ caer sobre la letra que se está escribiendo. Detalles que importan:
 
 #### 👁 Preview — como en la app
 La canción pintada con **el mismo código que la app** (`static/mcm-sheet.js`,
-la hoja de `mcmapp` empaquetada): mismos cortes de línea, estribillos,
+la hoja de MCM Cantoral empaquetada): mismos cortes de línea, estribillos,
 números de estrofa, plegado de repeticiones y columnas en iPad. Se elige el
 aparato (📱 móvil 390 px, iPad horizontal o vertical, a su tamaño real y
 escalado para caber), acordes sí/no, vista completa o compacta, DO RE MI / C D
@@ -203,9 +203,12 @@ Como `crear_songs_json.py`, quita del cuerpo las directivas que no llegan a
 la app (`/api/app-preview/config` → `cp.MEDIA_DIRECTIVES` y la marca de
 acordes deducidos) y pasa aparte autor, tono y cejilla.
 
-`static/mcm-sheet.js` es **generado**: cuando cambie la hoja de la app, en
-`mcmapp/mcm-app` `npm run build:sheet-bundle` (lo escribe aquí si los dos
-repos están uno al lado del otro) y commitearlo. Un test de la app comprueba
+`static/mcm-sheet.js` es **generado** y, desde el 10/12/2026, sale de
+**MCM Cantoral** (repo `mcmcantoral`, la app del coro en los Villancicos),
+que lleva la hoja de MCM App más lo suyo (atril por páginas, partituras…).
+Cuando cambie la hoja, en `mcmcantoral` `npm run build:sheet-bundle` (lo
+escribe aquí si los dos repos están uno al lado del otro) y commitearlo.
+Generarlo desde `mcmapp/mcm-app` lo dejaría sin esas mejoras. Un test de la app comprueba
 que pinta byte a byte lo mismo que el WebView. Sin el fichero, la vista previa
 vuelve al render sencillo de antes.
 

@@ -51,7 +51,7 @@ o en blanco, siempre al final de la numeración), Nº editable con intercambio y
 Navidad. Falta:
 
 - **Cuando la app pinte `<i>`/`<u>`/`<b>`**: `APP_MARKUP = True` en
-  `scripts/chordpro.py` (y regenerar `static/mcm-sheet.js` desde mcmapp).
+  `scripts/chordpro.py` (y regenerar `static/mcm-sheet.js` desde mcmcantoral).
 - **Probar la lectura del PDF de 2008 con la API de verdad** (aquí se probó con
   la respuesta simulada): sobre todo las páginas con acordes a mano (2, 5, 15) y
   las de varias canciones en columnas (9, 12). Guardar las que fallen como
