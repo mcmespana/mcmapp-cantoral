@@ -45,6 +45,16 @@ Feliz Navi[C]dad, próspero [D]año y felic[G]idad (x2)
 
 {arr: Se acaba con trompeta o con último estribillo}
 {soc}
+{start_of_abc: Trompeta · Puente}
+X:1
+M:4/4
+L:1/8
+K:G
+z B BB B2 AG | G2 E E2 E z2 | z A AA A2 GE | E2 D D2 D z2 |
+z B BB B2 AG | G2 E E2 E GG | F F2 z G A2 A- | A G2 z z4 |
+z2 z D G2 FG | E2 z2 z4 | z2 z F A2 FE | D2 z2 z4 |
+z2 z D G2 FG | E2 z C- CD ED- | D D2 D C2 CB,- | B, z z2 z4 |]
+{end_of_abc}
 [G]Feliz Navi[C]dad, [D] feliz Navi[G]dad [Em] 
 Feliz Navi[C]dad, próspero [D]año y felic[G]idad (x2)
 {eoc}
