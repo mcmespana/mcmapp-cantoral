@@ -111,7 +111,8 @@ margen y notación antigua. No hace falta hacer capturas:
   `python scripts/admin/lote_2008.py 7 10 11` (números del papel; sin nada,
   lista las que faltan; `--pagina N`, `--todas`, `--prueba`).
   Código: `villancicos_api.read_2008_batch`; tests en
-  `scripts/admin/test_villancicos_api.py`.
+  `scripts/admin/test_villancicos_api.py`. **Para otro cantoral escaneado**,
+  la receta está en `docs/IMPORTAR_CANTORAL_ESCANEADO.md`.
 - Las que ya están en el cantoral normal (Alma misionera, Gratis, Himno del
   COM, Surgirá un mundo nuevo… unas 12) ofrecen **↪ Traer a Navidad**.
 - Si ya está se sabe por su `{fuente:}` con la página o por el título: igual,

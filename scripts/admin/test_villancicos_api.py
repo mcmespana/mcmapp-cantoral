@@ -339,6 +339,16 @@ def test_navidad_mientras_haya_no_es_mi_navidad():
     assert va.match_2008("Somos Hijos de la Iglesia", rows)[1] == "elsewhere"
 
 
+def test_las_de_una_pagina_se_reconocen_aunque_la_ia_cambie_el_titulo():
+    # Ya importadas con {fuente: … (p. N)}: la IA imprimió otro título.
+    p5 = [row("Blanca Navidad", "N/10.blanca.cho")]
+    assert va.pair_page_songs(["Haya Paz", "Es Navidad", "Oh, Blanca Navidad"], p5) == {2: 0}
+    # En la 7, «Navidad» es la de «Mientras haya…», no la de Jingle Bells.
+    p7 = [row("Navidad", "N/13.navidad.cho")]
+    titles = ["Veinticinco de Diciembre", "Navidad, Navidad (Jingle Bells)",
+              "Navidad (Mientras haya en la tierra un niño feliz)"]
+    assert va.pair_page_songs(titles, p7) == {2: 0}
+
 def test_emparejar_lo_leido_con_lo_pedido():
     read = [{"title": "Los peces en el río", "text": "La Virgen se está peinando"},
             {"title": "Hacia Belén", "text": "Hacia Belén va una burra"}]
@@ -437,6 +447,21 @@ def test_lote_una_pagina_que_falla_no_para_las_demas():
         assert items[0]["status"] == "error" and "pypdf" in items[0]["error"]
         assert items[1]["status"] == "done" and (songs / "N. Navidad" / "18.nino_lindo.cho").exists()
 
+
+def test_lote_vale_para_otro_cantoral_escaneado():
+    # Receta de docs/IMPORTAR_CANTORAL_ESCANEADO.md: otra categoría y otra fuente.
+    fake = FakeClaude({"songs": [read_song("Canto inventado", ["[Re]Una línea inventada"])], "ignored": []})
+    with sandbox() as (_, songs):
+        items = va.read_2008_batch(server, [{"page": 3, "title": "Canto inventado", "n": 4, "sub": ""}],
+                                   lambda n: FAKE_PDF, client=fake, category_key="ofertorio",
+                                   source="Cantoral de Pascua 1999 (p. {page})", file_label="pascua-1999")
+        assert items[0]["status"] == "done", items[0]
+        text = (songs / "E. Ofertorio" / "04.canto_inventado.cho").read_text(encoding="utf-8")
+        assert "Cantoral de Pascua 1999 (p. 3)" in text and text.startswith(server.TODO_COMMENT_LINE)
+        bad = va.read_2008_batch(server, [{"page": 3, "title": "Canto inventado"}], lambda n: FAKE_PDF,
+                                 client=FakeClaude({"songs": [read_song("Canto inventado", ["[Re]x"])],
+                                                    "ignored": []}), category_key="no-existe")
+        assert bad[0]["status"] == "error" and "no-existe" in bad[0]["error"]
 
 def test_lote_por_la_api():
     calls = []

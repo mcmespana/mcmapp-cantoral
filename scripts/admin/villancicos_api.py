@@ -140,10 +140,11 @@ def title_variants(title: str) -> List[str]:
     return [v for v in dict.fromkeys(out) if v]
 
 
-def title_score(wanted: str, title: str, text: str = "") -> float:
+def title_score(wanted: str, title: str, text: str = "", lenient: bool = False) -> float:
     """Cuánto se parece `title` (y su letra, `text`) a la canción `wanted` del
     índice: 1 = mismo título; un primer verso entre paréntesis que sale en la
-    letra también vale casi 1."""
+    letra también vale casi 1. `lenient`: parecido también con títulos cortos
+    (solo entre pocas candidatas, p. ej. las de una misma página)."""
     import difflib
     key = pk.title_key(title)
     body = pk.title_key(re.sub(r"\[[^\]]*\]|\{[^}]*\}", " ", text or ""))[:600]
@@ -153,7 +154,7 @@ def title_score(wanted: str, title: str, text: str = "") -> float:
             return 1.0
         if body and len(v.split()) >= 4 and v in body:
             best = max(best, 0.95)
-        if key and min(len(v.split()), len(key.split())) >= _FUZZY_MIN_WORDS:
+        if key and (lenient or min(len(v.split()), len(key.split())) >= _FUZZY_MIN_WORDS):
             best = max(best, difflib.SequenceMatcher(None, v, key).ratio())
     return best
 
@@ -175,6 +176,23 @@ def match_2008(title: str, rows: List[dict]) -> Tuple[Optional[dict], str]:
     if best.get("category_key") == NAVIDAD:
         return best, "imported"
     return best, ("linked" if pk.in_navidad(best) else "elsewhere")
+
+
+def pair_page_songs(wanted: List[str], rows: List[dict]) -> Dict[int, int]:
+    """Canciones del índice de UNA página ↔ las del repo con esa página en su
+    {fuente:}: {i del índice: j fila}. Con parecido aunque el título sea corto
+    (la IA pudo imprimir «Blanca Navidad» por «Oh, Blanca Navidad»), las mejores
+    primero y cada fila para una sola canción."""
+    scored = sorted(((title_score(w, r.get("title") or "", lenient=True), i, j)
+                     for i, w in enumerate(wanted) for j, r in enumerate(rows)), reverse=True)
+    out: Dict[int, int] = {}
+    used = set()
+    for sc, i, j in scored:
+        if sc < 0.7 or i in out or j in used:
+            continue
+        out[i] = j
+        used.add(j)
+    return out
 
 
 def pair_read_songs(wanted: List[str], read: List[dict]) -> Dict[int, int]:
@@ -210,18 +228,24 @@ def write_meta(srv, path: Path, **changes) -> bool:
     return True
 
 
-def create_2008_song(srv, want: dict, read: dict, uploads: List[str]) -> dict:
+def create_2008_song(srv, want: dict, read: dict, uploads: List[str], *,
+                     category_key: str = NAVIDAD, source: str = SOURCE_2008) -> dict:
     """Una canción leída de una página del cantoral de 2008 → su .cho en
     Navidad, en borrador (TO DO), igual que ✨ Añadir canción: el conversor de
     siempre, su número del papel (si está libre), su subcategoría y su
-    {fuente:} con la página. Devuelve lo que pinta el admin."""
+    {fuente:} con la página. Devuelve lo que pinta el admin.
+
+    `category_key` (clave de songs/indice.json) y `source` («… (p. {page})»):
+    para otro cantoral escaneado (ver docs/IMPORTAR_CANTORAL_ESCANEADO.md)."""
     import song_import as si
     from werkzeug.exceptions import HTTPException
 
     conv = si.import_text(read["text"])
     meta = conv.meta
     title = (meta.get("title") or read.get("title") or re.sub(r"\s*\([^)]*\)", "", want["title"])).strip()
-    cat = next(c for c in srv.list_categories() if c.get("indice_key") == NAVIDAD)
+    cat = next((c for c in srv.list_categories() if c.get("indice_key") == category_key), None)
+    if cat is None:
+        raise ValueError(f"No existe la categoría «{category_key}» en songs/indice.json")
     folder = srv.SONGS_DIR / cat["folder"]
     notes = []
     n = want.get("n")
@@ -238,7 +262,7 @@ def create_2008_song(srv, want: dict, read: dict, uploads: List[str]) -> dict:
         })
     except HTTPException as e:
         raise ValueError(e.description or str(e)) from e
-    write_meta(srv, path, source=SOURCE_2008.format(page=want["page"]))
+    write_meta(srv, path, source=source.format(page=want["page"]))
     notes += [x.msg for x in conv.notes if x.level != "info"]
     return {
         "path": str(path.relative_to(srv.REPO_DIR)), "filename": path.name, "title": title,
@@ -259,7 +283,8 @@ def bulk_wanted_from_index(pairs) -> List[dict]:
 
 
 def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update=None,
-                    retries: int = 1) -> List[dict]:
+                    retries: int = 1, category_key: str = NAVIDAD, source: str = SOURCE_2008,
+                    file_label: str = "cantoral-2008") -> List[dict]:
     """Lee con IA unas canciones del cantoral de 2008 y las crea en borrador.
 
     `wanted`: [{page, title, n?, sub?}] (las del índice). `page_pdf(n)` → los
@@ -268,6 +293,10 @@ def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update
     solo esas: sr.only_hint). Devuelve los ítems con su estado: waiting →
     reading → done | error; `on_update(items)` se llama en cada cambio.
     Cada petición va con la clave del servidor (ANTHROPIC_API_KEY).
+
+    Vale para cualquier cantoral escaneado: `category_key` (dónde se crean),
+    `source` (su {fuente:}, con «{page}») y `file_label` (nombre del PDF que ve
+    la IA). Receta en docs/IMPORTAR_CANTORAL_ESCANEADO.md.
     """
     import ai_review
     import song_reader as sr
@@ -286,7 +315,7 @@ def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update
         res, err = None, ""
         for _attempt in range(retries + 1):
             try:
-                data, mt = sr.prepare_upload(page_pdf(page), "application/pdf", f"cantoral-2008-p{page}.pdf")
+                data, mt = sr.prepare_upload(page_pdf(page), "application/pdf", f"{file_label}-p{page}.pdf")
                 res = sr.read_files([(data, mt)], categories=cats, client=client,
                                     only=[it["title"] for it in group])
                 break
@@ -306,7 +335,8 @@ def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update
                           + (f" ({why})" if why else "") + ". Prueba con ✨ Leer con IA.")
                 continue
             try:
-                it.update(create_2008_song(srv, it, res["songs"][j], res.get("uploads") or []),
+                it.update(create_2008_song(srv, it, res["songs"][j], res.get("uploads") or [],
+                                           category_key=category_key, source=source),
                           status="done")
             except (ValueError, OSError) as e:
                 it.update(status="error", error=f"No se pudo crear: {e}")
@@ -614,11 +644,13 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         pages = []
         for pg in data["pages"]:
             songs = []
-            for song in pg["songs"]:
+            here = by_page.get(pg["page"], [])
+            # Primero las que llevan esta página en su {fuente:} (parecido
+            # aunque el título sea corto); si no, por título (estricto: match_2008).
+            on_page = pair_page_songs([s["title"] for s in pg["songs"]], here)
+            for i, song in enumerate(pg["songs"]):
                 out = dict(song)
-                # Primero las que llevan esta página en su {fuente:}; si no, por
-                # título (estricto: ver match_2008).
-                cand, status = match_2008(song["title"], by_page.get(pg["page"], []))
+                cand, status = (here[on_page[i]], "imported") if i in on_page else (None, "")
                 if cand is None:
                     cand, status = match_2008(song["title"], rows)
                 out["status"] = status or "pending"
