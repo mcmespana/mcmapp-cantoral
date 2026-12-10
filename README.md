@@ -6,6 +6,9 @@ Incluye...
 * Todas las canciones del Cantoral MCM en formato Chord Pro
 * Generador del songs.json y un uploader automático a la MCM App
 * Conversor de acordes en formato tabulado a formato Chord Pro
+* **Cantoral Admin** (`scripts/admin/`, se lanza con `scripts/C. Admin Cantoral - MAC.command` o `- WINDOWS.bat`): lo principal del repo; importar, editar y revisar canciones. Ver `scripts/admin/README.md`
+* Packs de canciones (`packs/*.json`, `scripts/packs.py`) que publica `.github/workflows/publicar-packs.yml` en Firebase `songs/packs`
+* Guía para agentes: `AGENTS.md`
 ## Automatizaci\xC3\xB3n de songs.json
 
 Este repositorio incluye un flujo de trabajo de GitHub Actions que genera
