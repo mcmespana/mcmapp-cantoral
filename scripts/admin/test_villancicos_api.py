@@ -465,7 +465,8 @@ def test_lote_vale_para_otro_cantoral_escaneado():
 
 def test_lote_por_la_api():
     calls = []
-    saved = va.read_2008_batch, ai_review.is_configured
+    saved = va.read_2008_batch, ai_review.is_configured, va.BULK_FILE
+    va.BULK_FILE = Path(tempfile.mkdtemp()) / ".lote-2008.json"
     try:
         ai_review.is_configured = lambda: True
 
@@ -496,8 +497,18 @@ def test_lote_por_la_api():
             ai_review.is_configured = lambda: False
             assert client.post("/api/villancicos/pdf/bulk", json={"songs": [
                 {"page": 6, "title": "Hacia Belén"}]}).status_code == 503
+            # El estado está en el fichero (lo ve cualquier worker de gunicorn).
+            assert json.loads(va.BULK_FILE.read_text(encoding="utf-8"))["finished"]
+            # Un lote sin acabar y sin noticias hace rato: se da por cortado.
+            stale = dict(job, finished=None, items=[dict(job["items"][0], status="reading")])
+            va.BULK_FILE.write_text(json.dumps(stale), encoding="utf-8")
+            import os
+            old = va.BULK_FILE.stat().st_mtime - va.BULK_STALE_SECONDS - 60
+            os.utime(va.BULK_FILE, (old, old))
+            job = client.get("/api/villancicos/pdf/bulk").get_json()["job"]
+            assert job["finished"] and "cortó" in job["items"][0]["error"]
     finally:
-        va.read_2008_batch, ai_review.is_configured = saved
+        va.read_2008_batch, ai_review.is_configured, va.BULK_FILE = saved
 
 
 def test_el_front_tiene_el_lote_del_2008():

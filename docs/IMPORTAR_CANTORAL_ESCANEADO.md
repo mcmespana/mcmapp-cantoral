@@ -109,10 +109,17 @@ Para no copiar y pegar la pantalla 📕, el siguiente paso natural es:
   (TO DO + `{fuente:}` con la página).
 - **El número del papel**, si está libre; si no, al final y con aviso (nunca
   pisa otra).
-- **El estado del lote vive en memoria** del admin: si se reinicia a mitad, lo
-  ya creado queda en el repo pero el panel se pierde (se relanza lo que falte:
-  las creadas ya salen como ✅ y no se repiten). El 📄 Original se guarda en el
-  navegador que estaba mirando el lote.
+- **El estado del lote va en un fichero** (`scripts/admin/.lote-2008.json`,
+  fuera de git), no en memoria: en el NAS el admin corre con **2 workers de
+  gunicorn** y cada «¿cómo va?» puede caer en un worker distinto del que está
+  leyendo. Si el admin se reinicia a mitad, lo ya creado queda en el repo y a
+  los 15 min sin noticias el lote se da por cortado; se relanza lo que falte
+  (las creadas ya salen como ✅ y no se repiten). El 📄 Original se guarda en
+  el navegador que estaba mirando el lote.
+- **Tras actualizar el código hay que reiniciar el admin** (`git pull` + `docker
+  restart`, ver `deploy/ugreen-nas/README.md`). Si no, el navegador ya tiene los
+  botones nuevos pero el servidor no sus rutas, y sale «The method is not
+  allowed for the requested URL».
 - **El lector ya sabe de cantorales antiguos** (acordes a mano encima de los
   impresos, `la-` / `Sol+`, `c/2` = cejilla, corchetes del margen, dos
   columnas). Si el próximo tiene otras manías, se añaden al `SYSTEM` de

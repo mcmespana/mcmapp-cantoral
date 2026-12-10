@@ -130,6 +130,10 @@ def end_number(srv, folder: Path) -> int:
 # cuando los dos títulos tienen al menos 3 palabras.
 
 SOURCE_2008 = "Cantoral Villancicos Solidarios 2008 (p. {page})"
+# Estado del último ✨ lote (fuera de git): compartido entre workers de gunicorn.
+BULK_FILE = Path(__file__).resolve().parent / ".lote-2008.json"
+# Un lote sin noticias en tanto tiempo se da por cortado (una página tarda ~1-2 min).
+BULK_STALE_SECONDS = 15 * 60
 _FUZZY_MIN_WORDS = 3
 
 
@@ -695,9 +699,40 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     # otra, con la clave de la API del admin, y se crean en borrador (TO DO).
     # Un lote cada vez; el navegador pregunta cómo va (y puede cerrarse: el
     # lote sigue y al volver se ve cómo acabó).
+    #
+    # El estado va en un fichero (BULK_FILE), no en memoria: en el NAS el admin
+    # corre con varios workers de gunicorn y cada «¿cómo va?» puede caer en uno
+    # distinto del que está leyendo.
     import threading
-    bulk = {"job": None}
     bulk_lock = threading.Lock()
+
+    def bulk_load():
+        import json
+        try:
+            job = json.loads(BULK_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        # Sin noticias desde hace mucho y sin acabar: el worker que lo leía se
+        # reinició (docker restart, despliegue…). Lo creado queda en el repo.
+        if job and not job.get("finished"):
+            try:
+                age = datetime.now().timestamp() - BULK_FILE.stat().st_mtime
+            except OSError:
+                age = 0
+            if age > BULK_STALE_SECONDS:
+                for it in job["items"]:
+                    if it["status"] in ("waiting", "reading"):
+                        it.update(status="error", error="El lote se cortó (¿se reinició el admin?). "
+                                                        "Vuelve a marcarla y léela otra vez.")
+                job["finished"] = datetime.now().isoformat(timespec="seconds")
+        return job
+
+    def bulk_save(job) -> None:
+        import json
+        import os
+        tmp = BULK_FILE.with_name(BULK_FILE.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, BULK_FILE)
 
     def bulk_wanted(songs: list) -> List[dict]:
         """[{page, title}] del navegador → las del índice (con su nº y subcategoría)."""
@@ -718,7 +753,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     @app.route("/api/villancicos/pdf/bulk", methods=["GET"])
     def pdf_bulk_status():
-        return jsonify({"job": bulk["job"]})
+        return jsonify({"job": bulk_load()})
 
     @app.route("/api/villancicos/pdf/bulk", methods=["POST"])
     def pdf_bulk_start():
@@ -732,15 +767,16 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         if len(wanted) > 60:
             abort(400, "Como mucho 60 canciones por lote.")
         with bulk_lock:
-            job = bulk["job"]
+            job = bulk_load()
             if job and not job["finished"]:
                 abort(409, "Ya hay un lote leyéndose: espera a que acabe.")
             job = {"id": uuid.uuid4().hex[:12], "started": datetime.now().isoformat(timespec="seconds"),
                    "finished": None, "items": [dict(w, status="waiting", error="") for w in wanted]}
-            bulk["job"] = job
+            bulk_save(job)
 
         def update(items):
             job["items"] = [dict(it) for it in items]
+            bulk_save(job)
 
         def run():
             try:
@@ -751,6 +787,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
                         it.update(status="error", error=f"El lote se ha parado: {e}")
             finally:
                 job["finished"] = datetime.now().isoformat(timespec="seconds")
+                bulk_save(job)
 
         threading.Thread(target=run, daemon=True).start()
         return jsonify({"job": job})
