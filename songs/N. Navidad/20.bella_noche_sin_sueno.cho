@@ -8,7 +8,14 @@
 {subcategoria: clasicos}
 
 {arr: Solo: violin dos primeras líneas}
-
+{start_of_abc: Violín · Intro}
+X:1
+M:6/8
+L:1/8
+K:F
+c2 c cde | f2 f fed | c2 c cfe | f2 z z3 |
+c2 c cde | f2 f fga | ggg g2 d | e2 z z3 |]
+{end_of_abc}
 
 {arr: Muy suave}
 [D]Bella noche sin [G]sueño, noche de [D]luna, noche de a[G]mor
