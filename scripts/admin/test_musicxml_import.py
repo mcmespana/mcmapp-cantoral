@@ -95,7 +95,7 @@ def riff_xml():
 def test_noche_de_paz_en_6_8():
     root = mx.load(noche_xml(), "noche.musicxml")
     assert mx.title_of(root) == "Prueba"
-    assert mx.parts(root) == [{"id": "P1", "name": "Violín", "measures": 8, "voices": ["1"]}]
+    assert mx.parts(root) == [{"id": "P1", "name": "Violín", "measures": 8, "voices": ["1"], "transpose": 0}]
     abc = mx.to_abc(root)
     assert abc == (
         "X:1\nM:6/8\nL:1/8\nK:C\n"
@@ -173,6 +173,20 @@ def test_piezas_sueltas():
     assert mx.abc_pitch("B", 2) == "B,,"
     assert mx.key_name(-3, "minor") == "Cm"
     assert mx.key_alters(2) == {"C": 1, "D": 0, "E": 0, "F": 1, "G": 0, "A": 0, "B": 0}
+
+
+def test_parte_que_transporta():
+    """Una trompeta en Si♭ dice cuánto transporta; una parte normal, 0."""
+    attr = ("<attributes><divisions>1</divisions><key><fifths>2</fifths></key>"
+            "<time><beats>4</beats><beat-type>4</beat-type></time>"
+            "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>")
+    xml = score(
+        f'<part id="P1"><measure number="1">{attr}{note("D", 5, 4, "whole")}</measure></part>'
+        f'<part id="P2"><measure number="1">{ATTR_68}{note("C", 4, 6, "half", dot=True)}</measure></part>',
+        '<score-part id="P1"><part-name>Trumpet in Bb</part-name></score-part>'
+        '<score-part id="P2"><part-name>Violin</part-name></score-part>')
+    ps = mx.parts(mx.load(xml, "t.musicxml"))
+    assert [p["transpose"] for p in ps] == [-2, 0], ps
 
 
 def test_endpoint_del_admin():

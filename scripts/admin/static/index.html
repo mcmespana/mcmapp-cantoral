@@ -3230,7 +3230,7 @@
                   <input type="file" id="abc-musicxml-file" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml"
                          @change="abcImportFile($event)" hidden />
                 </label>
-                <span class="abc-import-help" x-show="!abcImport">De MuseScore, Finale, Sibelius, Dorico… «Exportar → MusicXML». Sale escrita tal cual (la trompeta en Si♭, en Si♭).</span>
+                <span class="abc-import-help" x-show="!abcImport">De MuseScore, Finale, Sibelius, Dorico… «Exportar → MusicXML». La trompeta en Si♭ y los saxos se guardan en nota real: la app se la sube a quien toca ese instrumento.</span>
                 <template x-if="abcImport">
                   <span class="abc-import-row">
                     <b x-text="abcImport.title || abcImport.file.name"></b>
@@ -3323,6 +3323,19 @@
                 <small class="abc-kb-help">Elige la duración y toca las teclas: cada una se escribe al final
                   del ABC, con la armadura de <code>K:</code> en cuenta. Para corregir, ⌫ o el texto.</small>
               </div>
+              <!-- En qué tono está escrita: se guarda en el de los acordes -->
+              <fieldset class="abc-written" x-show="abcCapo() > 0 || abcForm.transpose">
+                <legend>¿En qué tono está escrita la partitura?</legend>
+                <template x-if="abcCapo() > 0">
+                  <span class="abc-written-opts">
+                    <label><input type="radio" value="acordes" x-model="abcForm.written" />
+                      <span x-text="abcWrittenLabel('acordes')"></span></label>
+                    <label><input type="radio" value="sonando" x-model="abcForm.written" />
+                      <span x-text="abcWrittenLabel('sonando')"></span></label>
+                  </span>
+                </template>
+                <small x-text="abcShiftNote(abcForm) || 'Se guarda tal cual. La app la pone en lo que suena (con el tono y la cejilla de cada uno).'"></small>
+              </fieldset>
               <p class="abc-error" x-show="abcForm.error" x-text="abcForm.error"></p>
               <div class="abc-form-actions">
                 <button class="btn primary" @click="abcSave()">✓ Poner en la canción</button>

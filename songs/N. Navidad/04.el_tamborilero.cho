@@ -9,9 +9,9 @@
 X:1
 M:4/4
 L:1/8
-K:D
-D3 E F2 A2 | B3/2c/ BA F2 E2 | D3 E F2 A2 | E3/2F/ ED E4 |
-D3 E F2 A2 | B3/2c/ BA F2 E2 | D3 E F2 A2 | E3/2F/ ED D4 |]
+K:C
+C3 D E2 G2 | A3/2B/ AG E2 D2 | C3 D E2 G2 | D3/2E/ DC D4 |
+C3 D E2 G2 | A3/2B/ AG E2 D2 | C3 D E2 G2 | D3/2E/ DC C4 |]
 {end_of_abc}
 {arr: Caja batería + silbidos + violín}
 
@@ -41,9 +41,9 @@ Rompopom[C]pón, rompopom[G]pón, pon.
 X:1
 M:4/4
 L:1/8
-K:D
-D3 E F2 A2 | B3/2c/ BA F2 E2 | D3 E F2 A2 | E3/2F/ ED E4 |
-D3 E F2 A2 | B3/2c/ BA F2 E2 | D3 E F2 A2 | E3/2F/ ED D4 |]
+K:C
+C3 D E2 G2 | A3/2B/ AG E2 D2 | C3 D E2 G2 | D3/2E/ DC D4 |
+C3 D E2 G2 | A3/2B/ AG E2 D2 | C3 D E2 G2 | D3/2E/ DC C4 |]
 {end_of_abc}
 [C]Oooooh, [F]oooo[C]h, ooooh, [G]popororo[G7]m
 [C]Oooooh, [F]oooo[C]h, ooooh, [G]poporor[C]om

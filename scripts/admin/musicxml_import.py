@@ -13,8 +13,9 @@ cuando la armadura y el compás no las ponen ya), cambios de armadura y de
 compás, repeticiones, tempo y los cifrados de acordes (`<harmony>`, que salen
 encima como en la hoja). Las notas de adorno se saltan.
 
-Las notas se copian **como están escritas**: una parte de trompeta en Si♭
-sale en Si♭, que es lo que lee quien la toca.
+Las notas se copian **como están escritas** (una parte de trompeta en Si♭
+sale en Si♭); `parts()` dice cuánto transporta cada parte y el admin la pasa a
+la nota real y al tono de los acordes al ponerla (`static/partituras.js`).
 
 Puro, sin red ni Flask: `python scripts/admin/test_musicxml_import.py`.
 """
@@ -100,7 +101,11 @@ def _from_mxl(data: bytes) -> bytes:
 # ── Partes ─────────────────────────────────────────────────────────────────
 
 def parts(root: ET.Element) -> list[dict]:
-    """Las partes (instrumentos): [{id, name, measures, voices}]."""
+    """Las partes (instrumentos): [{id, name, measures, voices, transpose}].
+
+    `transpose`: semitonos de lo escrito a lo que suena (`<transpose>
+    <chromatic>`: −2 en una trompeta en Si♭, −9 en un saxo alto; 0 si la parte
+    no transporta). El admin lo usa para guardar la nota real."""
     names: dict[str, str] = {}
     for sp in root.iter("score-part"):
         pid = sp.get("id", "")
@@ -112,11 +117,17 @@ def parts(root: ET.Element) -> list[dict]:
     for p in root.findall("part"):
         pid = p.get("id", "")
         voices = sorted({(n.findtext("voice") or "1").strip() for n in p.iter("note")})
+        chrom = (p.findtext("measure/attributes/transpose/chromatic") or "0").strip()
+        try:
+            transpose = int(float(chrom))
+        except ValueError:
+            transpose = 0
         out.append({
             "id": pid,
             "name": names.get(pid, pid),
             "measures": len(p.findall("measure")),
             "voices": voices or ["1"],
+            "transpose": transpose,
         })
     return out
 

@@ -165,6 +165,39 @@ const tests = {
     assert.ok(slow[1].on > notes[1].on);
     assert.deepStrictEqual(p.abcPlayNotes(null), []);
   },
+  'en qué tono está escrita: se adivina por la armadura'() {
+    // Do con cejilla 2: en Re es lo que suena; en Do, el de los acordes.
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:D\nd', 'C', 2, 0), 'sonando');
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:C\nc', 'C', 2, 0), 'acordes');
+    // Sin cejilla, siempre la de los acordes.
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:D\nd', 'C', 0, 0), 'acordes');
+    // La menor con cejilla 3 escrita «en Do mayor» (misma armadura que Lam): acordes.
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:C\nc', 'Am', 3, 0), 'acordes');
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:Eb\nc', 'Am', 3, 0), 'sonando');
+    // Trompeta en Si♭ (−2) escrita en Mi: suena Re = Do con cejilla 2.
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:E\ne', 'C', 2, -2), 'sonando');
+    // Ni lo uno ni lo otro: por defecto, la de los acordes.
+    assert.strictEqual(p.abcGuessWritten('X:1\nK:A\na', 'C', 2, 0), 'acordes');
+    assert.strictEqual(p.abcGuessWritten('X:1\nc', 'Sol', 2, 0), 'acordes');
+  },
+  'cuánto se mueve al guardarla'() {
+    assert.strictEqual(p.abcStoreShift('acordes', 2, 0), 0);
+    assert.strictEqual(p.abcStoreShift('sonando', 2, 0), -2);
+    assert.strictEqual(p.abcStoreShift('sonando', 3, 0), -3);
+    // Cejilla 7: sube 5 en vez de bajar 7.
+    assert.strictEqual(p.abcStoreShift('sonando', 7, 0), 5);
+    // Trompeta en Si♭ escrita en lo que suena con cejilla 2: −4.
+    assert.strictEqual(p.abcStoreShift('sonando', 2, -2), -4);
+    // Saxo alto (−9): por el camino corto, +3.
+    assert.strictEqual(p.abcStoreShift('acordes', 0, -9), 3);
+  },
+  'nombres de tono para el selector'() {
+    assert.strictEqual(p.abcKeyLabel('C', 2), 'Re');
+    assert.strictEqual(p.abcKeyLabel('C', 3), 'Mi♭');
+    assert.strictEqual(p.abcKeyLabel('Am', 1), 'Si♭m');
+    assert.strictEqual(p.abcKeyLabel('Sol', 0), 'Sol');
+    assert.strictEqual(p.abcKeyLabel('', 2), '');
+  },
   'figuras dibujadas, no caracteres que iOS no tiene'() {
     for (const v of [1 / 16, 1 / 8, 1 / 4, 3 / 8, 1 / 2, 1]) {
       const svg = p.abcNoteSvg(v);

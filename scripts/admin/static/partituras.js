@@ -138,6 +138,62 @@ function abcKeyFromSong(key) {
   return 'C';
 }
 
+// ── En qué tono está escrita ────────────────────────────────────────────
+// Las partituras se guardan SIEMPRE en el tono de los acordes (el `{key:}`,
+// lo que pisa la guitarra) y en nota real (sin transporte de instrumento). La
+// app las sube después lo que diga el tono, la cejilla y el instrumento de
+// cada uno. Pero quien las escribe suele hacerlo en lo que suena: en Do con
+// cejilla 2, en Re. Por eso al ponerla se pregunta en qué tono está.
+
+const PC_ES = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
+const PC_ES_MINOR = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'];
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+// «Am», «F#», «Bb» (ABC) → clase de altura de la tónica (−1 si no se entiende).
+function abcKeyPc(name) {
+  const m = String(name || '').match(/^([A-G])([#b]?)/);
+  if (!m) return -1;
+  return (LETTER_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+}
+
+// El tono de la canción `semis` semitonos más arriba, para leerlo: «Re»,
+// «Mi♭», «Lam». '' si la canción no dice tono.
+function abcKeyLabel(songKey, semis) {
+  const k = String(songKey || '').trim() ? abcKeyFromSong(songKey) : '';
+  const pc = abcKeyPc(k);
+  if (pc < 0) return '';
+  const minor = k.endsWith('m');
+  const i = (((pc + (semis || 0)) % 12) + 12) % 12;
+  return minor ? PC_ES_MINOR[i] + 'm' : PC_ES[i];
+}
+
+// ¿Está escrita en lo que suena con la cejilla ('sonando') o en el tono de los
+// acordes ('acordes')? Se mira la armadura (no la tónica: muchos programas
+// dicen «Do mayor» a una canción en La menor). `transpose`: semitonos de lo
+// escrito a lo real (trompeta en Si♭: −2). Ante la duda, 'acordes'.
+function abcGuessWritten(src, songKey, capo, transpose) {
+  const c = Number(capo) || 0;
+  if (c <= 0) return 'acordes';
+  const fifthsOf = (name) => (name in KEY_FIFTHS ? KEY_FIFTHS[name] : null);
+  const written = fifthsOf(abcKeyName(src));
+  const song = fifthsOf(abcKeyFromSong(songKey));
+  if (written === null || song === null) return 'acordes';
+  const mod12 = (n) => ((n % 12) + 12) % 12;
+  const real = mod12(written + 7 * (Number(transpose) || 0));
+  if (real === mod12(song)) return 'acordes';
+  if (real === mod12(song + 7 * c)) return 'sonando';
+  return 'acordes';
+}
+
+// Semitonos que hay que mover lo escrito para guardarlo en el tono de los
+// acordes y en nota real, por el camino corto (−6…+5, como la app): así no se
+// va de octava (Do con cejilla 7, de Sol a Do sube 5 en vez de bajar 7).
+function abcStoreShift(written, capo, transpose) {
+  const c = written === 'sonando' ? Number(capo) || 0 : 0;
+  const n = (Number(transpose) || 0) - c;
+  return ((((n + 6) % 12) + 12) % 12) - 6;
+}
+
 function abcBlockLines(label, abc) {
   return ['{start_of_abc: ' + label + '}', ...String(abc).split('\n'), '{end_of_abc}'];
 }
@@ -535,6 +591,10 @@ function partiturasMixin() {
         name: '',
         line: (this.abcLyricLines()[0] || { idx: 0 }).idx,
         src: 'X:1\nM:4/4\nL:1/8\nK:' + abcKeyFromSong(this.editor.meta.key) + '\n',
+        // En qué tono está lo del cuadro ('acordes' | 'sonando') y cuánto
+        // transporta el instrumento de lo importado (ver abcStoreShift).
+        written: 'acordes',
+        transpose: 0,
         error: '',
       };
       this.ensureAbcjs();
@@ -552,6 +612,8 @@ function partiturasMixin() {
         keepLabel: b.place,
         line: (this.abcLyricLines()[0] || { idx: 0 }).idx,
         src: b.abc,
+        written: 'acordes',
+        transpose: 0,
         error: '',
       };
       this.ensureAbcjs();
@@ -604,6 +666,9 @@ function partiturasMixin() {
         // El instrumento, de la parte (solo en una partitura nueva).
         const p = j.parts.find((x) => x.id === j.part);
         if (fresh && p && this.abcForm.edit === null) this.abcForm.inst = abcInstFromPart(p.name);
+        // En qué tono viene: por la armadura (lo puede cambiar quien sube).
+        this.abcForm.transpose = (p && p.transpose) || 0;
+        this.abcForm.written = abcGuessWritten(j.abc, this.editor.meta.key, this.abcCapo(), this.abcForm.transpose);
       } catch (e) {
         im.error = String(e && e.message || e);
       } finally {
@@ -625,13 +690,47 @@ function partiturasMixin() {
       const p = ABC_PLACES.find((x) => x.v === f.place);
       return p ? p.label : '';
     },
-    abcSave() {
+    // La cejilla de la canción (0 si no tiene).
+    abcCapo() {
+      const c = parseInt(String(this.editor.meta.capo || '0'), 10);
+      return c > 0 ? c : 0;
+    },
+    // «Do (el de los acordes)» / «Re (lo que suena con cejilla 2)».
+    abcWrittenLabel(which) {
+      const capo = this.abcCapo();
+      const key = abcKeyLabel(this.editor.meta.key, which === 'sonando' ? capo : 0);
+      if (which === 'sonando') return (key ? 'En ' + key + ', ' : 'En ') + 'lo que suena con cejilla ' + capo;
+      return (key ? 'En ' + key + ', ' : 'En ') + 'el tono de los acordes';
+    },
+    // Lo que se va a hacer al ponerla, para decirlo debajo.
+    abcShiftNote(f) {
+      if (!f) return '';
+      const n = abcStoreShift(f.written, this.abcCapo(), f.transpose);
+      if (!n) return '';
+      const key = abcKeyLabel(this.editor.meta.key, 0);
+      const why = f.transpose ? ' (nota real' + (f.written === 'sonando' ? ' y tono de los acordes' : '') + ')' : '';
+      return 'Se guardará ' + (n > 0 ? 'subida ' + n : 'bajada ' + -n) + (Math.abs(n) === 1 ? ' semitono' : ' semitonos')
+        + (key ? ', en ' + key : '') + why + '. La app la pone en lo que suena.';
+    },
+    async abcSave() {
       const f = this.abcForm;
       if (!f) return;
-      const src = normalizeAbc(f.src, this.editor.meta.key);
+      let src = normalizeAbc(f.src, this.editor.meta.key);
+      const shift = abcStoreShift(f.written, this.abcCapo(), f.transpose);
       if (!/^[^X]*?[A-Ga-gz]/m.test(src.split('\n').filter((l) => !/^[A-Za-z]:/.test(l)).join('\n'))) {
         f.error = 'Falta la música: escribe al menos una nota (mira los ejemplos de abajo).';
         return;
+      }
+      if (shift) {
+        // Se transporta con abcjs (notas, armadura y cifrados).
+        await this.ensureAbcjs();
+        try {
+          src = window.ABCJS.strTranspose(src, window.ABCJS.renderAbc('*', src), shift);
+        } catch (e) {
+          f.error = 'No se pudo pasar al tono de los acordes (¿sin internet?). Prueba otra vez.';
+          return;
+        }
+        if (this.abcForm !== f) return;
       }
       const inst = (f.inst || '').trim() || 'Partitura';
       const where = this.abcPlaceLabel(f);
@@ -853,5 +952,9 @@ if (typeof module !== 'undefined') {
     abcNoteSvg,
     abcPlayNotes,
     abcInstFromPart,
+    abcKeyPc,
+    abcKeyLabel,
+    abcGuessWritten,
+    abcStoreShift,
   };
 }

@@ -255,13 +255,25 @@ los **compases** (desde/hasta, ↻ Aplicar), sin volver a subir el fichero. Se
 convierte: notas, silencios, puntillos, ligaduras, tresillos, alteraciones
 (según la armadura y el compás), cambios de armadura y de compás, tempo,
 repeticiones, dobles barras y el cifrado (`<harmony>` → `"D7/F#"`); las notas
-de adorno se saltan y de varias voces se coge la primera. Las notas salen
-**escritas tal cual** (la trompeta en Si♭ sigue en Si♭). **MIDI no**: no lleva
+de adorno se saltan y de varias voces se coge la primera. **MIDI no**: no lleva
 compases ni alteraciones bien escritas; que lo abran en MuseScore y exporten
 MusicXML. No escribe nada: `POST /api/abc/musicxml` (multipart `file` y,
 opcionales, `part`, `first`, `last`, `voice`) → `{title, parts, part, first,
 last, abc}`. Código en `musicxml_import.py`; tests: `python
 scripts/admin/test_musicxml_import.py`.
+
+**En qué tono se guarda** (10/12/2026): una partitura se guarda siempre en el
+**tono de los acordes** (el `{key:}`, lo que pisa la guitarra, sin cejilla) y
+en **nota real**. La app la sube después lo que diga el tono, la cejilla
+(de serie la sigue: suena como los demás) y el instrumento de cada uno (la
+trompeta en Si♭, +2). Como quien escribe suele hacerlo en lo que suena (Do con
+cejilla 2 → en Re), si la canción lleva cejilla el formulario pregunta **«¿En
+qué tono está escrita?»**: en el de los acordes o en lo que suena con la
+cejilla. Al importar se preselecciona mirando la armadura; si no cuadra con
+ninguno, el de los acordes. Una parte que transporta (`<transpose>` del
+MusicXML: trompeta en Si♭, saxo…) se pasa a nota real. Al poner, se transporta
+con abcjs (`ABCJS.strTranspose`: notas, armadura y cifrado). Lo puro:
+`abcGuessWritten`, `abcStoreShift`, `abcKeyLabel` en `static/partituras.js`.
 
 ### Etiquetas (🏷)
 

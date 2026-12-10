@@ -8,9 +8,9 @@
 X:1
 M:4/4
 L:1/8
-K:E
-z2 B,2 C2 D2 | F2 E2 F2 EF- | FE z E F2 G2 | F2 E2 F2 EF- |
-FE z E F2 G2 | F2 E2 F2 EF- | F2 E2 F2 EE- | E2 z2 z4 |]
+K:C
+z2 G,2 A,2 B,2 | D2 C2 D2 CD- | DC z C D2 E2 | D2 C2 D2 CD- |
+DC z C D2 E2 | D2 C2 D2 CD- | D2 C2 D2 CC- | C2 z2 z4 |]
 {end_of_abc}
 {c: Es mejor 4 cejillas si se puede, sino 2}
 {artist: Anabel Jiménez}
@@ -33,8 +33,8 @@ en esa [F]madre que te [G]da su cora[C]zón.
 X:1
 M:4/4
 L:1/8
-K:E
-z2 E2 F2 GF- | F
+K:C
+z2 C2 D2 ED- | D
 {end_of_abc}
 [C]Esas pobres gentes se [Am]fueron a adorar,  
 no nos [Dm]llores te ve[F]nimos a can[G]tar[G7]
@@ -51,6 +51,6 @@ en esa [F]madre que te [G]da su cora[C]zón (2)
 X:1
 M:4/4
 L:1/8
-K:E
-z2 z E F2 G2 | F2 E2 F2 EF- | F2 E2 F2 EE- | E2 z2 z4 |]
+K:C
+z2 z C D2 E2 | D2 C2 D2 CD- | D2 C2 D2 CC- | C2 z2 z4 |]
 {end_of_abc}

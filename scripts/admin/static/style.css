@@ -1774,6 +1774,11 @@ table.songs tr.row-archived td { opacity: 0.55; }
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .abc-preview-title .flex1 { flex: 1; }
 .abc-error { color: #b91c1c; margin: 8px 0 0; }
+.abc-written { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 10px; margin: 10px 0 0; }
+.abc-written legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+.abc-written-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 2px 0 6px; }
+.abc-written-opts label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.abc-written small { display: block; font-size: 12px; color: var(--fg-3); }
 /* Teclado de piano → ABC */
 .abc-kb { margin-top: 12px; }
 .abc-kb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
