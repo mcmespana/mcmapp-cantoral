@@ -1,6 +1,14 @@
 {
   "title": "Repertorio",
   "event": "Villancicos Solidarios 2025 · Edificio Hucha",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2025,
+  "place": "Edificio Hucha",
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 11,
   "notes": "Todas las del listado, con tono, página del cantoral en papel e instrumentos.",
   "targetMinutes": 60,
   "items": [

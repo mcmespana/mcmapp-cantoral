@@ -1,6 +1,13 @@
 {
   "title": "Ensayo 1 - Parte 1",
-  "event": "Ensayo 1 - Villancicos Solidarios 2026 - Parte 1",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 1,
   "date": "2026-12-08",
   "targetMinutes": 120,
   "items": [
