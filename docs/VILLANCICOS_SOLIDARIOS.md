@@ -226,7 +226,7 @@ estructura (no se deduce del título) en campos **opcionales** de cada pack:
 | `eventId` | slug estable (`[a-z0-9-]+`) | `"villancicos-solidarios"` |
 | `eventTitle` | texto, sin el año | `"Villancicos Solidarios"` |
 | `year` | entero 2000-2100 (la edición) | `2026` |
-| `place` | texto | `"Edificio Hucha"` |
+| `place` | texto | `"4 Esquinas"` |
 | `choir` | `{"id"?, "name"}` (`name` obligatorio si viene) | `{"name": "Coro Consolación Castellón"}` |
 | `order` | entero ≥ 0 (posición dentro de la edición; los packs empiezan en 1) | `1` |
 | `start` | hora de inicio `HH:MM` | `"18:30"` |
@@ -250,16 +250,16 @@ publicador y el admin lo ignoran, y un pack no puede llamarse `eventos`):
     "title": "Villancicos Solidarios",
     "choir": { "name": "Coro Consolación Castellón" },
     "editions": {
-      "2025": { "place": "Edificio Hucha" },
-      "2026": { "date": "2026-12-19" }
+      "2025": { "place": "4 Esquinas", "date": "2025-12-20" },
+      "2026": { "place": "4 Esquinas", "date": "2026-12-19" }
     }
   }
 }
 ```
 
-Cada edición puede llevar `place` y `date`. De ahí salen los valores por defecto
-de un pack nuevo; lo que falta (la fecha de 2025, el lugar de 2026) se deja sin
-poner: **no se inventa**. Desde el admin se amplía sin tocar el JSON:
+Cada edición puede llevar `place` y `date` (el lugar es el mismo en todas: 4
+Esquinas; 2025 fue el 20/12 y 2026 es el 19/12). De ahí salen los valores por
+defecto de un pack nuevo. Desde el admin se amplía sin tocar el JSON:
 **＋ Nuevo evento** (título y coro), **＋ edición** / «＋ Nueva edición…» (año y
 lugar). Por terminal: `python scripts/packs.py list` enseña los packs; el
 catálogo se edita a mano o desde el admin (API: `POST /api/pack-events`,
@@ -267,8 +267,9 @@ catálogo se edita a mano o desde el admin (API: `POST /api/pack-events`,
 
 El slug de un pack (`packs/<slug>.json`) es su **clave en Firebase** y MCM Panel lo
 nombra en `cantoralConfig.event.packs`: no se renombra sin avisar a MCM Panel.
+(`pack-nuevo` pasó a `vs-2026-ensayo-1-parte-1` el 11/12/2026.)
 
-Ya están cargados los del **Edificio Hucha 2025** sacados de
+Ya están cargados los de **2025** (el listado se llama «Edificio Hucha») sacados de
 `scripts/villancicos/Listado canciones Edificio Hucha 2025.docx`: Repertorio
 (con tono, página del cantoral en papel e instrumentos), Mañana 1–2, Tarde 1–4 y
 cuatro packs antiguos (migrados a Villancicos Solidarios 2025, con su `order`:

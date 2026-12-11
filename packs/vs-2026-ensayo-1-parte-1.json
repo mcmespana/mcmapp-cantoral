@@ -1,9 +1,10 @@
 {
   "title": "Ensayo 1 - Parte 1",
-  "event": "Villancicos Solidarios 2026",
+  "event": "Villancicos Solidarios 2026 · 4 Esquinas",
   "eventId": "villancicos-solidarios",
   "eventTitle": "Villancicos Solidarios",
   "year": 2026,
+  "place": "4 Esquinas",
   "choir": {
     "name": "Coro Consolación Castellón"
   },

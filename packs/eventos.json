@@ -6,9 +6,11 @@
     },
     "editions": {
       "2025": {
-        "place": "Edificio Hucha"
+        "place": "4 Esquinas",
+        "date": "2025-12-20"
       },
       "2026": {
+        "place": "4 Esquinas",
         "date": "2026-12-19"
       }
     }
