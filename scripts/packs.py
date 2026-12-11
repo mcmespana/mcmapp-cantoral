@@ -9,6 +9,12 @@ para no disparar el CI que regenera el cantoral cada vez que se toca uno):
     {
       "title": "Mañana 1",
       "event": "Villancicos Solidarios 2025 · Edificio Hucha",
+      "eventId": "villancicos-solidarios",
+      "eventTitle": "Villancicos Solidarios",
+      "year": 2025,
+      "place": "Edificio Hucha",
+      "choir": {"name": "Coro Consolación Castellón"},
+      "order": 1,
       "date": "2025-12-20",
       "targetMinutes": 60,
       "notes": "",
@@ -29,6 +35,14 @@ para no disparar el CI que regenera el cantoral cada vez que se toca uno):
   no hay ninguna se cuenta la `defaultDuration` del pack (o DEFAULT_SECONDS) y
   el total sale con «≈».
 
+- Los campos del evento (`eventId`, `eventTitle`, `year`, `place`, `choir`,
+  `order`) son opcionales: la app agrupa los packs en Evento → Edición (año) →
+  Repertorios y cada evento es de un coro. Los eventos conocidos y sus ediciones
+  están en `packs/eventos.json` (no es un pack). `event` (texto) se mantiene para
+  MCM App y las versiones viejas: con `eventTitle` + `year` se compone solo
+  («{eventTitle} {year}» y « · {place}» si hay sitio). `start` (HH:MM) es la hora
+  de inicio, si se sabe.
+
 Ver docs/VILLANCICOS_SOLIDARIOS.md.
 """
 from __future__ import annotations
@@ -47,6 +61,9 @@ DEFAULT_SECONDS = 150          # 2:30 si ni la canción ni el pack dicen otra co
                                # (en los Villancicos Solidarios caben ~24 por hora)
 DEFAULT_TARGET = 60
 _SLUG_RX = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
+EVENTS_STEM = "eventos"        # packs/eventos.json: catálogo de eventos, NO es un pack
+_EVENT_ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+YEAR_MIN, YEAR_MAX = 2000, 2100
 
 
 # ─────────────────────────── Identificadores ─────────────────────────── #
@@ -77,7 +94,82 @@ def title_key(title: str) -> str:
 def _path(slug: str) -> Path:
     if not _SLUG_RX.match(slug or ""):
         raise ValueError(f"Nombre de pack no válido: «{slug}»")
+    if slug == EVENTS_STEM:
+        raise ValueError(f"«{slug}» está reservado para el catálogo de eventos: elige otro nombre de pack.")
     return PACKS_DIR / f"{slug}.json"
+
+
+def _clean(v) -> str:
+    return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
+
+
+def _int_field(v, label: str, lo: int, hi: Optional[int] = None) -> Optional[int]:
+    """Entero opcional: vacío/None → None; «2026» y 2026.0 valen; lo demás, error."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    if isinstance(v, bool):
+        raise ValueError(f"{label} tiene que ser un número.")
+    try:
+        if isinstance(v, float) and not v.is_integer():
+            raise ValueError
+        n = int(str(v).strip()) if isinstance(v, str) else int(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} tiene que ser un número entero.") from None
+    if n < lo or (hi is not None and n > hi):
+        raise ValueError(f"{label} tiene que estar entre {lo} y {hi}." if hi is not None
+                         else f"{label} no puede ser menor que {lo}.")
+    return n
+
+
+def parse_year(v) -> Optional[int]:
+    return _int_field(v, "El año", YEAR_MIN, YEAR_MAX)
+
+
+def parse_choir(v) -> Optional[Dict[str, str]]:
+    """`{id?, name}` → forma canónica. Vacío → None; con id pero sin nombre, error."""
+    if v is None or v == "" or v == {}:
+        return None
+    if not isinstance(v, dict):
+        raise ValueError("El coro va como {\"id\": …, \"name\": …}.")
+    name, cid = _clean(v.get("name")), _clean(v.get("id"))
+    if not name:
+        if not cid:
+            return None
+        raise ValueError("El coro necesita un nombre («name»).")
+    return {"id": cid, "name": name} if cid else {"name": name}
+
+
+def parse_event_id(v) -> Optional[str]:
+    v = _clean(v)
+    if not v:
+        return None
+    if not _EVENT_ID_RX.match(v):
+        raise ValueError(f"El id del evento va en minúsculas, números y guiones: «{v}».")
+    return v
+
+
+def parse_start(v) -> Optional[str]:
+    """Hora de inicio «H:MM» / «HH:MM» → «HH:MM»."""
+    v = _clean(v)
+    if not v:
+        return None
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", v)
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        raise ValueError("La hora de inicio va como HH:MM.")
+    return f"{int(m.group(1)):02d}:{m.group(2)}"
+
+
+def compose_event(event_title: str, year, place: str = "") -> str:
+    """«Villancicos Solidarios» + 2026 (+ «Edificio Hucha») → «Villancicos
+    Solidarios 2026 · Edificio Hucha». Sin título o sin año no se compone: ''."""
+    event_title, place = _clean(event_title), _clean(place)
+    if not event_title or not year:
+        return ""
+    return f"{event_title} {year}" + (f" · {place}" if place else "")
+
+
+# Orden de los campos del evento en el JSON (y en lo publicado).
+EVENT_FIELDS = ("eventId", "eventTitle", "year", "place", "choir", "order")
 
 
 def normalize(data: dict) -> dict:
@@ -88,15 +180,33 @@ def normalize(data: dict) -> dict:
     if not title:
         raise ValueError("El pack necesita un título.")
     out: Dict[str, object] = {"title": title}
-    for k in ("event", "notes"):
-        v = str(data.get(k) or "").strip()
-        if v:
+    event = str(data.get("event") or "").strip()
+    # Evento estructurado (opcional). Con eventTitle + year el texto `event` se
+    # compone solo: la estructura manda sobre lo que se haya escrito a mano.
+    event_id = parse_event_id(data.get("eventId"))
+    event_title = _clean(data.get("eventTitle"))
+    year = parse_year(data.get("year"))
+    place = _clean(data.get("place"))
+    choir = parse_choir(data.get("choir"))
+    order = _int_field(data.get("order"), "El orden", 0)
+    event = compose_event(event_title, year, place) or event
+    if event:
+        out["event"] = event
+    for k, v in (("eventId", event_id), ("eventTitle", event_title or None), ("year", year),
+                 ("place", place or None), ("choir", choir), ("order", order)):
+        if v is not None:
             out[k] = v
+    notes = str(data.get("notes") or "").strip()
+    if notes:
+        out["notes"] = notes
     date = str(data.get("date") or "").strip()
     if date:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
             raise ValueError("La fecha va como AAAA-MM-DD.")
         out["date"] = date
+    start = parse_start(data.get("start"))
+    if start:
+        out["start"] = start
     try:
         target = int(data.get("targetMinutes") or DEFAULT_TARGET)
     except (TypeError, ValueError):
@@ -146,7 +256,8 @@ def normalize(data: dict) -> dict:
 def list_slugs() -> List[str]:
     if not PACKS_DIR.exists():
         return []
-    return sorted(p.stem for p in PACKS_DIR.glob("*.json") if _SLUG_RX.match(p.stem))
+    return sorted(p.stem for p in PACKS_DIR.glob("*.json")
+                  if _SLUG_RX.match(p.stem) and p.stem != EVENTS_STEM)
 
 
 def load(slug: str) -> dict:
@@ -165,6 +276,158 @@ def save(slug: str, data: dict) -> dict:
 
 def delete(slug: str) -> None:
     _path(slug).unlink(missing_ok=True)
+
+
+# ─────────────────────────── Catálogo de eventos ─────────────────────────── #
+#
+# `packs/eventos.json`: los eventos conocidos, el coro de cada uno y sus
+# ediciones (años). No es un pack: list_slugs() / load() / save() no lo tocan.
+#
+#     {"villancicos-solidarios": {
+#         "title": "Villancicos Solidarios",
+#         "choir": {"name": "Coro Consolación Castellón"},
+#         "editions": {"2025": {"place": "Edificio Hucha"},
+#                      "2026": {"date": "2026-12-19"}}}}
+
+def events_path() -> Path:
+    return PACKS_DIR / f"{EVENTS_STEM}.json"
+
+
+def normalize_events(data: dict) -> dict:
+    """Catálogo tal y como llega → forma canónica (ediciones por año)."""
+    if not isinstance(data, dict):
+        raise ValueError("El catálogo de eventos tiene que ser un objeto JSON.")
+    out: Dict[str, dict] = {}
+    for raw_id, ev in data.items():
+        eid = parse_event_id(raw_id)
+        if not eid:
+            raise ValueError("Hay un evento sin id.")
+        if not isinstance(ev, dict):
+            raise ValueError(f"El evento «{eid}» tiene que ser un objeto.")
+        title = _clean(ev.get("title"))
+        if not title:
+            raise ValueError(f"El evento «{eid}» necesita un título.")
+        item: Dict[str, object] = {"title": title}
+        choir = parse_choir(ev.get("choir"))
+        if choir:
+            item["choir"] = choir
+        editions: Dict[str, dict] = {}
+        raw_eds = ev.get("editions") or {}
+        if not isinstance(raw_eds, dict):
+            raise ValueError(f"Las ediciones de «{eid}» van como {{\"2026\": {{…}}}}.")
+        for raw_year in sorted(raw_eds, key=lambda y: str(y)):
+            year = parse_year(raw_year)
+            if year is None:
+                raise ValueError(f"Una edición de «{eid}» no tiene año.")
+            ed = raw_eds[raw_year] or {}
+            if not isinstance(ed, dict):
+                raise ValueError(f"La edición {year} de «{eid}» tiene que ser un objeto.")
+            clean_ed: Dict[str, str] = {}
+            place = _clean(ed.get("place"))
+            if place:
+                clean_ed["place"] = place
+            date = _clean(ed.get("date"))
+            if date:
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                    raise ValueError(f"La fecha de la edición {year} va como AAAA-MM-DD.")
+                clean_ed["date"] = date
+            editions[str(year)] = clean_ed
+        item["editions"] = editions
+        out[eid] = item
+    return out
+
+
+def load_events() -> dict:
+    path = events_path()
+    if not path.exists():
+        return {}
+    return normalize_events(json.loads(path.read_text(encoding="utf-8")))
+
+
+def save_events(data: dict) -> dict:
+    events = normalize_events(data)
+    PACKS_DIR.mkdir(exist_ok=True)
+    events_path().write_text(json.dumps(events, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return events
+
+
+def add_event(title: str, choir_name: str = "", choir_id: str = "", event_id: str = "") -> Tuple[str, dict]:
+    """«+ Nuevo evento»: lo añade al catálogo → (id, evento). El id sale del
+    título si no se da."""
+    title = _clean(title)
+    if not title:
+        raise ValueError("El evento necesita un título.")
+    eid = parse_event_id(event_id) or cp.slugify_tag(title)[:60]
+    if not eid or not _EVENT_ID_RX.match(eid):
+        raise ValueError(f"No puedo sacar un id del título «{title}»: pon uno a mano.")
+    events = load_events()
+    if eid in events:
+        raise ValueError(f"Ya hay un evento «{eid}».")
+    ev: Dict[str, object] = {"title": title, "editions": {}}
+    choir = parse_choir({"name": choir_name, "id": choir_id}) if _clean(choir_name) else None
+    if choir:
+        ev["choir"] = choir
+    events[eid] = ev
+    return eid, save_events(events)[eid]
+
+
+def add_edition(event_id: str, year, place: str = "", date: str = "") -> dict:
+    """«+ Nueva edición» de un evento. Si ya existe, completa lo que falte (el
+    sitio y la fecha que se den) sin borrar nada → la edición."""
+    events = load_events()
+    eid = parse_event_id(event_id)
+    if eid not in events:
+        raise ValueError(f"No existe el evento «{event_id}».")
+    y = parse_year(year)
+    if y is None:
+        raise ValueError("La edición necesita un año.")
+    ed = dict(events[eid]["editions"].get(str(y)) or {})
+    if _clean(place):
+        ed["place"] = _clean(place)
+    if _clean(date):
+        ed["date"] = _clean(date)
+    events[eid]["editions"][str(y)] = ed
+    return save_events(events)[eid]["editions"][str(y)]
+
+
+def event_defaults(event_id: str, year=None) -> dict:
+    """Lo que un pack nuevo hereda de su evento y edición (sin `order`)."""
+    events = load_events()
+    eid = parse_event_id(event_id)
+    if eid not in events:
+        raise ValueError(f"No existe el evento «{event_id}».")
+    ev = events[eid]
+    out: Dict[str, object] = {"eventId": eid, "eventTitle": ev["title"]}
+    if ev.get("choir"):
+        out["choir"] = dict(ev["choir"])
+    y = parse_year(year)
+    if y is not None:
+        ed = ev["editions"].get(str(y)) or {}
+        out["year"] = y
+        if ed.get("place"):
+            out["place"] = ed["place"]
+        if ed.get("date"):
+            out["date"] = ed["date"]
+    event = compose_event(ev["title"], y, str(out.get("place") or ""))
+    if event:
+        out["event"] = event
+    return out
+
+
+def next_order(event_id: str, year, exclude: str = "") -> int:
+    """El siguiente `order` libre en una edición (los packs empiezan en 1)."""
+    eid, y = parse_event_id(event_id), parse_year(year)
+    top = 0
+    for slug in list_slugs():
+        if slug == exclude:
+            continue
+        try:
+            p = load(slug)
+        except (ValueError, OSError):
+            continue
+        if p.get("eventId") == eid and p.get("year") == y and isinstance(p.get("order"), int):
+            top = max(top, p["order"])
+    return top + 1
 
 
 # ─────────────────────────── Resolver canciones ─────────────────────────── #
@@ -485,7 +748,15 @@ MISSING_SUFFIX = " (aún no está en la app)"
 
 def publishable(pack: dict, index: SongIndex) -> Tuple[dict, List[str]]:
     """Pack del repo → lo que se publica, y los títulos que no se encontraron."""
-    out = {k: pack[k] for k in ("title", "event", "date", "targetMinutes", "notes") if pack.get(k)}
+    out: Dict[str, object] = {}
+    # Los campos opcionales solo salen si el pack los tiene (`order` 0 vale).
+    for k in ("title", "event") + EVENT_FIELDS + ("date", "start", "targetMinutes", "notes"):
+        if pack.get(k) not in (None, "", {}):
+            out[k] = pack[k]
+    if not out.get("event"):          # pack con eventTitle + year pero sin texto
+        event = compose_event(pack.get("eventTitle") or "", pack.get("year"), pack.get("place") or "")
+        if event:
+            out["event"] = event
     items, missing = [], []
     total = 0
     default = cp.parse_duration(pack.get("defaultDuration") or "") or DEFAULT_SECONDS
@@ -585,7 +856,9 @@ def main(argv=None) -> int:
     pb.add_argument("--dry-run", action="store_true", help="enseña lo que subiría, sin subir nada")
     im = sub.add_parser("importar-listado", help="crea packs desde un Word de listado")
     im.add_argument("docx", type=Path)
-    im.add_argument("--evento", default="")
+    im.add_argument("--evento", default="", help="texto libre del evento (si no hay --evento-id)")
+    im.add_argument("--evento-id", default="", help="evento de packs/eventos.json (rellena título, coro y sitio)")
+    im.add_argument("--año", "--anio", dest="anio", default="", help="edición (año) del evento")
     im.add_argument("--prefijo", default="")
     args = ap.parse_args(argv)
     index = SongIndex(repo_rows())
@@ -619,15 +892,39 @@ def main(argv=None) -> int:
         rp = resolve(load(args.slug), index)
         print(export_markdown(rp) if args.md else export_text(rp), end="")
         return 0
-    for pack in packs_from_listado(args.docx):
-        if args.evento:
+    base = {}
+    if args.evento_id:
+        try:
+            if not args.anio:
+                raise ValueError("Con --evento-id hace falta --año.")
+            base = event_defaults(args.evento_id, args.anio)
+        except ValueError as e:
+            ev = ", ".join(load_events()) or "(ninguno: packs/eventos.json no existe)"
+            print(f"✗ {e} Eventos conocidos: {ev}")
+            return 2
+        if "place" not in base:
+            print(f"⚠ La edición {args.anio} de «{args.evento_id}» no tiene sitio en packs/eventos.json.")
+    elif args.anio:
+        print("✗ --año va con --evento-id.")
+        return 2
+    packs = packs_from_listado(args.docx)
+    # `order` sigue el orden del Word; el listado general («Repertorio») va el
+    # último: no es un bloque más, es el resumen de todos.
+    packs.sort(key=lambda p: p["title"] == "Repertorio")
+    order = next_order(args.evento_id, args.anio) if base else 0
+    for pack in packs:
+        if base:
+            pack.update({k: v for k, v in base.items() if k != "date"})
+            pack["order"] = order
+        elif args.evento:
             pack["event"] = args.evento
+        order += 1
         slug = pack_slug(f"{args.prefijo} {pack['title']}")
         if (PACKS_DIR / f"{slug}.json").exists():
             print(f"= {slug} ya existe, no lo toco")
             continue
-        save(slug, pack)
-        print(f"+ packs/{slug}.json ({len(pack['items'])})")
+        saved = save(slug, pack)
+        print(f"+ packs/{slug}.json ({len(pack['items'])})" + (f"  → {saved['event']} · nº {saved['order']}" if base else ""))
     return 0
 
 

@@ -71,6 +71,9 @@ function villancicosMixin() {
       bulkSaved: {},           // rutas cuyo 📄 Original ya se guardó
       // Packs
       packs: [],
+      events: {},              // packs/eventos.json: evento → {title, choir, editions: {año: {place, date}}}
+      eventsError: '',
+      packFold: {},            // «evento|año» → plegado a mano (true = abierto)
       packSlug: null,          // slug guardado del pack abierto (null = nuevo)
       pack: null,              // copia en edición
       packDirty: false,
@@ -583,31 +586,220 @@ function villancicosMixin() {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
         this.vill.packs = j.packs;
+        this.vill.events = j.events || {};
+        this.vill.eventsError = j.eventsError || '';
         this.vill.defaultSecs = j.defaultSeconds || VILL_DEFAULT_SECS;
       } catch (e) { alert('No pude leer los packs: ' + e.message); }
     },
+    // → true si se abrió (false: había cambios sin guardar y se dijo que no).
     villOpenPack(p) {
-      if (this.vill.packDirty && !confirm('El pack abierto tiene cambios sin guardar. ¿Abrir otro?')) return;
+      if (this.vill.packDirty && !confirm('El pack abierto tiene cambios sin guardar. ¿Abrir otro?')) return false;
       this.vill.packSlug = p ? p.slug : null;
-      this.vill.pack = p ? JSON.parse(JSON.stringify(p)) : {
-        title: '', event: '', date: '', targetMinutes: 60, defaultDuration: '', notes: '', items: [] };
+      this.vill.pack = Object.assign({
+        title: '', event: '', eventId: '', eventTitle: '', year: '', place: '', choir: null, order: '',
+        date: '', start: '', targetMinutes: 60, defaultDuration: '', notes: '', items: [],
+      }, p ? JSON.parse(JSON.stringify(p)) : {});
       this.vill.packDirty = !p;
       this.vill.packLinkIdx = null;
+      return true;
     },
-    villNewPack() {
-      this.villOpenPack(null);
+    // «＋ Nuevo pack»: en la edición del pack abierto o, si no, en la del año en curso.
+    async villNewPack() {
+      const open = this.vill.pack;
+      let id = open?.eventId || '', year = open?.year || '';
+      if (!id || !year) {
+        const cur = new Date().getFullYear();
+        const evs = Object.entries(this.vill.events || {});
+        const hit = evs.find(([, e]) => e.editions && e.editions[cur]) || evs.find(([, e]) => Object.keys(e.editions || {}).length);
+        if (hit) { id = hit[0]; year = hit[1].editions[cur] ? cur : Math.max(...Object.keys(hit[1].editions).map(Number)); }
+      }
+      if (id && year) return this.villNewPackIn(id, year);
+      if (!this.villOpenPack(null)) return;
       this.vill.pack.title = 'Pack nuevo';
-      this.vill.pack.event = this.vill.packs[0]?.event || '';
       this.$nextTick(() => { const el = document.querySelector('.vill-pack-title'); el && el.select(); });
     },
-    villDuplicatePack() {
+    // «＋» de una edición: trae evento, año, sitio, coro y el siguiente orden.
+    async villNewPackIn(eventId, year) {
+      if (!this.villOpenPack(null)) return;
+      const p = this.vill.pack;
+      p.title = 'Pack nuevo';
+      try {
+        const r = await fetch(`/api/pack-events/${encodeURIComponent(eventId)}/editions/${year}/new-pack`);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        Object.assign(p, { eventId: j.eventId, eventTitle: j.eventTitle, year: j.year, place: j.place || '',
+                           choir: j.choir || null, order: j.order, event: j.event || '' });
+      } catch (e) { alert('No pude preparar el pack de esa edición: ' + e.message); }
+      this.$nextTick(() => { const el = document.querySelector('.vill-pack-title'); el && el.select(); });
+    },
+    async villDuplicatePack() {
       const p = this.vill.pack;
       if (!p) return;
-      this.villOpenPack(null);
-      this.vill.pack = { ...JSON.parse(JSON.stringify(p)), title: p.title + ' (copia)' };
+      const copy = { ...JSON.parse(JSON.stringify(p)), title: p.title + ' (copia)' };
+      if (!this.villOpenPack(null)) return;
+      this.vill.pack = copy;
       this.vill.packDirty = true;
+      if (copy.eventId && copy.year) await this.villApplyEdition({ orderOnly: true });
     },
     villTouch() { this.vill.packDirty = true; },
+
+    // ─────────── 🎪 Eventos → ediciones (año) → packs ─────────── #
+    // Espejo de packs.compose_event: «Villancicos Solidarios 2026 · Edificio Hucha».
+    villComposeEvent(title, year, place) {
+      title = (title || '').trim(); place = (place || '').trim();
+      return title && year ? `${title} ${year}` + (place ? ` · ${place}` : '') : '';
+    },
+    // Lo que se publicará como texto `event` (lo ve MCM App y la app vieja).
+    villEventPreview() {
+      const p = this.vill.pack;
+      if (!p) return '';
+      return this.villComposeEvent(p.eventTitle, p.year, p.place) || (p.event || '').trim();
+    },
+    // El catálogo, más los eventos que algún pack nombra y el catálogo no conoce.
+    villEventList() {
+      const list = Object.entries(this.vill.events || {}).map(([id, e]) => ({ id, title: e.title, choir: e.choir?.name || '' }));
+      const seen = new Set(list.map(e => e.id));
+      for (const p of [...this.vill.packs, this.vill.pack || {}]) {
+        if (p.eventId && !seen.has(p.eventId)) {
+          seen.add(p.eventId);
+          list.push({ id: p.eventId, title: p.eventTitle || p.eventId, choir: p.choir?.name || '' });
+        }
+      }
+      return list;
+    },
+    // Años de un evento: sus ediciones, los de sus packs y el del pack abierto; el más nuevo primero.
+    villEditionYears(eventId) {
+      const years = new Set(Object.keys(this.vill.events?.[eventId]?.editions || {}).map(Number));
+      for (const p of [...this.vill.packs, this.vill.pack || {}]) {
+        if (p.eventId === eventId && p.year) years.add(Number(p.year));
+      }
+      return [...years].sort((a, b) => b - a);
+    },
+    // La lista de la izquierda: evento → año → packs. El año en curso va primero y
+    // abierto; los anteriores, plegados.
+    villPackGroups() {
+      const cur = new Date().getFullYear();
+      const groups = new Map();
+      const group = (id, title, choir) => {
+        if (!groups.has(id)) groups.set(id, { id, title, choir, years: new Map() });
+        return groups.get(id);
+      };
+      const yearOf = (g, year) => {
+        if (!g.years.has(year)) {
+          const place = this.vill.events?.[g.id]?.editions?.[year]?.place || '';
+          g.years.set(year, { key: `${g.id}|${year}`, year, place, packs: [], current: year === cur });
+        }
+        return g.years.get(year);
+      };
+      for (const [id, e] of Object.entries(this.vill.events || {})) {
+        const g = group(id, e.title, e.choir?.name || '');
+        for (const y of Object.keys(e.editions || {})) yearOf(g, Number(y));
+      }
+      for (const p of this.vill.packs) {
+        const id = p.eventId || '';
+        const g = group(id, id ? (p.eventTitle || id) : 'Sin evento', p.choir?.name || '');
+        yearOf(g, Number(p.year) || 0).packs.push(p);
+      }
+      const byOrder = (a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || (a.title || '').localeCompare(b.title || '', 'es');
+      const out = [...groups.values()].map(g => ({
+        ...g,
+        years: [...g.years.values()].map(y => ({ ...y, packs: y.packs.sort(byOrder) }))
+          .sort((a, b) => (b.current - a.current) || ((a.year === 0) - (b.year === 0)) || (b.year - a.year)),
+      }));
+      return out.sort((a, b) => (a.id === '') - (b.id === ''));      // «Sin evento» al final
+    },
+    villYearOpen(y) {
+      const f = this.vill.packFold[y.key];
+      return f !== undefined ? f : (y.current || y.packs.some(p => p.slug === this.vill.packSlug));
+    },
+    // Al cambiar de evento o de año, el pack hereda sitio, coro y el siguiente orden de la edición.
+    async villApplyEdition(opts = {}) {
+      const p = this.vill.pack;
+      if (!p?.eventId || !p.year) { p.order = ''; this.villTouch(); return; }
+      try {
+        const q = this.vill.packSlug ? `?exclude=${encodeURIComponent(this.vill.packSlug)}` : '';
+        const r = await fetch(`/api/pack-events/${encodeURIComponent(p.eventId)}/editions/${p.year}/new-pack${q}`);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        p.order = j.order;
+        if (!opts.orderOnly) {
+          p.place = j.place || '';
+          if (j.choir) p.choir = j.choir;
+          if (j.eventTitle) p.eventTitle = j.eventTitle;
+        }
+      } catch (e) { alert('No pude leer la edición: ' + e.message); }
+      this.villTouch();
+    },
+    async villPackSetEvent(id) {
+      const p = this.vill.pack;
+      if (!id) {
+        Object.assign(p, { eventId: '', eventTitle: '', year: '', place: '', choir: null, order: '' });
+        this.villTouch();
+        return;
+      }
+      const ev = this.vill.events?.[id] || {};
+      p.eventId = id;
+      p.eventTitle = ev.title || this.villEventList().find(e => e.id === id)?.title || '';
+      p.choir = ev.choir ? { ...ev.choir } : null;
+      const years = this.villEditionYears(id), cur = new Date().getFullYear();
+      p.year = years.includes(cur) ? cur : (years[0] || '');
+      await this.villApplyEdition();
+    },
+    async villPackSetYear(sel) {
+      const p = this.vill.pack;
+      if (sel.value === '__new__') {
+        const y = await this.villNewEdition(p.eventId);
+        if (!y) { sel.value = String(p.year || ''); return; }
+        p.year = y;
+      } else {
+        p.year = sel.value ? Number(sel.value) : '';
+      }
+      await this.villApplyEdition();
+    },
+    // «＋ Nuevo evento»: título y coro; lo añade a packs/eventos.json. Con `forPack`, lo elige en el
+    // pack abierto. Enlaza con la primera edición para no dejarlo a medias.
+    async villNewEvent(forPack = false) {
+      const title = (prompt('Título del evento (sin el año):', '') || '').trim();
+      if (!title) return;
+      const known = Object.values(this.vill.events || {}).find(e => e.choir?.name);
+      const choirName = (prompt('¿De qué coro es? (como se llama, p. ej. «Coro Consolación Castellón»):',
+                                known?.choir?.name || '') || '').trim();
+      try {
+        const r = await fetch('/api/pack-events', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, choirName }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        this.vill.events = j.events;
+        this.loadGitStatus && this.loadGitStatus(true);
+        const year = await this.villNewEdition(j.id);
+        if (forPack && this.vill.pack) {
+          await this.villPackSetEvent(j.id);
+          if (year) { this.vill.pack.year = year; await this.villApplyEdition(); }
+        }
+      } catch (e) { alert('No se pudo crear el evento: ' + e.message); }
+    },
+    // «＋ Nueva edición»: pregunta año y sitio y la añade a packs/eventos.json → el año, o null.
+    async villNewEdition(eventId) {
+      if (!eventId) return null;
+      const years = this.villEditionYears(eventId), cur = new Date().getFullYear();
+      const suggest = years.includes(cur) ? Math.max(...years) + 1 : cur;
+      const year = parseInt(prompt('Año de la edición:', String(suggest)) || '', 10);
+      if (!year) return null;
+      const place = (prompt('Lugar de esa edición (opcional):', '') || '').trim();
+      try {
+        const r = await fetch(`/api/pack-events/${encodeURIComponent(eventId)}/editions`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ year, place }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        this.vill.events = j.events;
+        this.loadGitStatus && this.loadGitStatus(true);
+        return year;
+      } catch (e) { alert('No se pudo crear la edición: ' + e.message); return null; }
+    },
     villItemSecs(it) {
       if (it.type === 'break') return (parseInt(it.minutes, 10) || 0) * 60;
       return villParseDuration(it.duration) || villParseDuration(it.songDuration) ||
@@ -638,7 +830,7 @@ function villancicosMixin() {
     },
     villSongNumber(items, idx) {
       let n = 0;
-      for (let i = 0; i <= idx; i++) if (items[i].type !== 'break') n++;
+      for (let i = 0; i <= idx; i++) if (items[i] && items[i].type !== 'break') n++;   // (la fila vieja puede pedir un índice que ya no existe)
       return n;
     },
     // Canciones para añadir: primero las de Navidad (y prestadas), luego el resto.
@@ -706,9 +898,14 @@ function villancicosMixin() {
     },
     villPackPayload() {
       const p = this.vill.pack;
+      const num = v => (v === '' || v == null || Number.isNaN(Number(v))) ? undefined : Number(v);
       return {
-        title: p.title, event: p.event, date: p.date, targetMinutes: p.targetMinutes,
+        title: p.title, date: p.date, start: p.start, targetMinutes: p.targetMinutes,
         defaultDuration: p.defaultDuration, notes: p.notes,
+        // El evento va con estructura; `event` (texto) lo compone el servidor con título + año + lugar.
+        event: p.event,
+        eventId: p.eventId || undefined, eventTitle: p.eventTitle || undefined, year: num(p.year),
+        place: p.place || undefined, choir: p.choir?.name ? p.choir : undefined, order: num(p.order),
         items: p.items.map(it => it.type === 'break'
           ? { type: 'break', title: it.title, minutes: it.minutes }
           : { song: it.song || null, title: it.title, key: it.key, capo: it.capo === '' ? undefined : it.capo,

@@ -194,8 +194,13 @@ con el himno y *Feliz Navidad* al principio y al final). Cada bloque es un pack:
 
 Pestaña **🎼 Packs** del admin:
 
-- Lista de packs con su duración frente al objetivo (verde / naranja si se pasa).
-- Editor: título, evento, fecha, objetivo en minutos y duración por defecto
+- Lista de packs **agrupada por evento y año** (Evento → Edición → Repertorios): el
+  año en curso primero y abierto, los anteriores plegados. Cada pack, con su
+  número de orden y su duración frente al objetivo (verde / naranja si se pasa).
+  **＋ pack** dentro de una edición trae ya evento, año, lugar, coro y el
+  siguiente orden; **＋ edición** y **＋ Nuevo evento** amplían el catálogo.
+- Editor: título, **evento** (del catálogo) y **año** (sus ediciones, con
+  «＋ Nueva edición…»), lugar, **orden**, fecha, hora de inicio, objetivo en minutos y duración por defecto
   (2:30 si no se dice: caben ~24 por hora). Canciones con **la hora a la que
   empieza cada una**, tono y cejilla **de ese día** (no cambian la canción),
   duración (si la canción no tiene `{duracion:}`) y notas (🎺🎻 instrumentos…).
@@ -210,14 +215,75 @@ Pestaña **🎼 Packs** del admin:
   (solo con canciones de Navidad o traídas a Navidad: la *Hallelujah* de Aleluya
   no vale por la navideña; se sugiere pero no se enlaza).
 
+### 3.1 Eventos, ediciones y coro
+
+En la app los packs se ven como **repertorios de un evento**: **Evento → Edición
+(año) → Repertorios**, y cada evento es de un **coro**. Eso se guarda con
+estructura (no se deduce del título) en campos **opcionales** de cada pack:
+
+| Campo | Tipo | Ejemplo |
+|---|---|---|
+| `eventId` | slug estable (`[a-z0-9-]+`) | `"villancicos-solidarios"` |
+| `eventTitle` | texto, sin el año | `"Villancicos Solidarios"` |
+| `year` | entero 2000-2100 (la edición) | `2026` |
+| `place` | texto | `"Edificio Hucha"` |
+| `choir` | `{"id"?, "name"}` (`name` obligatorio si viene) | `{"name": "Coro Consolación Castellón"}` |
+| `order` | entero ≥ 0 (posición dentro de la edición; los packs empiezan en 1) | `1` |
+| `start` | hora de inicio `HH:MM` | `"18:30"` |
+
+- `event` (texto) **se mantiene**: lo leen MCM App y las versiones viejas de la
+  app. Con `eventTitle` + `year` se **compone solo**: `"{eventTitle} {year}"` y,
+  si hay lugar, `" · {place}"` (p. ej. «Villancicos Solidarios 2025 · Edificio
+  Hucha»); lo que se haya escrito a mano en `event` no lo pisa. Sin esos dos
+  campos, `event` queda como texto libre (packs sueltos).
+- `choir.id`, si se pone, es la clave del coro en Firebase `/choirs` (la app la
+  usa para enlazar con él); si no se sabe, basta `name`.
+- Todo esto se **publica** tal cual en `songs/packs/data` (`publishable()`) junto
+  a lo de siempre. Un pack sin los campos nuevos se publica igual que antes.
+
+**Catálogo: `packs/eventos.json`** (no es un pack: `list_slugs()`, `load()`, el
+publicador y el admin lo ignoran, y un pack no puede llamarse `eventos`):
+
+```json
+{
+  "villancicos-solidarios": {
+    "title": "Villancicos Solidarios",
+    "choir": { "name": "Coro Consolación Castellón" },
+    "editions": {
+      "2025": { "place": "Edificio Hucha" },
+      "2026": { "date": "2026-12-19" }
+    }
+  }
+}
+```
+
+Cada edición puede llevar `place` y `date`. De ahí salen los valores por defecto
+de un pack nuevo; lo que falta (la fecha de 2025, el lugar de 2026) se deja sin
+poner: **no se inventa**. Desde el admin se amplía sin tocar el JSON:
+**＋ Nuevo evento** (título y coro), **＋ edición** / «＋ Nueva edición…» (año y
+lugar). Por terminal: `python scripts/packs.py list` enseña los packs; el
+catálogo se edita a mano o desde el admin (API: `POST /api/pack-events`,
+`POST /api/pack-events/<id>/editions`, `GET /api/pack-events/<id>/editions/<año>/new-pack`).
+
+El slug de un pack (`packs/<slug>.json`) es su **clave en Firebase** y MCM Panel lo
+nombra en `cantoralConfig.event.packs`: no se renombra sin avisar a MCM Panel.
+
 Ya están cargados los del **Edificio Hucha 2025** sacados de
 `scripts/villancicos/Listado canciones Edificio Hucha 2025.docx`: Repertorio
 (con tono, página del cantoral en papel e instrumentos), Mañana 1–2, Tarde 1–4 y
-cuatro packs antiguos. Para el año que viene, con un listado igual:
+cuatro packs antiguos (migrados a Villancicos Solidarios 2025, con su `order`:
+Mañana 1-2, Tarde 1-4, Pack antiguo 1-4 y, el último, Repertorio). Para el año
+que viene, con un listado igual:
 
 ```bash
-python scripts/packs.py importar-listado "listado.docx" --evento "Villancicos Solidarios 2026 · …" --prefijo "2026"
+python scripts/packs.py importar-listado "listado.docx" --evento-id villancicos-solidarios --año 2026 --prefijo "vs-2026"
 ```
+
+Con `--evento-id` y `--año` rellena `eventId`, `eventTitle`, `place` y `choir`
+desde `packs/eventos.json` y pone `order` según el orden del Word (el listado
+general, «Repertorio», va el último); si la edición ya tiene packs, sigue a
+partir del último. Sin esas opciones, `--evento "texto libre"` funciona como
+antes.
 
 `python scripts/packs.py list` y `python scripts/packs.py export <pack> [--md]`
 funcionan sin el admin. Tests: `python scripts/test_packs.py`.

@@ -383,6 +383,9 @@ tres pestañas:
 - **🎼 Packs** — bloques de ~1 hora: horas de inicio, tono/cejilla/notas del
   día, duración frente al objetivo, arrastrar para ordenar, pausas, y exportar a
   WhatsApp, lista impresa, **cancionero impreso en el tono del pack** y Markdown.
+  Agrupados por **evento → año** (catálogo en `packs/eventos.json`; **＋ Nuevo
+  evento**, **＋ edición**, **＋ pack** dentro de una edición) con su coro, lugar y
+  orden; `event` se compone solo (`/api/pack-events/*`).
 
 Detalles, reglas de conversión y qué revisar: `docs/VILLANCICOS_SOLIDARIOS.md`.
 Tests: `python scripts/test_villancicos_docx.py` y `python scripts/test_packs.py`.

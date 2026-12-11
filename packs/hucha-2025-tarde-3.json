@@ -1,6 +1,14 @@
 {
   "title": "Tarde 3",
   "event": "Villancicos Solidarios 2025 · Edificio Hucha",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2025,
+  "place": "Edificio Hucha",
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 5,
   "targetMinutes": 60,
   "items": [
     {
