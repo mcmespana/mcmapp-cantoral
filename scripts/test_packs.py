@@ -4,7 +4,11 @@
 
     python scripts/test_packs.py      (o con pytest)
 """
+import contextlib
+import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -145,6 +149,199 @@ def test_listado_hucha():
     assert m1[2] == {"song": None, "title": "Dime Niño", "key": "C", "capo": 7,
                      "notes": "= SOL", "page": "A1"}
     assert found["Tarde 4"]["notes"] == "Extra, secundario"
+
+
+# ─────────────────────────── Eventos (Evento → Edición → Repertorios) ─────────────────────────── #
+
+EVENTOS = {"villancicos-solidarios": {
+    "title": "Villancicos Solidarios", "choir": {"name": "Coro Consolación Castellón"},
+    "editions": {"2025": {"place": "Edificio Hucha"}, "2026": {"date": "2026-12-19"}}}}
+
+
+@contextlib.contextmanager
+def carpeta_packs(eventos=EVENTOS):
+    """Un packs/ de mentira (con su eventos.json si se da) en vez del del repo."""
+    tmp = Path(tempfile.mkdtemp(prefix="packs-test-"))
+    saved = pk.PACKS_DIR
+    pk.PACKS_DIR = tmp
+    try:
+        if eventos is not None:
+            (tmp / "eventos.json").write_text(json.dumps(eventos), encoding="utf-8")
+        yield tmp
+    finally:
+        pk.PACKS_DIR = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def raises(fn, *a, **k):
+    try:
+        fn(*a, **k)
+    except ValueError as e:
+        return str(e)
+    raise AssertionError(f"debía fallar: {a} {k}")
+
+
+def test_normalizar_campos_del_evento():
+    p = pk.normalize({"title": "Mañana 1", "eventId": "villancicos-solidarios",
+                      "eventTitle": " Villancicos  Solidarios ", "year": "2025", "place": "Edificio Hucha",
+                      "choir": {"name": " Coro Consolación Castellón ", "id": " "}, "order": "1"})
+    assert p["eventId"] == "villancicos-solidarios" and p["eventTitle"] == "Villancicos Solidarios"
+    assert p["year"] == 2025 and p["place"] == "Edificio Hucha" and p["order"] == 1
+    assert p["choir"] == {"name": "Coro Consolación Castellón"}          # sin id vacío
+    assert pk.normalize({"title": "x", "choir": {"id": "-Nabc", "name": "Coro"}})["choir"] == \
+        {"id": "-Nabc", "name": "Coro"}
+    assert pk.normalize({"title": "x", "order": 0})["order"] == 0       # el 0 vale
+    # Vacíos del formulario del admin = como si no estuvieran
+    q = pk.normalize({"title": "x", "eventId": "", "eventTitle": "", "year": "", "place": "",
+                      "choir": None, "order": "", "start": ""})
+    assert q == {"title": "x", "targetMinutes": 60, "items": []}
+
+
+def test_normalizar_rechaza_lo_raro():
+    for bad in ({"eventId": "Villancicos Solidarios"}, {"eventId": "vs_2026"}, {"eventId": "-vs"},
+                {"year": 1999}, {"year": 2101}, {"year": "dos mil"}, {"year": 2026.5}, {"year": True},
+                {"order": -1}, {"order": "primero"}, {"order": 1.5},
+                {"choir": {"id": "-N1"}}, {"choir": "Coro Consolación"},
+                {"start": "9h"}, {"start": "25:00"}, {"start": "10:75"}):
+        raises(pk.normalize, dict(bad, title="x"))
+    # El año de un evento viejo, tal cual está en el JSON, sigue valiendo.
+    assert pk.normalize({"title": "x", "year": 2026.0})["year"] == 2026
+
+
+def test_event_se_compone_solo():
+    p = pk.normalize({"title": "x", "event": "Lo que se escribió a mano",
+                      "eventTitle": "Villancicos Solidarios", "year": 2026})
+    assert p["event"] == "Villancicos Solidarios 2026"                   # manda la estructura
+    p = pk.normalize({"title": "x", "eventTitle": "Villancicos Solidarios", "year": 2025,
+                      "place": "Edificio Hucha"})
+    assert p["event"] == "Villancicos Solidarios 2025 · Edificio Hucha"
+    # Sin título o sin año no se compone: el texto libre sigue como estaba
+    assert pk.normalize({"title": "x", "event": "Ensayo 1", "year": 2026})["event"] == "Ensayo 1"
+    assert pk.normalize({"title": "x", "event": "Ensayo 1", "eventTitle": "VS"})["event"] == "Ensayo 1"
+    assert "event" not in pk.normalize({"title": "x", "year": 2026, "place": "Hucha"})
+    assert pk.compose_event("VS", 2026) == "VS 2026" and pk.compose_event("", 2026) == ""
+    # Idempotente: lo que sale de normalize vuelve a entrar igual
+    assert pk.normalize(p) == p
+
+
+def test_hora_de_inicio():
+    assert pk.normalize({"title": "x", "start": "9:30"})["start"] == "09:30"
+    assert pk.normalize({"title": "x", "start": "17:05"})["start"] == "17:05"
+
+
+def test_los_campos_nuevos_no_cambian_un_pack_viejo():
+    viejo = {"title": "Mañana 1", "event": "Villancicos Solidarios 2025 · Edificio Hucha",
+             "targetMinutes": 60, "items": []}
+    assert pk.normalize(viejo) == viejo
+    out, _ = pk.publishable(viejo, INDEX)
+    assert out == {"title": "Mañana 1", "event": "Villancicos Solidarios 2025 · Edificio Hucha",
+                   "targetMinutes": 60, "items": [], "totalSeconds": 0}
+
+
+def test_publicar_con_los_campos_del_evento():
+    pack = pk.normalize({"title": "Ensayo 1", "eventId": "villancicos-solidarios",
+                         "eventTitle": "Villancicos Solidarios", "year": 2026, "place": "Hucha",
+                         "choir": {"id": "-Nxyz", "name": "Coro Consolación Castellón"}, "order": 0,
+                         "date": "2026-12-08", "start": "18:30", "targetMinutes": 120,
+                         "items": [{"song": "navidad/hoy_ha_nacido", "title": "Hoy ha Nacido"}]})
+    out, missing = pk.publishable(pack, INDEX)
+    assert missing == []
+    for k, v in (("eventId", "villancicos-solidarios"), ("eventTitle", "Villancicos Solidarios"),
+                 ("year", 2026), ("place", "Hucha"), ("order", 0), ("start", "18:30"),
+                 ("choir", {"id": "-Nxyz", "name": "Coro Consolación Castellón"}),
+                 ("event", "Villancicos Solidarios 2026 · Hucha"), ("date", "2026-12-08")):
+        assert out[k] == v, k
+    json.dumps(out)                                                       # y es JSON de verdad
+    # `event` compuesto si el pack llega sin él (p. ej. un dict a medio hacer)
+    out, _ = pk.publishable({"title": "x", "eventTitle": "Villancicos Solidarios", "year": 2026,
+                             "items": []}, INDEX)
+    assert out["event"] == "Villancicos Solidarios 2026"
+    # …pero no se pisa el que ya trae
+    out, _ = pk.publishable({"title": "x", "event": "Mío", "eventTitle": "VS", "year": 2026, "items": []}, INDEX)
+    assert out["event"] == "Mío"
+
+
+def test_eventos_json_no_es_un_pack():
+    with carpeta_packs() as tmp:
+        pk.save("vs-2026-ensayo-1", {"title": "Ensayo 1"})
+        assert pk.list_slugs() == ["vs-2026-ensayo-1"]
+        data, _ = pk.publish_payload(INDEX)
+        assert list(data) == ["vs-2026-ensayo-1"]                          # no sube el catálogo
+        for fn in (lambda: pk.save("eventos", {"title": "x"}), lambda: pk.delete("eventos"),
+                   lambda: pk.load("eventos")):
+            assert "reservado" in raises(fn)
+        assert json.loads((tmp / "eventos.json").read_text(encoding="utf-8")) == EVENTOS   # intacto
+
+
+def test_catalogo_de_eventos():
+    with carpeta_packs(eventos=None):
+        assert pk.load_events() == {}
+        eid, ev = pk.add_event("Villancicos Solidarios", "Coro Consolación Castellón")
+        assert eid == "villancicos-solidarios" and ev["choir"] == {"name": "Coro Consolación Castellón"}
+        assert "Ya hay" in raises(pk.add_event, "Villancicos Solidarios")
+        pk.add_edition(eid, 2026, date="2026-12-19")
+        pk.add_edition(eid, "2025", place="Edificio Hucha")
+        pk.add_edition(eid, 2026, place="Plaza Mayor")                     # completa, no borra la fecha
+        ed = pk.load_events()[eid]["editions"]
+        assert list(ed) == ["2025", "2026"] and ed["2026"] == {"place": "Plaza Mayor", "date": "2026-12-19"}
+        assert "No existe" in raises(pk.add_edition, "otro", 2026)
+        raises(pk.add_edition, eid, 1900)
+        raises(pk.add_edition, eid, 2026, date="19/12/2026")
+        assert pk.add_event("Gala Solidaria")[0] == "gala-solidaria"       # sin coro vale
+        assert "choir" not in pk.load_events()["gala-solidaria"]
+    # Un catálogo mal escrito no se traga calladamente
+    raises(pk.normalize_events, {"vs": {"title": ""}})
+    raises(pk.normalize_events, {"VS 1": {"title": "x"}})
+    raises(pk.normalize_events, {"vs": {"title": "x", "editions": {"mil": {}}}})
+
+
+def test_nuevo_pack_hereda_de_su_edicion_y_toma_el_siguiente_orden():
+    with carpeta_packs():
+        d = pk.event_defaults("villancicos-solidarios", 2025)
+        assert d == {"eventId": "villancicos-solidarios", "eventTitle": "Villancicos Solidarios",
+                     "choir": {"name": "Coro Consolación Castellón"}, "year": 2025,
+                     "place": "Edificio Hucha", "event": "Villancicos Solidarios 2025 · Edificio Hucha"}
+        assert pk.event_defaults("villancicos-solidarios", 2026)["date"] == "2026-12-19"
+        assert pk.next_order("villancicos-solidarios", 2026) == 1
+        pk.save("a", dict(d, title="A", year=2026, order=1))
+        pk.save("b", dict(d, title="B", year=2026, order=4))
+        pk.save("c", dict(d, title="C", order=9))                          # otra edición: no cuenta
+        pk.save("d", {"title": "D"})                                       # sin evento: tampoco
+        assert pk.next_order("villancicos-solidarios", 2026) == 5
+        assert pk.next_order("villancicos-solidarios", 2026, exclude="b") == 2
+        assert "No existe" in raises(pk.event_defaults, "nada")
+
+
+def test_importar_listado_con_evento_y_ano():
+    path = SCRIPTS / "villancicos" / "Listado canciones Edificio Hucha 2025.docx"
+    if not path.exists():
+        print("    (sin el listado: se salta)")
+        return
+    with carpeta_packs():
+        saved = pk.repo_rows
+        pk.repo_rows = lambda *a, **k: []
+        try:
+            assert pk.main(["importar-listado", str(path), "--evento-id", "villancicos-solidarios",
+                            "--año", "2025", "--prefijo", "hucha-2025"]) == 0
+        finally:
+            pk.repo_rows = saved
+        got = {s: pk.load(s) for s in pk.list_slugs()}
+        m1 = got["hucha-2025-manana-1"]
+        assert m1["eventId"] == "villancicos-solidarios" and m1["year"] == 2025
+        assert m1["eventTitle"] == "Villancicos Solidarios" and m1["place"] == "Edificio Hucha"
+        assert m1["choir"] == {"name": "Coro Consolación Castellón"}
+        assert m1["event"] == "Villancicos Solidarios 2025 · Edificio Hucha"
+        # `order` = el del Word, y el listado general (Repertorio) al final
+        orden = [s for s, _ in sorted(got.items(), key=lambda kv: kv[1]["order"])]
+        assert orden[:3] == ["hucha-2025-manana-1", "hucha-2025-manana-2", "hucha-2025-tarde-1"]
+        assert orden[-1] == "hucha-2025-repertorio"
+        assert sorted(p["order"] for p in got.values()) == list(range(1, len(got) + 1))
+        # Sin --año, o con un evento que no existe: no hace nada
+        assert pk.main(["importar-listado", str(path), "--evento-id", "villancicos-solidarios",
+                        "--prefijo", "otro"]) == 2
+        assert pk.main(["importar-listado", str(path), "--evento-id", "nada", "--año", "2026",
+                        "--prefijo", "otro"]) == 2
+        assert len(pk.list_slugs()) == len(got)
 
 
 def _run():

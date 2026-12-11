@@ -1,0 +1,16 @@
+{
+  "villancicos-solidarios": {
+    "title": "Villancicos Solidarios",
+    "choir": {
+      "name": "Coro Consolación Castellón"
+    },
+    "editions": {
+      "2025": {
+        "place": "Edificio Hucha"
+      },
+      "2026": {
+        "date": "2026-12-19"
+      }
+    }
+  }
+}
