@@ -4,6 +4,24 @@
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 19)}
 {subcategoria: actuales}
 {capo: 3}
+{start_of_abc: Trompeta · Intro}
+X:1
+M:6/8
+L:1/8
+K:F
+z3 CFG | A2 F2 B2 | A2 F3 A | B2 A2 G2 |
+G2 A2 B2 | c2 A2 G2 | AG F4 | z3 F3 |
+E3- E2 F | F3 z3 | z6 |]
+{end_of_abc}
+{start_of_abc: Violín · Intro}
+X:1
+M:6/8
+L:1/8
+K:F
+z3 CFG | A2 F2 B2 | A2 F3 A | B2 A2 G2 |
+G2 A2 B2 | c2 A2 G2 | AG F4 | z3 F3 |
+E3- E2 F | F3 z3 | z6 |]
+{end_of_abc}
 {arr: Intro: violín, trompeta estilo segunda parte estribillo}
 [D] [Bm] [G] [A]
 [D] [Bm] [G] [A] [D]
@@ -48,3 +66,23 @@ Y la [D]tierra se a[Bm]legra,[G]  porque [A]hoy naci[D]ó.
 {arr: Outro: trompeta, violín}
 [D] [Bm] [G] [A]
 [D] [Bm] [G] [A] [D]
+
+{start_of_abc: Trompeta · Final}
+X:1
+M:6/8
+L:1/8
+K:F
+z3 CFG | A2 F2 B2 | A2 F3 A | B2 A2 G2 |
+G2 A2 B2 | c2 A2 G2 | AG F4 | z3 F3 |
+E3- E2 F | F3 z3 | z6 |]
+{end_of_abc}
+
+{start_of_abc: Violín · Final}
+X:1
+M:6/8
+L:1/8
+K:F
+z3 CFG | A2 F2 B2 | A2 F3 A | B2 A2 G2 |
+G2 A2 B2 | c2 A2 G2 | AG F4 | z3 F3 |
+E3- E2 F | F3 z3 | z6 |]
+{end_of_abc}
