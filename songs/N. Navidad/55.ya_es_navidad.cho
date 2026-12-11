@@ -3,15 +3,23 @@
 {key: F}
 {capo: 3}
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 55)}
+
 {video: https://www.youtube.com/embed/XwZAayoqcVo}
 {spotify: https://open.spotify.com/intl-es/track/13RxA9tndLtc4VTTe8BSvb?si=a68a7efd819a45c5}
 {subcategoria: actuales}
-
-{start_of_abc: Trompeta · Intro, estribillo y final}
+{start_of_abc: Trompeta · Intro}
 X:1
+M:4/4
 L:1/8
-K:F
-e2 c2 e2 c2 e2 d2 eg ag ed | e2 c2 e2 c2 e2 d2 de ee d
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
+{end_of_abc}
+{start_of_abc: Saxo · Intro, estribillo y final}
+X:1
+M:4/4
+L:1/8
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
 {end_of_abc}
 {arr: Intro: trompeta}
 [F] [C] [G] [G7]
@@ -22,7 +30,20 @@ Ga[C]nas de reír, Copas de cris[F]tal
 [C]Que un niño nace ya, en un viejo por[F]tal
 [F]Y la estrella en [C]el camino a[G]nuncia hoy su [C]paz
 {arr: Solo: trompeta de fondo mientras estribillo}
-
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
+{end_of_abc}
+{start_of_abc: Saxo · Intro, estribillo y final}
+X:1
+M:4/4
+L:1/8
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
+{end_of_abc}
 {soc}
 [C]Navidad, Navidad, ya es Navidad
 [F]Que las luces i[C]luminen [G]toda la ciuda[G7]d
@@ -51,5 +72,19 @@ Amigas de ver[C]dad que siempre esta[F]rán
 {arr: Última lenta rallentaaando}
 {eoc}
 {arr: Outro: trompeta tras marcar tempo batería}
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
+{end_of_abc}
+{start_of_abc: Saxo · Intro, estribillo y final}
+X:1
+M:4/4
+L:1/8
+K:Eb
+A4 G4 | F2 z D/F/ GF DC | A4 G4 | F2 z C/D/ CB, G,B, |]
+{end_of_abc}
 [F] [C] [G] [G7]
 [F] [C] [G] [G7]
