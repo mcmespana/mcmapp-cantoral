@@ -2041,18 +2041,51 @@
     <!-- ───── 🎼 Packs ───── -->
     <div x-show="vill.tab === 'packs'" x-cloak class="vill-packs">
       <div class="vill-pack-list">
-        <button class="btn primary" @click="villNewPack()">＋ Nuevo pack</button>
-        <template x-for="p in vill.packs" :key="p.slug">
-          <div class="vill-pack-card" :class="{on: vill.packSlug === p.slug}" @click="villOpenPack(p)">
-            <div class="vill-pack-card-title" x-text="p.title"></div>
-            <div class="muted small" x-text="[p.event, p.date].filter(Boolean).join(' · ')"></div>
-            <div class="vill-bar"><div :class="{over: villPackOver(p)}" :style="'width:' + villPackPct(p) + '%'"></div></div>
-            <div class="small">
-              <span x-text="(p.estimated ? '≈ ' : '') + villClock(p.totalSeconds) + ' / ' + p.targetMinutes + '′'"></span>
-              · <span x-text="p.items.filter(i => i.type !== 'break').length + ' canciones'"></span>
-              <span class="vill-missing" x-show="p.items.some(i => i.status === 'missing')"
-                    x-text="'· ' + p.items.filter(i => i.status === 'missing').length + ' sin canción'"></span>
+        <div class="vill-pack-list-actions">
+          <button class="btn primary" @click="villNewPack()" title="Un pack nuevo en la edición que tienes abierta (o la de este año)">＋ Nuevo pack</button>
+          <button class="btn" @click="villNewEvent()" title="Añade un evento (con su coro) al catálogo packs/eventos.json">＋ Nuevo evento</button>
+        </div>
+        <p class="vill-missing small" x-show="vill.eventsError" x-text="vill.eventsError"></p>
+        <template x-for="g in villPackGroups()" :key="g.id || '_sin-evento'">
+          <div class="vill-event">
+            <div class="vill-event-head">
+              <div>
+                <div class="vill-event-title" x-text="g.title"></div>
+                <div class="muted small" x-show="g.choir" x-text="g.choir"></div>
+              </div>
+              <button class="btn-mini" x-show="g.id" @click="villNewEdition(g.id)"
+                      title="Añadir una edición (año) a este evento">＋ edición</button>
             </div>
+            <template x-for="y in g.years" :key="y.key">
+              <details class="vill-year" :open="villYearOpen(y)" @toggle="vill.packFold[y.key] = $event.target.open">
+                <summary>
+                  <span class="vill-year-n" x-text="y.year || 'Sin año'"></span>
+                  <span class="muted small vill-year-place" x-show="y.place" x-text="y.place"></span>
+                  <span class="vill-tab-n" x-text="y.packs.length"></span>
+                  <button class="btn-mini vill-year-add" x-show="g.id && y.year"
+                          @click.prevent.stop="villNewPackIn(g.id, y.year)"
+                          title="Un pack nuevo en esta edición (con su evento, año y siguiente orden)">＋ pack</button>
+                </summary>
+                <p class="muted small" x-show="!y.packs.length">Todavía no hay packs en esta edición.</p>
+                <template x-for="p in y.packs" :key="p.slug">
+                  <div class="vill-pack-card" :class="{on: vill.packSlug === p.slug}" @click="villOpenPack(p)">
+                    <div class="vill-pack-card-title">
+                      <span class="vill-pack-order" x-show="p.order != null" x-text="p.order"></span>
+                      <span x-text="p.title"></span>
+                    </div>
+                    <div class="muted small"
+                         x-text="(p.eventId ? [p.date, p.start] : [p.event, p.date]).filter(Boolean).join(' · ')"></div>
+                    <div class="vill-bar"><div :class="{over: villPackOver(p)}" :style="'width:' + villPackPct(p) + '%'"></div></div>
+                    <div class="small">
+                      <span x-text="(p.estimated ? '≈ ' : '') + villClock(p.totalSeconds) + ' / ' + p.targetMinutes + '′'"></span>
+                      · <span x-text="p.items.filter(i => i.type !== 'break').length + ' canciones'"></span>
+                      <span class="vill-missing" x-show="p.items.some(i => i.status === 'missing')"
+                            x-text="'· ' + p.items.filter(i => i.status === 'missing').length + ' sin canción'"></span>
+                    </div>
+                  </div>
+                </template>
+              </details>
+            </template>
           </div>
         </template>
       </div>
@@ -2074,12 +2107,42 @@
               </div>
             </div>
             <div class="vill-pack-meta">
-              <label>Evento <input x-model="vill.pack.event" @input="villTouch()" placeholder="Villancicos Solidarios 2026 · …"></label>
+              <label>Evento
+                <select @change="villPackSetEvent($event.target.value)">
+                  <option value="" :selected="!vill.pack.eventId">— sin evento —</option>
+                  <template x-for="e in villEventList()" :key="e.id">
+                    <option :value="e.id" :selected="e.id === vill.pack.eventId" x-text="e.title"></option>
+                  </template>
+                </select>
+                <button class="btn-mini" @click="villNewEvent(true)" title="Añadir un evento nuevo al catálogo">＋ nuevo</button>
+              </label>
+              <label x-show="vill.pack.eventId">Año
+                <select @change="villPackSetYear($event.target)">
+                  <option value="" :selected="!vill.pack.year">—</option>
+                  <template x-for="y in villEditionYears(vill.pack.eventId)" :key="y">
+                    <option :value="y" :selected="y === Number(vill.pack.year)" x-text="y"></option>
+                  </template>
+                  <option value="__new__">＋ Nueva edición…</option>
+                </select>
+              </label>
+              <label x-show="vill.pack.eventId" title="Sale en el texto del evento: «… 2026 · Lugar»">Lugar
+                <input x-model="vill.pack.place" @input="villTouch()" placeholder="Edificio Hucha" style="width:140px"></label>
+              <label x-show="vill.pack.eventId" title="Posición de este pack dentro de la edición (1, 2, 3…)">Orden
+                <input type="number" min="0" x-model.number="vill.pack.order" @input="villTouch()" style="width:60px"></label>
+              <label x-show="!vill.pack.eventId" title="Para un pack sin evento del catálogo">Evento (texto libre)
+                <input x-model="vill.pack.event" @input="villTouch()" placeholder="Villancicos Solidarios 2026 · …"></label>
               <label>Fecha <input type="date" x-model="vill.pack.date" @input="villTouch()"></label>
+              <label title="Hora de inicio del pack (la app la usa para ordenar y para el atril)">Hora
+                <input type="time" x-model="vill.pack.start" @input="villTouch()"></label>
               <label>Objetivo <input type="number" min="5" max="600" x-model.number="vill.pack.targetMinutes" @input="villTouch()" style="width:70px"> min</label>
               <label title="La que se cuenta para las canciones que no tienen duración">Si no se sabe, cada una
                 <input x-model="vill.pack.defaultDuration" @input="villTouch()" :placeholder="villClock(vill.defaultSecs)" style="width:60px"></label>
             </div>
+            <p class="muted small vill-event-preview" x-show="villEventPreview() || vill.pack.choir">
+              Se publica como evento: <b x-text="villEventPreview() || '—'"></b>
+              <span x-show="vill.pack.choir?.name"> · coro: <b x-text="vill.pack.choir?.name"></b></span>
+              <span x-show="vill.pack.eventId && !vill.pack.year" class="vill-missing"> · elige un año para que el evento se componga solo</span>
+            </p>
             <div class="vill-total">
               ⏱ <b x-text="(villPackEstimated() ? '≈ ' : '') + villClock(villPackTotal())"></b>
               de <span x-text="vill.pack.targetMinutes"></span>′
@@ -2166,7 +2229,8 @@
               <textarea rows="2" x-model="vill.pack.notes" @input="villTouch()"></textarea></label>
             <p class="muted small">Tono, cejilla y notas de cada canción son <strong>de este pack</strong> (no
               cambian la canción). Al imprimir el cancionero, las canciones salen ya en el tono del pack.
-              Los packs se guardan en <code>packs/</code> del repo: súbelos con el botón de la nube.</p>
+              Los packs se guardan en <code>packs/</code> del repo: súbelos con el botón de la nube. Los eventos
+              y sus ediciones están en <code>packs/eventos.json</code>.</p>
           </div>
         </template>
       </div>

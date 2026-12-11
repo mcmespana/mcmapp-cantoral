@@ -1466,6 +1466,21 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-pack-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
 .vill-pack-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .vill-pack-card-title { font-weight: 600; }
+.vill-pack-order { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; border-radius: 9px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--fg-2); font-size: 12px; text-align: center; }
+.vill-pack-list-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.vill-event { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.vill-event-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.vill-event-title { font-weight: 700; }
+.vill-year > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; list-style: none; }
+.vill-year > summary::-webkit-details-marker { display: none; }
+.vill-year > summary::before { content: '▸'; color: var(--fg-2); width: 10px; }
+.vill-year[open] > summary::before { content: '▾'; }
+.vill-year-n { font-weight: 600; }
+.vill-year-add { margin-left: auto; }
+.vill-year > .vill-pack-card { margin-top: 6px; }
+.vill-event-preview { margin: 0 0 8px; }
 .vill-bar { height: 6px; background: var(--bg-3); border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }
 .vill-bar.big { height: 10px; flex: 1; margin: 0 10px; }
 .vill-bar > div { height: 100%; background: #16a34a; }
@@ -1478,7 +1493,7 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .vill-pack-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .vill-pack-actions .btn { padding: 6px 10px; font-size: 13px; }
 .vill-pack-meta { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0; font-size: 13px; color: var(--fg-2); }
-.vill-pack-meta input, .vill-notes textarea, .vill-in, .vill-items td input {
+.vill-pack-meta input, .vill-pack-meta select, .vill-notes textarea, .vill-in, .vill-items td input {
   padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-2); color: var(--fg); font-size: 13px; }
 .vill-total { display: flex; align-items: center; gap: 6px; margin: 6px 0 10px; font-size: 14px; }
 .vill-items td { vertical-align: middle; }

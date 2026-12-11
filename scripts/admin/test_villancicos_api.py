@@ -511,6 +511,141 @@ def test_el_front_tiene_el_lote_del_2008():
     assert "{ only: [song.title] }" in vill and "fd.append('only', t)" in app
 
 
+# ─────────────────────────── 🎼 Packs: eventos, ediciones y orden ─────────────────────────── #
+
+import packs as pk  # noqa: E402
+
+EVENTOS = {"villancicos-solidarios": {
+    "title": "Villancicos Solidarios", "choir": {"name": "Coro Consolación Castellón"},
+    "editions": {"2025": {"place": "Edificio Hucha"}, "2026": {"date": "2026-12-19"}}}}
+
+
+@contextmanager
+def packs_sandbox(eventos=EVENTOS):
+    """sandbox() con su propio packs/ (y su eventos.json) para no tocar el del repo."""
+    with sandbox() as (client, songs):
+        packs_dir = songs.parent / "packs"
+        packs_dir.mkdir()
+        if eventos is not None:
+            (packs_dir / "eventos.json").write_text(json.dumps(eventos), encoding="utf-8")
+        saved = pk.PACKS_DIR
+        pk.PACKS_DIR = packs_dir
+        try:
+            yield client, packs_dir
+        finally:
+            pk.PACKS_DIR = saved
+
+
+def put_pack(client, slug, **fields):
+    return client.put(f"/api/packs/{slug}", json=dict({"title": slug, "items": []}, **fields))
+
+
+def test_packs_la_lista_trae_el_catalogo_de_eventos_y_no_cuenta_eventos_json():
+    with packs_sandbox() as (client, packs_dir):
+        assert put_pack(client, "vs-1").status_code == 200
+        j = client.get("/api/packs").get_json()
+        assert j["events"] == EVENTOS_NORMAL and j["eventsError"] == ""
+        assert [p["slug"] for p in j["packs"]] == ["vs-1"]              # eventos.json no es un pack
+    with packs_sandbox(eventos=None) as (client, _):
+        assert client.get("/api/packs").get_json()["events"] == {}
+    with packs_sandbox(eventos={"vs": {"title": ""}}) as (client, _):      # roto: lo dice, no rompe
+        j = client.get("/api/packs").get_json()
+        assert j["events"] == {} and "eventos.json" in j["eventsError"]
+
+
+EVENTOS_NORMAL = pk.normalize_events(EVENTOS)
+
+
+def test_packs_guardar_con_evento_estructurado():
+    with packs_sandbox() as (client, packs_dir):
+        r = put_pack(client, "ensayo", eventId="villancicos-solidarios", eventTitle="Villancicos Solidarios",
+                     year="2026", place="", order="3", start="9:00", event="texto a mano",
+                     choir={"name": "Coro Consolación Castellón"})
+        assert r.status_code == 200, r.get_json()
+        saved = json.loads((packs_dir / "ensayo.json").read_text(encoding="utf-8"))
+        assert saved["event"] == "Villancicos Solidarios 2026"           # compuesto, no lo escrito a mano
+        assert (saved["year"], saved["order"], saved["start"]) == (2026, 3, "09:00")
+        assert r.get_json()["pack"]["eventId"] == "villancicos-solidarios"
+        # Los vacíos del formulario no ensucian el fichero
+        r = put_pack(client, "suelto", eventId="", eventTitle="", year="", place="", order="", choir=None,
+                     event="Un evento cualquiera")
+        saved = json.loads((packs_dir / "suelto.json").read_text(encoding="utf-8"))
+        assert saved["event"] == "Un evento cualquiera"
+        assert not set(saved) & {"eventId", "eventTitle", "year", "place", "choir", "order", "start"}
+        # Lo raro, a 400 con su motivo y sin escribir nada
+        for bad in ({"year": 1850}, {"order": -2}, {"eventId": "Con Espacios"}, {"choir": {"id": "-N1"}}):
+            r = put_pack(client, "malo", **bad)
+            assert r.status_code == 400 and r.get_json()["error"], bad
+        assert not (packs_dir / "malo.json").exists()
+
+
+def test_packs_eventos_json_esta_protegido():
+    with packs_sandbox() as (client, packs_dir):
+        before = (packs_dir / "eventos.json").read_text(encoding="utf-8")
+        assert put_pack(client, "eventos").status_code == 400
+        assert client.delete("/api/packs/eventos").status_code == 400
+        r = client.put("/api/packs/otro", json={"title": "Otro", "oldSlug": "eventos"})
+        assert r.status_code == 400 and not (packs_dir / "otro.json").exists()
+        assert (packs_dir / "eventos.json").read_text(encoding="utf-8") == before
+
+
+def test_packs_nuevo_evento_y_nueva_edicion():
+    with packs_sandbox(eventos=None) as (client, packs_dir):
+        r = client.post("/api/pack-events", json={"title": "Villancicos Solidarios",
+                                                  "choirName": "Coro Consolación Castellón"})
+        assert r.status_code == 200, r.get_json()
+        j = r.get_json()
+        assert j["id"] == "villancicos-solidarios" and j["events"][j["id"]]["editions"] == {}
+        assert j["event"]["choir"] == {"name": "Coro Consolación Castellón"}
+        assert client.post("/api/pack-events", json={"title": "Villancicos Solidarios"}).status_code == 400
+        assert client.post("/api/pack-events", json={"title": " "}).status_code == 400
+        r = client.post(f"/api/pack-events/{j['id']}/editions", json={"year": 2026, "date": "2026-12-19"})
+        assert r.status_code == 200 and r.get_json()["edition"] == {"date": "2026-12-19"}
+        r = client.post(f"/api/pack-events/{j['id']}/editions", json={"year": "2025", "place": "Edificio Hucha"})
+        assert list(r.get_json()["events"][j["id"]]["editions"]) == ["2025", "2026"]   # por año
+        assert client.post(f"/api/pack-events/{j['id']}/editions", json={"year": 3000}).status_code == 400
+        assert client.post("/api/pack-events/otro/editions", json={"year": 2026}).status_code == 404
+        on_disk = json.loads((packs_dir / "eventos.json").read_text(encoding="utf-8"))
+        assert on_disk == r.get_json()["events"]
+
+
+def test_packs_nuevo_pack_en_una_edicion_trae_evento_ano_y_siguiente_orden():
+    with packs_sandbox() as (client, _):
+        url = "/api/pack-events/villancicos-solidarios/editions/2025/new-pack"
+        assert client.get(url).get_json() == {
+            "eventId": "villancicos-solidarios", "eventTitle": "Villancicos Solidarios", "year": 2025,
+            "place": "Edificio Hucha", "choir": {"name": "Coro Consolación Castellón"}, "order": 1,
+            "event": "Villancicos Solidarios 2025 · Edificio Hucha"}
+        base = {k: v for k, v in client.get(url).get_json().items() if k != "order"}
+        for slug, order in (("m1", 1), ("m2", 2), ("t1", 7)):
+            assert put_pack(client, slug, **dict(base, order=order)).status_code == 200
+        assert client.get(url).get_json()["order"] == 8
+        assert client.get(url + "?exclude=t1").get_json()["order"] == 3    # editando t1: su sitio no cuenta
+        d26 = client.get("/api/pack-events/villancicos-solidarios/editions/2026/new-pack").get_json()
+        assert d26["order"] == 1 and d26["date"] == "2026-12-19" and "place" not in d26
+        assert d26["event"] == "Villancicos Solidarios 2026"
+        assert client.get("/api/pack-events/nada/editions/2026/new-pack").status_code == 404
+        assert client.get("/api/pack-events/villancicos-solidarios/editions/1800/new-pack").status_code == 400
+
+
+def test_el_front_de_packs_tiene_eventos_ediciones_y_orden():
+    static = HERE / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    vill = (static / "villancicos.js").read_text(encoding="utf-8")
+    # Selector de evento y de año (con «Nueva edición»), orden y vista previa del texto compuesto
+    assert "villPackSetEvent($event.target.value)" in html and "villPackSetYear($event.target)" in html
+    assert 'value="__new__"' in html and 'x-model.number="vill.pack.order"' in html
+    assert "villEventPreview()" in html and "villNewEvent()" in html
+    # Lista agrupada por evento y año, con «＋ pack» dentro de cada edición
+    assert "villPackGroups()" in html and "villNewPackIn(g.id, y.year)" in html and "villYearOpen(y)" in html
+    # Habla con la API de eventos y manda los campos nuevos al guardar
+    for url in ("/api/pack-events'", "/editions/${year}/new-pack", "/editions`"):
+        assert url in vill, url
+    assert "eventId: p.eventId || undefined" in vill and "order: num(p.order)" in vill
+    # El año en curso primero y abierto; el resto plegado
+    assert "(b.current - a.current)" in vill and "y.current ||" in vill
+
+
 if __name__ == "__main__":
     failed = 0
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_")]

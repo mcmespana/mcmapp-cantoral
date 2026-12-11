@@ -24,8 +24,12 @@ cabecera de metadatos…). Va aparte para no engordar más server.py.
                                           las crea en borrador (TO DO)
   GET  /api/villancicos/pdf/bulk          cómo va el último lote
   POST /api/villancicos/mark              {path, source, subcategory}
-  GET  /api/packs                         packs resueltos
+  GET  /api/packs                         packs resueltos + catálogo de eventos (packs/eventos.json)
   PUT  /api/packs/<slug>                  guarda (y renombra con {oldSlug})
+  POST /api/pack-events                   «+ Nuevo evento» {title, choirName?, choirId?, id?}
+  POST /api/pack-events/<id>/editions     «+ Nueva edición» {year, place?, date?}
+  GET  /api/pack-events/<id>/editions/<año>/new-pack
+                                          lo que hereda un pack nuevo de esa edición (+ siguiente order)
   DELETE /api/packs/<slug>
   GET  /api/packs/<slug>/songs            .cho de cada canción (para imprimir)
   GET  /api/packs/<slug>/export?format=txt|md
@@ -786,13 +790,21 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
                 out.append({"slug": slug, "title": slug, "error": str(e), "items": []})
                 continue
             out.append(dict(rp, slug=slug))
-        return jsonify({"packs": out, "defaultSeconds": pk.DEFAULT_SECONDS})
+        events, events_error = {}, ""
+        try:
+            events = pk.load_events()
+        except (ValueError, OSError) as e:
+            events_error = f"packs/eventos.json no se puede leer: {e}"
+        return jsonify({"packs": out, "defaultSeconds": pk.DEFAULT_SECONDS,
+                        "events": events, "eventsError": events_error})
 
     @app.route("/api/packs/<slug>", methods=["PUT"])
     def packs_put(slug):
         body = request.get_json(silent=True) or {}
         old = body.pop("oldSlug", None)
         try:
+            if old:
+                pk._path(old)          # «eventos» (y lo no válido) ni se renombra ni se borra
             pack = pk.relink(pk.normalize(body), pack_index())
             slug = cp.slugify_tag(slug)[:60]
             if old and old != slug and (pk.PACKS_DIR / f"{slug}.json").exists():
@@ -803,6 +815,36 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         except ValueError as e:
             abort(400, str(e))
         return jsonify({"ok": True, "slug": slug, "pack": dict(pk.resolve(saved, pack_index()), slug=slug)})
+
+    # Eventos (Evento → Edición → Repertorios): el catálogo vive en packs/eventos.json.
+
+    @app.route("/api/pack-events", methods=["POST"])
+    def pack_events_add():
+        body = request.get_json(silent=True) or {}
+        try:
+            eid, ev = pk.add_event(body.get("title") or "", body.get("choirName") or "",
+                                   body.get("choirId") or "", body.get("id") or "")
+        except ValueError as e:
+            abort(400, str(e))
+        return jsonify({"ok": True, "id": eid, "event": ev, "events": pk.load_events()})
+
+    @app.route("/api/pack-events/<event_id>/editions", methods=["POST"])
+    def pack_events_add_edition(event_id):
+        body = request.get_json(silent=True) or {}
+        try:
+            ed = pk.add_edition(event_id, body.get("year"), body.get("place") or "", body.get("date") or "")
+        except ValueError as e:
+            abort(404 if str(e).startswith("No existe") else 400, str(e))
+        return jsonify({"ok": True, "edition": ed, "events": pk.load_events()})
+
+    @app.route("/api/pack-events/<event_id>/editions/<int:year>/new-pack")
+    def pack_events_new_pack(event_id, year):
+        try:
+            d = pk.event_defaults(event_id, year)
+            d["order"] = pk.next_order(event_id, year, exclude=request.args.get("exclude", ""))
+        except ValueError as e:
+            abort(404 if str(e).startswith("No existe") else 400, str(e))
+        return jsonify(d)
 
     @app.route("/api/packs/<slug>", methods=["DELETE"])
     def packs_delete(slug):
