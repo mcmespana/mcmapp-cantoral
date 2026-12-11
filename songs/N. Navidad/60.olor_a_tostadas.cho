@@ -1,60 +1,78 @@
 {title: Olor a tostadas}
 {artist: Hakuna Group Music}
 {key: D}
-{comment: ♩ REVISAR ACORDES}
+
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 60)}
 {video: https://www.youtube.com/embed/EPKT1MksHjg}
 {subcategoria: otras}
 {tambien_en: comunion}
 
 {arr: 🎺🎺🎺}
-[D]Basta de [G]preguntarse por [D]la [G]vida.
-[D]Basta de [G]quererla com[D]pren[G]der.
-[D]Tan solo has [G]de meterte [D]en ella,
-y [G]descubrirte, [D]en la grande[A]za de su [D]sencillez.
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:D
+z4 z z/ A/ d/e3/2 | f4 g2 a2 | f2 e d2 z/ A/ d/e3/2 | f4 g2 a2 |
+f3/2e/ dB- B z A2 | f4 g2 a2 | f2 ed z2 d2 | f2 d2 e2 f2 |
+(3f255/128 a513/256A513/256 d4 | |]
+{end_of_abc}
+[D]Basta de pregun[G]tarse por la [D]vida.[G]
+[D]Basta de que[G]rerla compren[D]der.[G]
+Tan [D]solo has de me[G]terte en e[D]lla,
+y descu[G]brirte, en [D]la grandeza [A]de su senci[D]llez.
 
-En un [D]beso, una [G]caricia, en [D]el agua por [G]los pies,
-en [D]el olor a [G]unas tostadas, la mirada de [A]un bebé.
-[G]Sal de ti, que todo [D]te [Em]afecte. Ríe, duerme, sufre, siente,
-[G]no te das cuenta vive el pre[A]sente.
+En un [D]beso, una ca[G]ricia, en el [D]agua por los [G]pies,
+en el [D]olor a unas tos[G]tadas, la mi[D]rada de un be[A]bé.
+Sal de [G]ti, que todo te a[D]fecte. [Em]Ríe, duerme, sufre, siente,
+[G]no te das cuenta vive el presen[A]te.
 
 {arr: 🤫🤫}
-Es tan [G]sencillo, tan [D]sencillo
-que el [G]hombre no [Em]es capaz de [A]soportar
-[G]Basta con vivir con toda [D]el alma.
-[Em]Basta con creer en [A]ese pan,
+Es tan sen[G]cillo, tan sen[D]cillo
+que el [G]hombre no es ca[Em]paz de sopor[A]tar
+[G]Basta con vivir con toda el [D]alma.
+[Em]Basta con creer en ese [A]pan,
 {arr: 🎺🎺🎺}
 
-[D]Basta de [G]compararse con [D]el [G]otro.
-[D]Basta de [G]no amarse en el [D]caer.[G]
-[D]Tan solo has [G]de ser tú y si me [D]dejas, me[A] volverás a[D] ver.
+[D]Basta de compa[G]rarse con el [D]otro.[G]
+[D]Basta de no a[G]marse en el [D]caer.[G]
+Tan [D]solo has de ser [G]tú y si me [D]dejas, me[A] volverás a[D] ver.
 
-En la [D]canción de [G]una sonrisa, [D]en las arrugas [G]de la piel,
-En [D]el blanco de [G]la nieve, en el hambre [A]y en la sed.
-[G]Sal de ti, que todo [D]te afecte. [Em]Llora, quiere, grita, calla,
-[G]no te das cuenta la vida pa[A]sa.
+En la can[D]ción de una son[G]risa, en las a[D]rrugas de la [G]piel,
+En el [D]blanco de la [G]nieve, en el [D]hambre y en la [A]sed.
+Sal de [G]ti, que todo te a[D]fecte. [Em]Llora, quiere, grita, calla,
+[G]no te das cuenta la vida pasa.[A]
 
-Es tan [G]sencillo, tan [D]sencillo
-que el [G]hombre no [Em]es capaz de [A]soportar
-[G]Basta con vivir con toda [D]el alma.
-[Em]Basta con creer en [A]ese pan,
+Es tan sen[G]cillo, tan sen[D]cillo
+que el [G]hombre no es ca[Em]paz de sopor[A]tar
+[G]Basta con vivir con toda el [D]alma.
+[Em]Basta con creer en ese [A]pan,
 {soc}
-Son los fraca[G]sos de una vida [D]entregada,
-sin [F#7]los límites del tiempo y [Bm]el espacio.
-Lo [G]que irán transformando tu [D]existencia,
-[G]en una plenitud [A]enamorada.
+Son los fraca[G]sos de una vida entre[D]gada,
+sin los [F#7]límites del tiempo y el es[Bm]pacio.
+Lo que i[G]rán transformando tu exis[D]tencia,
+en [G]una plenitud enamo[A]rada.
 {eoc}
 
 Es muy [G]sencillo, muy [D]sencillo
-que el [G]hombre no [Em]es capaz de [A]soportar
-[G]Basta con vivir con toda [D]el alma.
-[Em]Basta con creer en [A]ese pan,
+que el [G]hombre no es ca[Em]paz de sopor[A]tar
+[G]Basta con vivir con toda el [D]alma.
+[Em]Basta con creer en ese [A]pan,
 
 
 {soc}
-Es tan [G]sencillo,
-tan [D]sencillo que [G]todo un Dios parezca ser un [A]pan.
-Que [G]nuestro Dios se haga aquí [D]presente,
-convirtiendo el aho[E]ra en toda la eterni[A]dad.
+Es tan sen[G]cillo,
+tan sen[D]cillo que [G]todo un Dios parezca ser un [A]pan.
+Que [G]nuestro Dios se haga aquí pre[D]sente,
+convirtiendo el a[E]hora en toda la eterni[A]dad.
 Un, dos, tres… 🎺🎺🎺
+{start_of_abc: Trompeta · Puente}
+X:1
+M:4/4
+L:1/8
+K:D
+z4 z z/ A/ d/e3/2 | f4 g2 a2 | f2 e d2 z/ A/ d/e3/2 | f4 g2 a2 |
+f3/2e/ dB- B z A2 | f4 g2 a2 | f2 ed z d2 d | f2 d2 e2 f2 |
+(3d255/128 d513/256A255/256B129/128 (3d255/128 f513/256A255/256B129/128 | (3d255/128 d513/256[Ad]255/256[Be]129/128 (3[df]255/128 [fa]513/256A513/256 | d4 z4 |]
+{end_of_abc}
 {eoc}
