@@ -19,7 +19,8 @@
 {c: Chicos segunda voz}
 {eoc}
 
-{c: Otras estrofas}
+{start_of_verse: label="Otras estrofas"}
+{x_mcm_collapsed}
 [C]Junto a Ti, Je[G]sús, reza[Am]ré;
 [F]tu Palabra [Dm]quiero vi[G]vir.
 [C]Tú me haces sen[G]cillo, Se[Am]ñor,
@@ -30,3 +31,4 @@
 [F]porque me amas [Dm]y estás a[G]quí. 
 [C]Pones paz en [G]mi cora[Am]zón.
 [F]Con tu amor [Dm]feliz yo se[G]ré.
+{end_of_verse}
