@@ -1,0 +1,68 @@
+{
+  "title": "Ensayo 2",
+  "event": "Villancicos Solidarios 2026 · Cole",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "place": "Cole",
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 2,
+  "date": "2026-12-13",
+  "targetMinutes": 120,
+  "items": [
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    },
+    {
+      "song": "navidad/celebrate",
+      "title": "Celébrate"
+    },
+    {
+      "song": "navidad/dale_la_vuelta",
+      "title": "Dale la vuelta"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day"
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños"
+    },
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad"
+    }
+  ]
+}

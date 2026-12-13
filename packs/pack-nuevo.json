@@ -1,5 +1,5 @@
 {
-  "title": "Ensayo 1 - Parte 1",
+  "title": "Ensayo 1",
   "event": "Villancicos Solidarios 2026",
   "eventId": "villancicos-solidarios",
   "eventTitle": "Villancicos Solidarios",
@@ -36,10 +36,6 @@
       "title": "Soñaré"
     },
     {
-      "song": "navidad/bella_noche_sin_sueno",
-      "title": "Bella Noche sin Sueño"
-    },
-    {
       "song": "navidad/vere_la_estrella",
       "title": "Veré la Estrella"
     },
@@ -56,20 +52,8 @@
       "title": "Hoy ha Nacido"
     },
     {
-      "song": "navidad/tarantan",
-      "title": "Tarantán"
-    },
-    {
-      "song": "navidad/hallelujah",
-      "title": "Hallelujah"
-    },
-    {
       "song": "navidad/dios_anduvo_en_panales",
       "title": "Dios Anduvo en Pañales"
-    },
-    {
-      "song": "navidad/ya_es_navidad",
-      "title": "Ya Es Navidad"
     }
   ]
 }
