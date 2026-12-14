@@ -4,6 +4,15 @@
 {artist: Gloria Estefan}
 {fuente: Cantoral Villancicos Solidarios 2008 (p. 4)}
 {subcategoria: actuales}
+{start_of_abc: Piano · Intro}
+X:1
+M:4/4
+L:1/8
+K:C
+z6 CF | G2 F G2 A2 C- | C2 z2 z2 CF | G2 F G2 A2 A/G/ |
+F4 z2 GA | _BA G G2 G2 A | _BA G G2 G2 A | _BA G F2 G2 E/D/ |
+C4 z4 |]
+{end_of_abc}
 {arr: Intro: violín sobre ¿estrofa?}
 
 Cuando [C]das sin espe[Em]rar, cuando [Am]quieres de verdad,
@@ -57,3 +66,13 @@ que el mundo en[F]tero pide [G]más.
 {eoc}
 {arr: Outro: trompeta+violin que el muuundo enteeero pide máaaas}
 [F][G][C]
+
+{start_of_abc: Piano · Final}
+X:1
+M:4/4
+L:1/8
+K:C
+z6 CF | G2 F G2 A2 C- | C2 z2 z2 CF | G2 F G2 A2 A/G/ |
+F4 z2 GA | _BA G G2 G2 A | _BA G G2 G2 A | _BA G F2 G2 E/D/ |
+C4 z4 |]
+{end_of_abc}
