@@ -51,6 +51,18 @@ const VILL_SUB_FALLBACK = ['#0891b2', '#ca8a04', '#4f46e5', '#be123c'];
 let villCountCache = { sig: '', map: null };
 let villNavCache = { src: null, map: {} };
 let villPacksVersion = 0;      // sube cada vez que se releen los packs
+// «Am» + 1 → «lam C/1», «C» + 2 → «Do C/2»: como en la hoja del listado.
+function villToneEs(key, capo) {
+  const names = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+  const m = String(key || '').trim().match(/^([A-G])([#b♯♭]?)(m(?!aj))?(.*)$/);
+  let t = String(key || '').trim();
+  if (m) {
+    const acc = { '#': '#', '♯': '#', b: 'b', '♭': 'b' }[m[2]] || '';
+    t = (m[3] ? names[m[1]].toLowerCase() + acc + 'm' : names[m[1]] + acc) + (m[4] || '');
+  }
+  const c = parseInt(capo, 10);
+  return (t + (c > 0 ? ` C/${c}` : '')).trim();
+}
 
 function villancicosMixin() {
   return {
@@ -873,6 +885,11 @@ function villancicosMixin() {
       return typeof p.rehearsal === 'boolean' ? p.rehearsal : /\bensayo/.test(villNorm(p.title));
     },
     villSetRehearsal(v) { this.vill.pack.rehearsal = !!v; this.villTouch(); },
+    // 📋 El listado general de la edición (la hoja): no es un bloque que se cante.
+    villIsListado(p) { return !!p?.listado; },
+    villSetListado(v) { this.vill.pack.listado = !!v; this.villTouch(); },
+    // ¿Cuenta por defecto al sumar las veces? Ni ensayos ni el listado.
+    villCounts1(p) { return !this.villIsRehearsal(p) && !this.villIsListado(p); },
 
     // ── Con qué packs se compara ──
     villEditionKey(p) {
@@ -901,7 +918,7 @@ function villancicosMixin() {
     // toque a mano se recuerda por pack (localStorage), y un pack nuevo entra solo.
     villCmpOn(p) {
       const o = this.vill.cmpOver[p.slug];
-      return o !== undefined ? o : !this.villIsRehearsal(p);
+      return o !== undefined ? o : this.villCounts1(p);
     },
     villCmpSelected() { return this.villCmpPacks().filter(p => this.villCmpOn(p)); },
     villCmpStoreKey() { return 'vill.cmp:' + (this.vill.packSlug || '_nuevo'); },
@@ -939,7 +956,7 @@ function villancicosMixin() {
     villCmpGroups() {
       const by = new Map();
       for (const p of this.villCmpPacks()) {
-        if (this.villIsRehearsal(p)) continue;
+        if (!this.villCounts1(p)) continue;
         const w = (p.title || '').trim().split(/\s+/)[0].replace(/\d+$/, '');
         if (!w || /^\d*$/.test(w)) continue;
         if (!by.has(w)) by.set(w, []);
@@ -955,11 +972,11 @@ function villancicosMixin() {
     // Los que van antes que este en la edición (por su orden).
     villCmpHasBefore() {
       const o = Number(this.vill.pack?.order);
-      return !!o && this.villCmpPacks().some(p => p.order != null && p.order < o && !this.villIsRehearsal(p));
+      return !!o && this.villCmpPacks().some(p => p.order != null && p.order < o && this.villCounts1(p));
     },
     villCmpBefore() {
       const o = Number(this.vill.pack?.order);
-      this.villCmpOnly(p => p.order != null && p.order < o && !this.villIsRehearsal(p));
+      this.villCmpOnly(p => p.order != null && p.order < o && this.villCounts1(p));
     },
     villCmpPackSongs(p) { return (p.items || []).filter(i => i.type !== 'break').length; },
 
@@ -1002,6 +1019,54 @@ function villancicosMixin() {
       try { localStorage.setItem('vill.packEdit', this.vill.packEdit ? '1' : '0'); } catch (e) { /* privado */ }
     },
 
+    // ── 🚫 Desactivadas: las grises del listado de la edición ──
+    villListadoOf(edition) {
+      if (!edition) return null;
+      const p = this.vill.pack;
+      if (p?.listado && this.villEditionKey(p) === edition) return p;     // el que se está editando, al día
+      return this.vill.packs.find(x => x.listado && x.slug !== this.vill.packSlug && this.villEditionKey(x) === edition) || null;
+    },
+    villOffItems() {
+      return (this.villListadoOf(this.villEditionKey(this.vill.pack))?.items || []).filter(i => i.off && i.type !== 'break');
+    },
+    villOffKeys() { return new Set(this.villOffItems().map(i => this.villItemKey(i))); },
+    villItemOff(it) {
+      if (!it || it.type === 'break') return false;
+      return this.vill.pack?.listado ? !!it.off : this.villOffKeys().has(this.villItemKey(it));
+    },
+    villToggleOff(i) {
+      const it = this.vill.pack.items[i];
+      if (!it || it.type === 'break') return;
+      if (it.off) delete it.off; else it.off = true;
+      this.vill.pack.items.splice(i, 1, { ...it });    // que Alpine lo repinte
+      this.villTouch();
+    },
+    villItemNumber(it) {
+      const n = this.villNavByPath()[it.path]?.number;
+      return n ?? (Number.isInteger(it.n) ? it.n : null);
+    },
+    villSortByNumber() {
+      const items = this.vill.pack.items;
+      const keyed = items.map((it, i) => ({ it, i, n: it.type === 'break' ? null : this.villItemNumber(it) }));
+      keyed.sort((a, b) => ((a.n ?? 1e6) - (b.n ?? 1e6)) || (a.i - b.i));
+      this.vill.pack.items = keyed.map(k => k.it);
+      this.vill.packIns = null;
+      this.villTouch();
+    },
+    // Las de Navidad que aún no están en el listado, y se ordena por número.
+    villListadoMissing() {
+      const have = new Set((this.vill.pack?.items || []).map(i => i.path).filter(Boolean));
+      return (this.vill.data?.songs || []).filter(s => !have.has(s.path));
+    },
+    villAddMissingToListado() {
+      const list = this.villListadoMissing();
+      if (!list.length) return;
+      if (!confirm(`Añadir al listado ${list.length} canción${list.length > 1 ? 'es' : ''} de Navidad que no está${list.length > 1 ? 'n' : ''}:\n\n` +
+                   list.slice(0, 20).map(s => `${s.number ?? '–'} · ${s.title}`).join('\n') + (list.length > 20 ? '\n…' : ''))) return;
+      for (const s of list) this.vill.pack.items.push(this.villItemFromSong({ ...s, ref: this.villRefOf(s) }));
+      this.villSortByNumber();
+    },
+
     // ── El repertorio de la derecha ──
     villRepRows() {
       const d = this.vill.data;
@@ -1009,14 +1074,16 @@ function villancicosMixin() {
       const counts = this.villCounts();
       const goal = Number(this.vill.goal) || 0;
       const known = new Set(this.villSubs().map(s => s.slug));
+      const off = this.villOffKeys();
       const mk = (s) => {
         const c = counts[s.path] || { prev: 0, here: 0, packs: [] };
         return { key: s.path, s, title: s.title, number: s.number, dur: s.duration || '',
                  sub: known.has(s.subcategory) ? s.subcategory : '', todo: !!s.has_todo, home: s.home,
-                 prev: c.prev, here: c.here, total: c.prev + c.here, packs: c.packs };
+                 prev: c.prev, here: c.here, total: c.prev + c.here, packs: c.packs, off: off.has(s.path) };
       };
       const byNum = (a, b) => ((a.number ?? 999) - (b.number ?? 999)) || a.title.localeCompare(b.title, 'es');
-      const all = d.songs.map(mk);
+      const every = d.songs.map(mk);
+      const all = every.filter(r => !r.off);
       const rows = [];
       const push = (id, label, color, list, noGoal) => {
         if (!list.length) return;
@@ -1035,12 +1102,25 @@ function villancicosMixin() {
       const nav = this.villNavByPath();
       const extra = Object.entries(counts).filter(([k]) => !nav[k]).map(([k, c]) => ({
         key: k, s: null, title: c.title, number: null, dur: '', sub: '', extra: true, path: c.path,
-        prev: c.prev, here: c.here, total: c.prev + c.here, packs: c.packs }));
-      push('fuera', '❓ En los packs, pero no en Navidad', '#9ca3af', extra, true);
+        prev: c.prev, here: c.here, total: c.prev + c.here, packs: c.packs, off: off.has(k) }));
+      push('fuera', '❓ En los packs, pero no en Navidad', '#9ca3af', extra.filter(r => !r.off), true);
+      // 🚫 Las grises del listado de la edición: al final, por si acaso.
+      const offRows = [...every.filter(r => r.off), ...extra.filter(r => r.off)];
+      const seen = new Set(offRows.map(r => r.key));
+      for (const it of this.villOffItems()) {
+        const k = this.villItemKey(it);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        offRows.push({ key: k, s: null, title: it.title || it.songTitle, number: Number.isInteger(it.n) ? it.n : null, dur: '',
+                       sub: '', extra: true, path: it.path || '', prev: 0, here: 0, total: 0, packs: [], off: true });
+      }
+      const year = this.vill.pack?.year;
+      push('off', '🚫 Desactivadas' + (year ? ' en ' + year : '') + ' (grises del listado)', '#9ca3af', offRows, true);
       return rows;
     },
     villRepStats() {
-      const songs = (this.vill.data?.songs || []).filter(s => s.number !== 0);
+      const off = this.villOffKeys();
+      const songs = (this.vill.data?.songs || []).filter(s => s.number !== 0 && !off.has(s.path));
       const counts = this.villCounts();
       const goal = Number(this.vill.goal) || 0;
       const below = songs.filter(s => ((counts[s.path]?.prev || 0) + (counts[s.path]?.here || 0)) < goal).length;
@@ -1051,6 +1131,7 @@ function villancicosMixin() {
       lines.push(r.prev ? `Cantada ${r.prev}× en los packs marcados: ${[...new Set(r.packs)].join(', ')}`
                         : 'No se ha cantado en los packs marcados');
       if (r.here) lines.push(`${r.here}× en este pack`);
+      if (r.off) lines.push('🚫 Desactivada este año (gris en el listado de la edición)');
       if (r.extra) lines.push(r.path ? 'Está en otra categoría (no en Navidad)' : 'Aún no está en el cantoral');
       lines.push(this.vill.packIns === null ? 'Clic: añadirla al final' : 'Clic: añadirla donde está la marca');
       return lines.join('\n');
@@ -1307,6 +1388,7 @@ function villancicosMixin() {
         title: p.title, date: p.date, start: p.start, targetMinutes: p.targetMinutes,
         defaultDuration: p.defaultDuration, notes: p.notes,
         rehearsal: typeof p.rehearsal === 'boolean' ? p.rehearsal : undefined,
+        listado: p.listado ? true : undefined,
         // El evento va con estructura; `event` (texto) lo compone el servidor con título + año + lugar.
         event: p.event,
         eventId: p.eventId || undefined, eventTitle: p.eventTitle || undefined, year: num(p.year),
@@ -1314,7 +1396,8 @@ function villancicosMixin() {
         items: p.items.map(it => it.type === 'break'
           ? { type: 'break', title: it.title, minutes: it.minutes }
           : { song: it.song || null, title: it.title, key: it.key, capo: it.capo === '' ? undefined : it.capo,
-              duration: it.duration, notes: it.notes, page: it.page }),
+              duration: it.duration, notes: it.notes, page: it.page,
+              n: Number.isInteger(it.n) ? it.n : undefined, off: it.off ? true : undefined }),
       };
     },
     async villSavePack() {
@@ -1406,6 +1489,67 @@ function villancicosMixin() {
         <table><tr><th>#</th><th>Empieza</th><th>Canción</th><th>Tono</th><th>Notas</th><th>Pág.</th></tr>${rows}</table>
         ${p.notes ? `<p>${this.villEsc(p.notes)}</p>` : ''}
         <script>setTimeout(() => print(), 300)<\/script></body></html>`);
+      w.document.close();
+    },
+    // 🖨 La hoja del listado general, como la del Drive: dos columnas por página
+    // (N. · Canción · Tono · Pág · Cosas), cabecera negra, el número en gris
+    // oscuro y las desactivadas en gris claro.
+    villPrintSheet() {
+      const p = this.vill.pack;
+      if (!p) return;
+      const e = (x) => this.villEsc(x);
+      const rows = p.items.filter(it => it.type !== 'break').map(it => ({
+        n: this.villItemNumber(it), title: it.title || it.songTitle || '',
+        tone: villToneEs(it.key || it.songKey, it.capo ?? it.songCapo), page: it.page || '',
+        notes: it.notes || '', off: !!it.off }));
+      const table = (list) => `<table><colgroup><col class="cn"><col><col class="ct"><col class="cp"><col class="cc"></colgroup>
+        <thead><tr><th>N.</th><th>Canción</th><th>Tono</th><th>Pág</th><th>Cosas</th></tr></thead><tbody>${
+        list.map(r => `<tr class="${r.off ? 'off' : ''}"><td class="n">${r.n ?? ''}</td>
+          <td class="t${r.title.length > 22 ? ' long' : ''}">${e(r.title)}</td>
+          <td class="${r.tone.length > 8 ? 'long' : ''}">${e(r.tone)}</td><td>${e(r.page)}</td>
+          <td class="c${r.notes.length > 6 ? ' long' : ''}">${e(r.notes)}</td></tr>`).join('')}</tbody></table>`;
+      const PER = 50;
+      const pages = [];
+      for (let i = 0; i < rows.length; i += PER) {
+        const chunk = rows.slice(i, i + PER), half = Math.ceil(chunk.length / 2);
+        pages.push(`<div class="cols">${table(chunk.slice(0, half))}${table(chunk.slice(half))}</div>`);
+      }
+      const ev = p.eventTitle || (p.event || '').replace(/\s+\d{4}.*$/, '') || 'Villancicos Solidarios';
+      const sub = [p.year, p.place].filter(Boolean).join(' · ');
+      const hasAB = rows.some(r => /^[AB]\d/.test(r.page));
+      const month = new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+      const off = rows.filter(r => r.off).length;
+      const w = window.open('', '_blank');
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Listado · ${e(ev)} ${e(p.year || '')}</title>
+        <style>
+        @page { size: A4; margin: 11mm 10mm; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; color: #111; margin: 0; padding: 14px; }
+        .page { page-break-after: always; }
+        .page:last-child { page-break-after: auto; }
+        header { display: flex; justify-content: space-between; align-items: flex-end; margin: 0 0 14px; }
+        h1 { font-weight: 300; font-size: 27px; line-height: 1.12; margin: 0; letter-spacing: .2px; }
+        h1 span { display: block; color: #555; }
+        .meta { text-align: right; font-size: 13px; color: #555; }
+        .cols { display: flex; gap: 18px; align-items: flex-start; }
+        table { border-collapse: collapse; width: 50%; table-layout: fixed; font-size: 13px; }
+        col.cn { width: 34px; } col.ct { width: 66px; } col.cp { width: 40px; } col.cc { width: 58px; }
+        th { background: #000; color: #fff; font-weight: 600; padding: 8px 2px; font-size: 13.5px; }
+        td { border: 1px solid #222; height: 31px; padding: 0 3px; text-align: center; vertical-align: middle;
+             overflow: hidden; }
+        td.n { background: #434343; color: #fff; font-weight: 700; }
+        td.long { font-size: 10.5px; }
+        td.c { font-size: 12px; }
+        tr.off td:not(.n) { color: #d4d4d4; }
+        footer { display: flex; justify-content: space-between; margin-top: 12px; font-size: 13px; }
+        footer .v { color: #555; }
+        </style></head><body>
+        ${pages.map((pg, i) => `<div class="page">${i === 0 ? `<header><h1>Listado de Canciones<span>${e(ev)}</span></h1>
+          <div class="meta">${e(sub)}${off ? `<br><span style="color:#aaa">En gris: ${off} que este año no se cantan</span>` : ''}</div></header>` : ''}
+          ${pg}
+          ${i === pages.length - 1 ? `<footer><span>${hasAB ? '<b>Leyenda:</b> A&lt;X&gt; = Cantoral Clásico - Parte 1 &nbsp;|&nbsp; B&lt;X&gt; = Cantoral “Nuevo” a 2 columnas' : ''}</span>
+            <span class="v">Versión ${e(month.charAt(0).toUpperCase() + month.slice(1))}</span></footer>` : ''}</div>`).join('')}
+        <script>setTimeout(() => print(), 400)<\/script></body></html>`);
       w.document.close();
     },
     // El cancionero del pack: cada canción con acordes, en el tono del pack y
