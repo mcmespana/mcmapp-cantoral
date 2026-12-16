@@ -13,7 +13,7 @@
   "targetMinutes": 60,
   "items": [
     {
-      "song": null,
+      "song": "navidad/himno_villancicos_solidarios",
       "title": "Himno Edificio Hucha",
       "key": "Am",
       "capo": 1,
@@ -75,7 +75,7 @@
       "n": 6
     },
     {
-      "song": null,
+      "song": "navidad/ilusion_navidad",
       "title": "Ilusión, Navidad",
       "key": "C",
       "capo": 3,
@@ -108,6 +108,12 @@
       "capo": 4,
       "page": "A5",
       "n": 12
+    },
+    {
+      "song": "navidad/navidad",
+      "title": "Navidad es Navidad - Canción para la Navidad",
+      "n": 13,
+      "off": true
     },
     {
       "song": null,
@@ -244,6 +250,12 @@
       "n": 31
     },
     {
+      "song": "navidad/contigo_me_la_juego",
+      "title": "Contigo me la Juego",
+      "n": 32,
+      "off": true
+    },
+    {
       "song": null,
       "title": "Hecho con tus sueños 2014",
       "key": "C",
@@ -362,6 +374,12 @@
       "n": 59
     },
     {
+      "song": "navidad/olor_a_tostadas",
+      "title": "Olor a tostadas",
+      "n": 60,
+      "off": true
+    },
+    {
       "song": null,
       "title": "Todas nuestras luchas",
       "key": "Bm",
@@ -379,7 +397,7 @@
       "off": true
     },
     {
-      "song": null,
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
       "title": "El principio de la Navidad",
       "key": "C",
       "capo": 2,
@@ -406,7 +424,8 @@
       "song": null,
       "title": "Lo que realmente importa",
       "page": "B41",
-      "n": 67
+      "n": 67,
+      "off": true
     },
     {
       "song": null,
