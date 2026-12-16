@@ -2,13 +2,12 @@
 {artist: Miki Núñez}
 {key: G}
 {capo: 2}
-{comment: TO DO: PENDIENTE REVISIÓN ACORDES}
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 52)}
 {subcategoria: versiones}
 
 [G]Hoy, ya sé, que la estrella ha venido
 [Bm]Y que en Belén un niño ha nacido
-[Em]Él nos trae [D]su luz, su paz, su [C]amor
+[Em]Él nos trae su [D]luz, su paz, su a[C]mor
 
 [G]Hoy, ya se, que debo prepararme
 [Bm]Y escuchar lo que Él quiere contarme
@@ -20,10 +19,10 @@
 <i>Que la vida hoy [B]ya comienza...</i>
 
 {soc}
-Bai[C]lemos hoy [G]sin freno, [B7]para curar
-Heri[Em]das, can[C]temos hoy sin [G]miedo esta [D]canción
-Grite[C]mos hoy [G]al cielo [B7]y celebrar la [Em]vida
-[C]Quiero cantar [G]contigo “es Na[D]vidad”
+Bai[C]lemos hoy sin [G]freno, pa[B7]ra curar
+Heri[Em]das, can[C]temos hoy sin [G]miedo esta can[D]ción
+Grite[C]mos hoy al [G]cielo y [B7]celebrar la [Em]vida
+Quie[C]ro cantar con[G]tigo “es Navi[D]dad”
 {eoc}
 
 [C] [G] [B7] [Em] [(Dm)] [C]
@@ -32,9 +31,17 @@ Grite[C]mos hoy [G]al cielo [B7]y celebrar la [Em]vida
 {c: Estrofa}
 [G] [Bm] [Em] [D] [C]
 
+{start_of_abc: Trompeta · Puente}
+X:1
+M:4/4
+L:1/8
+K:G
+EC E C2 E2 D- | D2 B,D- D2 GF- | F2 z2 z E FG- | G2 F2 E2 D2 |
+EC E C2 E2 D- | D2 B,D- D2 GF- | F2 E D2- D B,A,- | A,2 z2 z4 | |]
+{end_of_abc}
 [G]Hoy, ya sé, que la estrella ha venido
 [Bm]Y que en Belén un niño ha nacido
-[Em]Él nos trae [D]su luz, su paz, su [C]amor
+[Em]Él nos trae su [D]luz, su paz, su a[C]mor
 [G]Hoy, ya se, que debo prepararme
 [Bm]Y escuchar lo que Él quiere contarme
 [Em]“Llega Navi[D]dad” dice el Se[C]ñor
@@ -49,10 +56,10 @@ Grite[C]mos hoy [G]al cielo [B7]y celebrar la [Em]vida
 {c: Estribillo}
 
 {soc}
-Bai[C]lemos hoy [G]sin freno, [B7]para curar
-Heri[Em]das, can[C]temos hoy sin [G]miedo esta [D]canción
-Grite[C]mos hoy [G]al cielo [B7]y celebrar la [Em]vida
-[C]Quiero cantar [G]contigo “es Na[D]vidad”
+Bai[C]lemos hoy sin [G]freno, pa[B7]ra curar
+He[Em]ridas, can[C]temos hoy sin [G]miedo esta can[D]ción
+Grite[C]mos hoy al [G]cielo y [B7]celebrar la [Em]vida
+Quie[C]ro cantar con[G]tigo “es Navi[D]dad”
 {eoc}
 
 {c: Piano}
