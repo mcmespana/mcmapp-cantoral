@@ -4,7 +4,6 @@
 {fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 64)}
 {subcategoria: versiones}
 {comment: LOS ACORDES ESTÁN BIEN, SOLO HAY QUE REVISAR LA LETRA DEL FINAL}
-{comment: TO DO: PENDIENTE REVISIÓN ACORDES}
 {capo: 3}
 
 Hola otra [F]vez
@@ -19,9 +18,17 @@ Como te explico yo a [G]ti
 
 {c: EST1}
 {soc}
+{start_of_abc: Trompeta · Puente}
+X:1
+M:4/4
+L:1/8
+K:F
+z C CC ED C2 | C2 CC EE CD- | DC CC EE CD- | DD DD EE DD- |
+DC CC ED C2 | C2 CC EE CD- | DC EE EE ED- | D E2 z z4 | |]
+{end_of_abc}
 Que solo intento de[F]cir
 que Jesús de re[C]pente
-nace hoy en Be[Em]lén (un) 25 de di[Am]ciembre
+nace hoy en Be[Em]lén, 25 de di[Am]ciembre
 Y solo hablamos de [F]ti
 Lo sabe toa la [C]gente
 Y no lo puedo evi[E]tar…
@@ -49,7 +56,7 @@ Si me quieres [G]así…
 {soc}
 Que solo intento de[F]cir
 que Jesús de re[C]pente
-nace hoy en Be[Em]lén (un) 25 de di[Am]ciembre
+nace hoy en Be[Em]lén, 25 de di[Am]ciembre
 Y solo hablamos de [F]ti
 Lo sabe toa la [C]gente
 Y no lo puedo evi[E]tar…
