@@ -204,6 +204,10 @@ def normalize(data: dict) -> dict:
     # título («Ensayo 2»); se guarda solo si se marca a mano (también `false`).
     if isinstance(data.get("rehearsal"), bool):
         out["rehearsal"] = data["rehearsal"]
+    # El listado general de la edición (la «hoja» con todas, su tono, página e
+    # instrumentos). Sus canciones con `off` están desactivadas ese año.
+    if data.get("listado") is True:
+        out["listado"] = True
     date = str(data.get("date") or "").strip()
     if date:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
@@ -253,6 +257,13 @@ def normalize(data: dict) -> dict:
             v = str(raw.get(k) or "").strip()
             if v:
                 it[k] = v
+        n = raw.get("n")
+        if isinstance(n, str) and n.strip().isdigit():
+            n = int(n)
+        if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 999:
+            it["n"] = n                # su número en el listado (si aún no está en el cantoral)
+        if raw.get("off") is True:
+            it["off"] = True           # desactivada: este año no se canta
         items.append(it)
     out["items"] = items
     return out
@@ -661,14 +672,30 @@ def packs_from_listado(docx_path: Path) -> List[dict]:
     def txt(el):
         return re.sub(r"\s+", " ", "".join(t.text or "" for t in el.iter(W + "t"))).strip()
 
+    def gray(tc) -> bool:
+        """Texto en gris claro (todas las letras): en el listado, desactivada."""
+        cols = []
+        for r in tc.iter(W + "r"):
+            if not "".join(t.text or "" for t in r.iter(W + "t")).strip():
+                continue
+            c = r.find(f"{W}rPr/{W}color")
+            v = (c.get(W + "val") if c is not None else "") or ""
+            cols.append(v)
+        def light(v):
+            return bool(re.fullmatch(r"[0-9a-fA-F]{6}", v)) and min(int(v[i:i + 2], 16) for i in (0, 2, 4)) >= 0xB0
+        return bool(cols) and all(light(v) for v in cols)
+
     with zipfile.ZipFile(docx_path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
-    rows = [[txt(tc) for tc in tr.findall(W + "tc")] for tr in root.iter(W + "tr")]
+    trs = [tr.findall(W + "tc") for tr in root.iter(W + "tr")]
+    rows = [[txt(tc) for tc in tcs] for tcs in trs]
+    grays = [[gray(tc) for tc in tcs] for tcs in trs]
 
     packs: List[dict] = []
     repertorio: List[dict] = []
+    derecha: List[dict] = []           # la columna de la derecha del listado (va detrás)
     current: List[Optional[dict]] = [None, None]
-    for cells in rows:
+    for cells, grey in zip(rows, grays):
         joined = " ".join(cells)
         if "PACK DE CANCIONES" in joined.upper():
             names = [c for c in cells if c.upper().startswith("PACK DE CANCIONES")]
@@ -703,8 +730,9 @@ def packs_from_listado(docx_path: Path) -> List[dict]:
             continue
         # Listado general: N. | Canción | Tono | Pág | Cosas | (vacío) | N. | Canción | Tono | Pág | Veces
         if len(cells) >= 11 and not current[0]:
-            for n, title, tone, page, notes in ((cells[0], cells[1], cells[2], cells[3], cells[4]),
-                                                (cells[6], cells[7], cells[8], cells[9], cells[10])):
+            for col, (n, title, tone, page, notes, off) in (
+                    (repertorio, (cells[0], cells[1], cells[2], cells[3], cells[4], grey[1])),
+                    (derecha, (cells[6], cells[7], cells[8], cells[9], cells[10], grey[7]))):
                 if title:
                     it = {"song": None, "title": title.strip("¿? ")}
                     it.update(parse_tone(tone))
@@ -712,7 +740,11 @@ def packs_from_listado(docx_path: Path) -> List[dict]:
                         it["page"] = page
                     if notes:
                         it["notes"] = (it.get("notes", "") + " " + notes).strip()
-                    repertorio.append(it)
+                    if n.isdigit():
+                        it["n"] = int(n)
+                    if off:
+                        it["off"] = True
+                    col.append(it)
             continue
         # Filas de los packs con nombre: # | Canción | Tono | Pág | (vacío) | # | Canción | Tono | Pág
         if len(cells) >= 9 and len(current) == 2 and all(current):
@@ -731,9 +763,12 @@ def packs_from_listado(docx_path: Path) -> List[dict]:
                 if title:
                     t = title.capitalize() if title.isupper() else title
                     pack["items"].append({"song": None, "title": t, "page": page})
+    repertorio += derecha              # como se lee la hoja: primero una columna y luego la otra
     if repertorio:
-        packs.insert(0, {"title": "Repertorio", "notes": "Todas las del listado, con tono, página "
-                         "del cantoral en papel e instrumentos.", "items": repertorio})
+        packs.insert(0, {"title": "Repertorio", "listado": True,
+                         "notes": "Todas las del listado, con tono, página del cantoral en papel e "
+                                  "instrumentos. Las grises (🚫) no se cantan este año.",
+                         "items": repertorio})
     return [p for p in packs if p["items"]]
 
 
@@ -766,6 +801,8 @@ def publishable(pack: dict, index: SongIndex) -> Tuple[dict, List[str]]:
     total = 0
     default = cp.parse_duration(pack.get("defaultDuration") or "") or DEFAULT_SECONDS
     for it in pack.get("items", []):
+        if it.get("off"):
+            continue                   # desactivada: este año no se canta
         if it.get("type") == "break":
             items.append({"type": "break", "title": it.get("title") or "Pausa",
                           "minutes": int(it.get("minutes") or 0)})
@@ -865,6 +902,8 @@ def main(argv=None) -> int:
     im.add_argument("--evento-id", default="", help="evento de packs/eventos.json (rellena título, coro y sitio)")
     im.add_argument("--año", "--anio", dest="anio", default="", help="edición (año) del evento")
     im.add_argument("--prefijo", default="")
+    im.add_argument("--solo-listado", action="store_true",
+                    help="solo el listado general (la primera hoja), sin los packs de mañana/tarde")
     args = ap.parse_args(argv)
     index = SongIndex(repo_rows())
     if args.cmd == "list":
@@ -913,9 +952,11 @@ def main(argv=None) -> int:
         print("✗ --año va con --evento-id.")
         return 2
     packs = packs_from_listado(args.docx)
+    if args.solo_listado:
+        packs = [p for p in packs if p.get("listado")]
     # `order` sigue el orden del Word; el listado general («Repertorio») va el
     # último: no es un bloque más, es el resumen de todos.
-    packs.sort(key=lambda p: p["title"] == "Repertorio")
+    packs.sort(key=lambda p: bool(p.get("listado")))
     order = next_order(args.evento_id, args.anio) if base else 0
     for pack in packs:
         if base:

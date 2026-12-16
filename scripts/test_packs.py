@@ -149,6 +149,37 @@ def test_listado_hucha():
     assert m1[2] == {"song": None, "title": "Dime Niño", "key": "C", "capo": 7,
                      "notes": "= SOL", "page": "A1"}
     assert found["Tarde 4"]["notes"] == "Extra, secundario"
+    rep = found["Repertorio"]
+    assert rep["listado"] is True
+    nums = [it.get("n") for it in rep["items"]]
+    assert nums[:3] == [0, 0, 1] and nums == sorted(nums)          # por columnas, no fila a fila
+    assert [it["title"] for it in rep["items"] if it.get("off")][:3] == \
+        ["Mi Mundo ideal", "Madre Tierra", "Empezar de Nuevo"]       # las grises
+
+
+def test_listado_2026_desactivadas():
+    path = SCRIPTS / "villancicos" / "Listado canciones Edificio Hucha 2026.docx"
+    if not path.exists():
+        print("    (sin el listado de 2026: se salta)")
+        return
+    rep = [p for p in pk.packs_from_listado(path) if p.get("listado")][0]
+    assert [(it["n"], it["title"]) for it in rep["items"] if it.get("off")] == [
+        (43, "Empezar de Nuevo"), (46, "Sigue tu Estrella"), (47, "Cascada"), (56, "Hoy en Belén"), (63, "Suerte")]
+
+
+def test_listado_y_desactivadas_se_guardan_y_no_se_publican():
+    p = pk.normalize({"title": "Repertorio", "listado": True, "items": [
+        {"song": "navidad/hoy_ha_nacido", "title": "Hoy ha Nacido", "n": "19"},
+        {"song": None, "title": "Cascada", "n": 47, "off": True},
+        {"song": None, "title": "x", "off": "sí", "n": True}]})
+    assert p["listado"] is True
+    assert p["items"][0]["n"] == 19 and "off" not in p["items"][0]
+    assert p["items"][1] == {"song": None, "title": "Cascada", "n": 47, "off": True}
+    assert "off" not in p["items"][2] and "n" not in p["items"][2]     # solo True / enteros
+    assert "listado" not in pk.normalize({"title": "x", "listado": "sí"})
+    out, missing = pk.publishable(p, INDEX)
+    assert [it["title"] for it in out["items"]] == ["Hoy ha Nacido", "🎵 x (aún no está en la app)"]
+    assert missing == ["x"]                                         # Cascada (desactivada) ni se avisa
 
 
 # ─────────────────────────── Eventos (Evento → Edición → Repertorios) ─────────────────────────── #
