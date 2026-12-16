@@ -182,6 +182,30 @@
           <div class="stat-val" x-text="data?.stats?.chord_review_count"></div>
           <div class="stat-lbl">🎵 revisar acordes</div>
         </div>
+        <div class="stat chord-review" style="cursor:pointer" x-init="loadAbcTonos()"
+             @click="abcTonosOpen = !abcTonosOpen"
+             title="Partituras que no están en el tono de los acordes (lo que pisa la guitarra, sin cejilla)">
+          <div class="stat-val" x-text="abcTonos ? abcTonos.bad : '…'"></div>
+          <div class="stat-lbl">🎼 partituras con el tono mal</div>
+        </div>
+      </div>
+      <div class="abc-tonos" x-show="abcTonosOpen" x-cloak>
+        <p class="small">Una partitura se guarda en el <b>tono de los acordes</b> (lo que pisa la guitarra,
+          como si no hubiera cejilla) y en <b>nota real</b> (no la de la trompeta en Si♭): la app le suma el tono,
+          la cejilla y el instrumento de cada uno. Ábrela y usa «Arreglar» o −½ tono / +½ tono en la pestaña 🎼.
+          <button class="btn-mini" @click="loadAbcTonos()">↻ Volver a mirar</button></p>
+        <p class="small" x-show="abcTonos && !abcTonos.songs.length">✓ Todas están en el tono de los acordes.</p>
+        <template x-for="sg in (abcTonos ? abcTonos.songs : [])" :key="sg.path">
+          <div class="abc-tonos-song">
+            <a href="#" @click.prevent="openEditor(sg.path).then(() => editor && editor.path === sg.path && setEditorTab('abc'))" x-text="sg.title"></a>
+            <span class="small" x-text="'{key: ' + (sg.key || '—') + '}' + (sg.capo && sg.capo !== '0' ? ' · cejilla ' + sg.capo : '')"></span>
+            <ul>
+              <template x-for="sc in sg.scores.filter((x) => x.check && !x.check.ok)" :key="sc.index">
+                <li><b x-text="(sc.label || 'Partitura') + ' (línea ' + sc.line + ')'"></b>: <span x-text="sc.check.text"></span></li>
+              </template>
+            </ul>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -3276,9 +3300,20 @@
                 <span class="flex1"></span>
                 <button class="btn-mini" @click="abcPlay('b' + i, b.abc)" :aria-pressed="abcPlaying === 'b' + i"
                         x-text="abcPlaying === 'b' + i ? '■ Parar' : '▶ Escuchar'"></button>
+                <span class="abc-shift" role="group" aria-label="Subir o bajar la partitura">
+                  <button class="btn-mini" @click="abcShift(i, -1)" title="Bajar la partitura un semitono (cambia el texto: pulsa 💾 para guardarlo)">−½ tono</button>
+                  <button class="btn-mini" @click="abcShift(i, 1)" title="Subir la partitura un semitono (cambia el texto: pulsa 💾 para guardarlo)">+½ tono</button>
+                </span>
                 <button class="btn-mini" @click="abcEdit(i)">✎ Editar</button>
                 <button class="btn-mini" @click="abcDelete(i)">✕ Borrar</button>
               </div>
+              <template x-if="abcTone(b)">
+                <p class="abc-tone" :class="abcTone(b).ok ? 'ok' : 'warn'">
+                  <span x-text="(abcTone(b).ok ? '✓ ' : '⚠ ') + abcTone(b).text"></span>
+                  <button class="btn-mini" x-show="abcTone(b).fix" @click="abcShift(i, abcTone(b).fix)"
+                          x-text="'Arreglar: ' + (abcTone(b).fix > 0 ? 'subir ' : 'bajar ') + Math.abs(abcTone(b).fix)"></button>
+                </p>
+              </template>
               <div class="abc-staff" x-effect="editor.tab === 'abc' && abcPaint($el, b.abc)"></div>
             </div>
           </template>
@@ -3358,8 +3393,17 @@
                             x-text="abcPlaying === 'form' ? '■ Parar' : '▶ Escuchar'"></button>
                     <button type="button" class="btn-mini" :class="{active: abcSlow}" @click="abcToggleSlow()"
                             :aria-pressed="abcSlow" title="Más despacio, para aprenderlo">🐢 Despacio</button>
+                    <button type="button" class="btn-mini" @click="abcFormShift(-1)" title="Bajar la partitura un semitono">−½ tono</button>
+                    <button type="button" class="btn-mini" @click="abcFormShift(1)" title="Subir la partitura un semitono">+½ tono</button>
                   </div>
                   <div class="abc-staff" x-effect="abcPaint($el, abcForm.src)"></div>
+                  <template x-if="abcFormTone()">
+                    <p class="abc-tone" :class="abcFormTone().ok ? 'ok' : 'warn'">
+                      <span x-text="(abcFormTone().ok ? '✓ ' : '⚠ ') + abcFormTone().text"></span>
+                      <button type="button" class="btn-mini" x-show="abcFormTone().fix" @click="abcFormShift(abcFormTone().fix)"
+                              x-text="'Arreglar: ' + (abcFormTone().fix > 0 ? 'subir ' : 'bajar ') + Math.abs(abcFormTone().fix)"></button>
+                    </p>
+                  </template>
                 </div>
               </div>
               <!-- Teclado de piano → ABC (sin saber ABC) -->

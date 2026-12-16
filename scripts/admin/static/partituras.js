@@ -194,6 +194,202 @@ function abcStoreShift(written, capo, transpose) {
   return ((((n + 6) % 12) + 12) % 12) - 6;
 }
 
+// ── 🎼 Revisión de tono ─────────────────────────────────────────────────
+// ¿Está cada partitura en el tono de los acordes (lo que pisa la guitarra,
+// sin cejilla) y en nota real? Se mira la armadura del K: contra los acordes
+// de la canción y, antes de proponer moverla, sus notas (si ya casan con los
+// acordes, lo que está mal es solo el K:). Lo mismo que
+// `scripts/tonos_abc.py` (el informe de todo el cantoral) y
+// `utils/abcToneCheck.ts` de MCM Cantoral, con los mismos casos de prueba.
+
+const TONE_MODE_TO_MAJOR = { '': 0, maj: 0, ion: 0, m: 3, min: 3, aeo: 3, dor: 10, phr: 8, lyd: 7, mix: 5, loc: 1 };
+const TONE_ES_MAJOR = ['Do', 'Re♭', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
+const TONE_DIATONIC = { 0: 'maj', 2: 'min', 4: 'min', 5: 'maj', 7: 'maj', 9: 'min', 11: 'dim' };
+const toneMod = (n) => ((n % 12) + 12) % 12;
+const toneWrap = (n) => toneMod(n + 6) - 6;
+
+// «G», «Am», «Bb», «Ddor», «Sol», «Si♭» → {pc, minor, major}; null si no.
+function toneParseKey(name) {
+  const k = String(name || '').trim().replace(/♯/g, '#').replace(/♭/g, 'b');
+  if (!k) return null;
+  const es = /^(do|re|mi|fa|sol|la|si)([#b]?)\s*(.*)$/i.exec(k);
+  const en = /^([A-G])([#b]?)\s*(.*)$/.exec(k);
+  const m = es || en;
+  if (!m) return null;
+  const ES = { do: 'C', re: 'D', mi: 'E', fa: 'F', sol: 'G', la: 'A', si: 'B' };
+  const letter = es ? ES[m[1].toLowerCase()] : m[1];
+  const pc = toneMod(LETTER_PC[letter] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0));
+  const rest = m[3].trim();
+  let mode = '';
+  if (/^maj/i.test(rest)) mode = 'maj';
+  else if (/^m(?!aj)/.test(rest) || /^min/i.test(rest)) mode = 'm';
+  else {
+    const mm = /^(ion|aeo|dor|phr|lyd|mix|loc)/i.exec(rest);
+    mode = mm ? mm[1].toLowerCase() : '';
+  }
+  return { pc, minor: mode === 'm' || mode === 'aeo', major: toneMod(pc + TONE_MODE_TO_MAJOR[mode]) };
+}
+
+function toneLabel(pc, minor) {
+  return minor ? PC_ES_MINOR[toneMod(pc)] + 'm' : TONE_ES_MAJOR[toneMod(pc)];
+}
+
+// El K: de la partitura tal cual ('' si no lleva).
+function toneAbcKey(abc) {
+  const m = /^\s*K:\s*([^%\n]*)/m.exec(String(abc || ''));
+  return m ? m[1].trim() : '';
+}
+
+// Los acordes [X] de la letra (no los de dentro de las partituras).
+function toneSongChords(content) {
+  const out = [];
+  let inAbc = false;
+  String(content || '').split(/\r?\n/).forEach((line) => {
+    if (!inAbc && /^\s*\{\s*(?:start_of_abc|soa)\b/i.test(line)) { inAbc = true; return; }
+    if (inAbc) { if (ABC_END_RX.test(line)) inAbc = false; return; }
+    if (/^\s*\{/.test(line)) return;
+    const rx = /\[([^\]]+)\]/g;
+    let m;
+    while ((m = rx.exec(line))) out.push(m[1].trim());
+  });
+  return out;
+}
+
+function toneChordInfo(chord) {
+  const m = /^([A-G])([#b]?)(.*)$/.exec(String(chord).replace(/♯/g, '#').replace(/♭/g, 'b'));
+  if (!m) return null;
+  const rest = m[3].split('/')[0];
+  const q = /^(dim|°|o(?![a-z]))/.test(rest) ? 'dim' : /^m(?!aj)/.test(rest) ? 'min' : /^(5|sus)/.test(rest) ? 'any' : 'maj';
+  return { root: toneMod(LETTER_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)), q };
+}
+
+function toneChordKeyScores(chords) {
+  const infos = chords.map(toneChordInfo).filter(Boolean);
+  const tonic = (c, t, w) => {
+    if (!c || c.q === 'dim') return 0;
+    const rel = toneMod(c.root - t);
+    return (rel === 0 && c.q !== 'min') || (rel === 9 && c.q !== 'maj') ? w : 0;
+  };
+  const scores = [];
+  for (let t = 0; t < 12; t++) {
+    let s = 0;
+    infos.forEach((c) => {
+      const want = TONE_DIATONIC[toneMod(c.root - t)];
+      if (want) s += c.q === want || c.q === 'any' ? 2 : 0;
+    });
+    scores.push(s + tonic(infos[infos.length - 1], t, 4) + tonic(infos[0], t, 2));
+  }
+  return scores;
+}
+
+// El tono (la mayor de su armadura) que dicen los acordes; null con menos de 4.
+function toneChordKey(chords) {
+  if (chords.filter(toneChordInfo).length < 4) return null;
+  const scores = toneChordKeyScores(chords);
+  let best = 0;
+  scores.forEach((s, i) => { if (s > scores[best]) best = i; });
+  return { major: best, scores };
+}
+
+// Las notas que suenan (0 = Do), con la armadura y las alteraciones del compás.
+function toneNotePcs(abc, major) {
+  const f = toneWrap(major * 7);
+  const sig = (l) => (f > 0 && 'FCGDAEB'.slice(0, f).includes(l) ? 1 : f < 0 && 'BEADGCF'.slice(0, -f).includes(l) ? -1 : 0);
+  const ACC = { '^^': 2, '^': 1, __: -2, _: -1, '=': 0 };
+  const music = String(abc || '').split('\n')
+    .filter((l) => !/^\s*[A-Za-z]:/.test(l) && !/^\s*%/.test(l)).join('\n')
+    .replace(/"[^"]*"/g, ' ').replace(/![^!]*!/g, ' ').replace(/\[[A-Za-z]:[^\]]*\]/g, ' ');
+  const out = [];
+  let bar = {};
+  const rx = /(\|)|(\^\^|\^|__|_|=)?([A-Ga-g])/g;
+  let m;
+  while ((m = rx.exec(music))) {
+    if (m[1]) { bar = {}; continue; }
+    const L = m[3].toUpperCase();
+    if (m[2] !== undefined) bar[L] = ACC[m[2]];
+    out.push(toneMod(LETTER_PC[L] + (L in bar ? bar[L] : sig(L))));
+  }
+  return out;
+}
+
+function toneFit(pcs, major) {
+  return pcs.filter((p) => [0, 2, 4, 5, 7, 9, 11].includes(toneMod(p - major))).length;
+}
+
+// El tono con que se compara: el {key:} o, si no cuadra con los acordes, el de los acordes.
+function toneSongRef(songKey, content) {
+  const declared = toneParseKey(songKey);
+  const guess = toneChordKey(toneSongChords(content));
+  if (!declared) return guess ? { major: guess.major, minor: false } : null;
+  if (guess && guess.major !== declared.major && guess.scores[declared.major] < guess.scores[guess.major] * 0.8) {
+    return {
+      major: guess.major, minor: declared.minor, declared: declared.major,
+      keyMismatch: {
+        declared: toneLabel(declared.pc, declared.minor),
+        chords: toneLabel(declared.minor ? guess.major + 9 : guess.major, declared.minor),
+      },
+    };
+  }
+  return { major: declared.major, minor: declared.minor, declared: declared.major };
+}
+
+// ¿Está en el tono de los acordes? → {ok, action, written, expected, off, fix,
+// reasons, noKey, keyMismatch, text} o null (sin tono con que comparar, K:none).
+// action: 'none' | 'transpose' (moverla fix semitonos) | 'armadura' (solo el
+// K: está mal) | 'mirar-tono' (el {key:} y los acordes no cuadran: no se adivina).
+function abcToneCheck(abc, songKey, capo, content) {
+  const ref = toneSongRef(songKey, content);
+  if (!ref) return null;
+  const kName = toneAbcKey(abc);
+  const noKey = !kName;
+  const k = noKey ? null : toneParseKey(kName);
+  if (!noKey && !k) return null;
+  const wk = k || { pc: 0, minor: false, major: 0 };
+  const off = toneWrap(wk.major - ref.major);
+  const c = Number(capo) > 0 ? Number(capo) : 0;
+  const reasons = [];
+  let action = 'none';
+  if (off !== 0) {
+    const pcs = toneNotePcs(abc, wk.major);
+    if (pcs.length && toneFit(pcs, ref.major) >= toneFit(pcs, wk.major)) action = 'armadura';
+    else if (ref.keyMismatch && wk.major === ref.declared) action = 'mirar-tono';
+    else {
+      action = 'transpose';
+      if (c && off === toneWrap(c)) reasons.push('sonando');
+      if (off === 2) reasons.push('sib');
+      if (c && off === toneWrap(c + 2)) reasons.push('sonando+sib');
+      if (off === -3) reasons.push('mib');
+      if (c && off === toneWrap(c - 3)) reasons.push('sonando+mib');
+    }
+  }
+  const written = toneLabel(wk.pc, wk.minor);
+  const expected = toneLabel(wk.minor ? ref.major + 9 : ref.major, wk.minor);
+  const WHY = {
+    sonando: 'parece escrita en lo que suena con la cejilla ' + c,
+    sib: 'parece escrita para trompeta o clarinete en Si♭',
+    'sonando+sib': 'parece escrita en lo que suena con la cejilla ' + c + ' y para trompeta en Si♭',
+    mib: 'parece escrita para saxo alto en Mi♭',
+    'sonando+mib': 'parece escrita en lo que suena con la cejilla ' + c + ' y para saxo alto en Mi♭',
+  };
+  const semis = (n) => Math.abs(n) + (Math.abs(n) === 1 ? ' semitono' : ' semitonos');
+  let text;
+  if (off === 0) text = 'En ' + written + ', el tono de los acordes.';
+  else if (action === 'armadura') text = 'La armadura dice ' + written + ', pero las notas ya casan con ' + expected + ' (el tono de los acordes): revisa solo el K:, no la muevas.';
+  else if (action === 'mirar-tono') text = 'Está en ' + written + ', como dice el {key:}, pero los acordes parecen estar en ' + expected + '. Mira cuál de los dos es el bueno antes de moverla.';
+  else {
+    const why = reasons.length ? ' (' + reasons.map((r) => WHY[r]).join('; o ') + ')' : '';
+    text = 'Está en ' + written + ' y debería estar en ' + expected + why + '. ' + (off < 0 ? 'Súbela' : 'Bájala') + ' ' + semis(off) + '.';
+  }
+  if (noKey) text += ' No lleva K: (se lee como Do).';
+  if (ref.keyMismatch && action !== 'mirar-tono') {
+    text += ' Ojo: el {key:} dice ' + ref.keyMismatch.declared + ' pero los acordes están en ' + ref.keyMismatch.chords + ': corrige el {key:}.';
+  }
+  return {
+    ok: off === 0 && !ref.keyMismatch, action, written, expected, off,
+    fix: action === 'transpose' ? -off : 0, reasons, noKey, keyMismatch: ref.keyMismatch, text,
+  };
+}
+
 function abcBlockLines(label, abc) {
   return ['{start_of_abc: ' + label + '}', ...String(abc).split('\n'), '{end_of_abc}'];
 }
@@ -576,7 +772,16 @@ function partiturasMixin() {
     // 📥 MusicXML: el fichero subido (para volver a pedir otra parte u otros
     // compases sin subirlo otra vez) y lo que devolvió el servidor.
     abcImport: null, // { file, title, parts, part, first, last, busy, error }
+    // 🎼 Revisión de tono de todo el cantoral (inicio): {songs, bad}.
+    abcTonos: null,
+    abcTonosOpen: false,
 
+    async loadAbcTonos() {
+      try {
+        const r = await fetch('/api/abc/tonos');
+        if (r.ok) this.abcTonos = await r.json();
+      } catch (e) { /* sin servidor: se queda en «…» */ }
+    },
     abcBlocks() {
       return parseAbcBlocks(this.editor.content);
     },
@@ -771,6 +976,75 @@ function partiturasMixin() {
       this.recordUndo(before);
       this.applyEditorContent(removeAbcBlock(before, b));
     },
+    // ── 🎼 Revisión de tono y −½ tono / +½ tono ──
+    // ¿Está en el tono de los acordes? (abcToneCheck, arriba).
+    abcTone(b) {
+      return abcToneCheck(b && b.abc, this.editor.meta.key, this.abcCapo(), this.editor.content);
+    },
+    // La partitura `n` semitonos más arriba con abcjs (notas, armadura y
+    // cifrado); null si no se pudo (sin abcjs).
+    async abcTransposed(src, n) {
+      await this.ensureAbcjs();
+      if (!window.ABCJS || !window.ABCJS.strTranspose) return null;
+      let text = String(src || '');
+      const addX = !/^\s*X:/m.test(text);
+      if (addX) text = 'X:1\n' + text;
+      if (!/^\s*K:/m.test(text)) {
+        // Sin K: se lee en Do: se dice, para que abcjs tenga de dónde partir.
+        const lines = text.split('\n');
+        let h = 0;
+        while (h < lines.length && /^[A-Za-z]:/.test(lines[h].trim())) h++;
+        lines.splice(h, 0, 'K:C');
+        text = lines.join('\n');
+      }
+      try {
+        let out = window.ABCJS.strTranspose(text, window.ABCJS.renderAbc('*', text), n);
+        if (addX) out = out.replace(/^X:1\n/, '');
+        return out;
+      } catch (e) {
+        return null;
+      }
+    },
+    // −½ tono / +½ tono en una de la lista (o «Arreglar»): cambia el texto de la canción
+    // para siempre (al pulsar 💾), con su deshacer.
+    async abcShift(i, n) {
+      const b = this.abcBlocks()[i];
+      if (!b || !n) return;
+      const out = await this.abcTransposed(b.abc, n);
+      if (out === null) {
+        this.announce('🎼 No se pudo cargar abcjs (¿sin internet?): no se ha movido');
+        return;
+      }
+      const cur = this.abcBlocks()[i];
+      if (!cur || cur.abc !== b.abc) return; // se ha tocado mientras tanto
+      const before = this.editor.content;
+      const lines = before.split('\n');
+      lines.splice(cur.start + 1, cur.end - cur.start - 1, ...out.split('\n'));
+      this.abcStop();
+      this.recordUndo(before);
+      this.applyEditorContent(lines.join('\n'));
+      const k = abcToneCheck(out, this.editor.meta.key, 0, '');
+      this.announce('🎼 «' + (b.label || 'Partitura') + '» ' + (n > 0 ? 'subida ' : 'bajada ') + Math.abs(n)
+        + (Math.abs(n) === 1 ? ' semitono' : ' semitonos') + (k ? ', ahora en ' + k.written : '')
+        + ' · pulsa 💾 para guardar la canción');
+    },
+    // La del formulario, si se va a guardar tal cual (si al poner se pasa al
+    // tono de los acordes, «¿En qué tono está escrita?», aún no toca mirarla).
+    abcFormTone() {
+      const f = this.abcForm;
+      if (!f || abcStoreShift(f.written, this.abcCapo(), f.transpose)) return null;
+      const music = String(f.src || '').split('\n').filter((l) => !/^[A-Za-z]:/.test(l.trim())).join('');
+      if (!/[A-Ga-g]/.test(music)) return null;
+      return abcToneCheck(f.src, this.editor.meta.key, this.abcCapo(), this.editor.content);
+    },
+    // −½ tono / +½ tono en el formulario: el texto del cuadro.
+    async abcFormShift(n) {
+      const f = this.abcForm;
+      if (!f || !n) return;
+      const out = await this.abcTransposed(f.src, n);
+      if (out === null) { f.error = 'No se pudo cargar abcjs (¿sin internet?): no se ha movido.'; return; }
+      if (this.abcForm === f) f.src = out;
+    },
     abcUseExample(ex) {
       if (!this.abcForm) this.abcNew();
       this.abcForm.src = ex.abc;
@@ -956,5 +1230,10 @@ if (typeof module !== 'undefined') {
     abcKeyLabel,
     abcGuessWritten,
     abcStoreShift,
+    abcToneCheck,
+    toneParseKey,
+    toneSongChords,
+    toneChordKey,
+    toneNotePcs,
   };
 }

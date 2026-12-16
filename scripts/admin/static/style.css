@@ -1766,6 +1766,10 @@ table.songs tr.row-archived td { opacity: 0.55; }
 .abc-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .abc-card-line { color: var(--fg-3); font-size: 12px; }
 .abc-card-head .flex1 { flex: 1; }
+.abc-shift { display: inline-flex; gap: 2px; }
+.abc-tone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; font-size: 13px; }
+.abc-tone.ok { color: var(--fg-3); }
+.abc-tone.warn { color: var(--warn); background: rgba(245, 158, 11, 0.1); border-radius: 6px; padding: 6px 10px; }
 .abc-staff { min-height: 40px; color: var(--fg); overflow-x: auto; }
 .abc-staff svg { max-width: 100%; }
 .abc-staff svg path, .abc-staff svg text { fill: currentColor; }
@@ -1841,3 +1845,10 @@ table.catalog-table tr.cat-group-row a:hover { text-decoration: underline; }
 .vill-lote-head button { margin-left: auto; }
 .vill-lote-item { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0; }
 .vill-lote-error { color: var(--danger); }
+
+/* 🎼 Revisión de tono de las partituras (inicio) */
+.abc-tonos { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.abc-tonos-song { padding: 6px 0; border-top: 1px solid var(--border); }
+.abc-tonos-song:first-of-type { border-top: 0; }
+.abc-tonos-song a { font-weight: 600; margin-right: 8px; }
+.abc-tonos-song ul { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }

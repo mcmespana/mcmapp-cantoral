@@ -70,6 +70,7 @@ import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directiv
 import song_import as si  # noqa: E402  (canciones sueltas: texto pegado → .cho)
 import ai_review  # noqa: E402  (segunda mirada con Claude: señala, no reescribe)
 import musicxml_import as mxi  # noqa: E402  (🎼 MusicXML de MuseScore, Finale… → ABC)
+import tonos_abc  # noqa: E402  (🎼 revisión de tono de las partituras)
 import song_reader as sr  # noqa: E402  (foto/PDF → canción, leída con Claude)
 import web_import as wi  # noqa: E402  (enlace → canción)
 import sincronizaCambiosDeFirebase as sync  # noqa: E402  (edición de la app → .cho)
@@ -1310,6 +1311,17 @@ def api_abc_musicxml():
         "last": last,
         "abc": abc,
     })
+
+
+@app.route("/api/abc/tonos")
+def api_abc_tonos():
+    """🎼 Revisión de tono de las partituras de todo el cantoral
+    (`scripts/tonos_abc.py`): las canciones con alguna partitura que no está
+    en el tono de los acordes. `?todas=1`: también las que están bien. Solo
+    lee; se arreglan en el editor (pestaña 🎼, −½ tono / +½ tono o «Arreglar»).
+    """
+    rows = tonos_abc.report(SONGS_DIR, all_too=request.args.get("todas") == "1")
+    return jsonify({"songs": rows, "bad": sum(r["bad"] for r in rows)})
 
 
 @app.route("/api/song/read", methods=["POST"])

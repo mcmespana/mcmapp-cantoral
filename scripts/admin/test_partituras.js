@@ -15,6 +15,15 @@ const CHO = [
   '{eoc}',
 ].join('\n');
 
+const TONE_BODY_C = [
+  '[C]Navidad, Navidad, ya es [F]Navidad',
+  '[F]Que las luces i[C]luminen [G]toda la ciuda[G7]d',
+  '[C]Navidad, Navidad, ya es Navidad',
+  '[F]Bailaremos [C]esta noche [G]que ya es Navi[C]dad',
+].join('\n');
+// Una escala entera: con la armadura del K:, casa solo con su tono.
+const toneScore = (k, music = 'C D E F | G A B c |]') => 'X:1\nM:4/4\nL:1/8\nK:' + k + '\n' + music;
+
 const tests = {
   'intro: va antes de la letra y se lee de vuelta'() {
     const out = p.placeAbcBlock(CHO, 'Violín · Intro', 'X:1\nL:1/8\nK:G\nd2 dB |]', 'intro');
@@ -206,6 +215,58 @@ const tests = {
     assert.ok(p.abcNoteSvg(3 / 8).includes('<circle')); // puntillo
     assert.ok(p.abcNoteSvg(1 / 2).includes('fill="none"')); // blanca hueca
     assert.ok(!p.abcNoteSvg(1).includes('<line')); // redonda sin plica
+  },
+  // ── Revisión de tono: los mismos casos que scripts/test_tonos_abc.py y
+  // __tests__/abcToneCheck.test.ts de MCM Cantoral.
+  'tono: entiende tonos en inglés, español, menores y modos'() {
+    assert.deepStrictEqual(p.toneParseKey('Eb'), { pc: 3, minor: false, major: 3 });
+    assert.strictEqual(p.toneParseKey('Am').major, 0);
+    assert.strictEqual(p.toneParseKey('F#m').major, 9);
+    assert.strictEqual(p.toneParseKey('Sol').major, 7);
+    assert.strictEqual(p.toneParseKey('Si♭').major, 10);
+    assert.strictEqual(p.toneParseKey('Ddor').major, 0);
+    assert.strictEqual(p.toneParseKey('none'), null);
+  },
+  'tono: los acordes de la letra dicen DO'() {
+    const cho = '{start_of_abc: Violín}\nK:G\n"D7"d2 [GB]2 |]\n{end_of_abc}\n[Am]Hola [E7]tú';
+    assert.deepStrictEqual(p.toneSongChords(cho), ['Am', 'E7']);
+    assert.strictEqual(p.toneChordKey(p.toneSongChords(TONE_BODY_C)).major, 0);
+    assert.strictEqual(p.toneChordKey(['C', 'G']), null);
+    assert.deepStrictEqual(p.toneNotePcs('K:Eb\nB E =A A | A', 3), [10, 3, 9, 9, 8]);
+  },
+  'tono: bien, y La menor = Do mayor'() {
+    const r = p.abcToneCheck(toneScore('G'), 'G', 0);
+    assert.ok(r.ok && r.off === 0 && r.action === 'none');
+    assert.strictEqual(r.text, 'En Sol, el tono de los acordes.');
+    assert.ok(p.abcToneCheck(toneScore('C'), 'Am', 1).ok);
+  },
+  'tono: en lo que suena, en Si♭, en Mi♭ u otra cosa'() {
+    let r = p.abcToneCheck(toneScore('Bb'), 'G', 3);
+    assert.deepStrictEqual([r.off, r.fix, r.reasons], [3, -3, ['sonando']]);
+    assert.ok(r.text.includes('Bájala 3 semitonos'));
+    r = p.abcToneCheck(toneScore('D'), 'C', 0);
+    assert.deepStrictEqual([r.reasons, r.fix], [['sib'], -2]);
+    r = p.abcToneCheck(toneScore('C'), 'G', 3);
+    assert.deepStrictEqual([r.reasons, r.fix], [['sonando+sib'], -5]);
+    assert.deepStrictEqual(p.abcToneCheck(toneScore('A'), 'C', 0).reasons, ['mib']);
+    r = p.abcToneCheck(toneScore('E'), 'C', 0);
+    assert.strictEqual(r.text, 'Está en Mi y debería estar en Do. Bájala 4 semitonos.');
+    r = p.abcToneCheck('X:1\nL:1/8\nc2 e2 |]', 'C', 0);
+    assert.ok(r.ok && r.noKey && r.text.includes('No lleva K:'));
+  },
+  'tono: «Ya es Navidad», solo la armadura y mirar el tono'() {
+    const cho = '{key: F}\n{capo: 3}\n' + TONE_BODY_C;
+    let r = p.abcToneCheck(toneScore('Eb'), 'F', 3, cho);
+    assert.deepStrictEqual(r.keyMismatch, { declared: 'Fa', chords: 'Do' });
+    assert.deepStrictEqual([r.expected, r.reasons, r.fix, r.ok], ['Do', ['sonando'], -3, false]);
+    r = p.abcToneCheck(toneScore('F', 'C2 CC ED C2 | E2 D2 C4 |]'), 'C', 3);
+    assert.deepStrictEqual([r.action, r.fix], ['armadura', 0]);
+    r = p.abcToneCheck(toneScore('F'), 'F', 0, '{key: F}\n' + TONE_BODY_C);
+    assert.deepStrictEqual([r.action, r.fix], ['mirar-tono', 0]);
+    assert.strictEqual(p.abcToneCheck(toneScore('C'), '', 0, ''), null);
+    r = p.abcToneCheck(toneScore('C'), 'F', 3, cho);
+    assert.deepStrictEqual([r.off, r.action, r.ok], [0, 'none', false]);
+    assert.ok(r.text.includes('corrige el {key:}'));
   },
 };
 

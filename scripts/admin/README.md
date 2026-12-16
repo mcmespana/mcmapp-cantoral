@@ -275,6 +275,41 @@ MusicXML: trompeta en Si♭, saxo…) se pasa a nota real. Al poner, se transpor
 con abcjs (`ABCJS.strTranspose`: notas, armadura y cifrado). Lo puro:
 `abcGuessWritten`, `abcStoreShift`, `abcKeyLabel` en `static/partituras.js`.
 
+**Revisión de tono** (16/12/2026). Cada partitura de la pestaña dice si está
+en el tono de los acordes («✓ En Sol, el tono de los acordes») o qué le pasa:
+«⚠ Está en Si♭ y debería estar en Sol (parece escrita en lo que suena con la
+cejilla 3). Bájala 3 semitonos», con **Arreglar** para moverla de un toque.
+También reconoce la escrita para trompeta/clarinete en Si♭ (+2) o saxo alto
+en Mi♭ (−3). Mira la **armadura** del `K:` (La menor = Do mayor) contra los
+**acordes** de la letra, que son lo que manda (la app sube la partitura lo
+mismo que los acordes, más la cejilla); si el `{key:}` no cuadra con ellos,
+lo avisa («corrige el {key:}»). Antes de proponer moverla mira sus **notas**:
+si ya casan con los acordes, lo que está mal es solo el `K:` (se copió de un
+`{key:}` equivocado) y lo dice sin proponer moverla; y si su armadura es la
+del `{key:}` pero los acordes dicen otro tono, pide mirarlo en vez de
+adivinar. Cada partitura lleva además **−½ tono / +½ tono** (también en el
+formulario): la mueve un semitono con abcjs (notas, armadura y cifrado) y
+cambia el texto de la canción, con su deshacer; se guarda al pulsar 💾.
+
+**De todo el cantoral**: en el inicio, «🎼 partituras con el tono mal» cuenta
+las que no están bien y, al pulsarlo, las lista con su aviso; cada canción
+abre el editor en la pestaña 🎼 (`GET /api/abc/tonos`, `?todas=1` también
+las buenas). En la terminal: `python scripts/tonos_abc.py [--todas|--json]`.
+La misma revisión en tres sitios y con los mismos casos de prueba:
+`scripts/tonos_abc.py` (el informe; `python scripts/test_tonos_abc.py`),
+`abcToneCheck` en `static/partituras.js` (la pestaña;
+`node scripts/admin/test_partituras.js`) y `utils/abcToneCheck.ts` de MCM
+Cantoral (el editor y el visor de la app).
+
+**¿En qué tono escribo la partitura?** En el de los acordes, como si no
+hubiera cejilla, y en nota real. Una canción en SOL con cejilla 3 (suena en
+SI♭): la partitura, en SOL. Si mañana va con cejilla 4 o con la 1, no se toca:
+la app la sube lo que diga la cejilla de ese día. Y la trompeta en Si♭ suena
+un tono **por debajo** de lo que lee: para que suene DO lee RE; eso también lo
+pone la app (+2) a quien tiene elegida la trompeta. Si en MuseScore se
+escribió en lo que suena o con la trompeta transpuesta, al importarla se
+pregunta y se pasa sola; y si alguna ya está mal, la revisión lo dice.
+
 ### Etiquetas (🏷)
 
 Etiquetas **libres y transversales** de las canciones: "viejunas", "domingo de
