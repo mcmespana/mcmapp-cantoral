@@ -140,6 +140,45 @@ const tests = {
     assert.ok(!('start' in d) && !('seconds' in d));                     // lo calculado no se copia
     eq(a.villRefGroups().map(g => g.key), ['vs|2026', 'vs|2025']);
   },
+  'las grises del listado de la edición salen aparte y no cuentan para «sin llegar»'() {
+    const listado = PACK('repertorio', 'Repertorio', 9, [
+      { ...it(DIME), n: 1 }, { ...it(MI), n: 3, off: true },
+      { song: null, title: 'Cascada', n: 47, off: true, status: 'missing' },
+    ], { listado: true });
+    const a = app([...PACKS, listado], PACKS[3]);
+    // el listado no cuenta por defecto en el recuento
+    assert.ok(!a.villCmpSelected().some(p => p.slug === 'repertorio'));
+    assert.ok(a.villItemOff(it(MI)) && !a.villItemOff(it(DIME)));
+    const rows = a.villRepRows();
+    const heads = rows.filter(r => r.head).map(r => r.key);
+    assert.strictEqual(heads[heads.length - 1], 'h:off');
+    const offRows = rows.slice(rows.findIndex(r => r.key === 'h:off') + 1);
+    eq(offRows.map(r => [r.title, r.number]), [['Mi Navidad', 3], ['Cascada', 47]]);
+    assert.ok(!rows.some(r => !r.head && !r.off && r.key === MI.path));          // no sale dos veces
+    // otro año: su listado no afecta
+    const b = app([...PACKS, listado], PACKS[5]);
+    assert.ok(!b.villItemOff(it(MI)));
+  },
+  'en el listado: se desactiva y se reactiva, se ordena por número y se guarda n/off'() {
+    const a = app(PACKS, PACK('repertorio', 'Repertorio', 9, [
+      { ...it(MI) }, { song: null, title: 'Cascada', n: 47, status: 'missing' }, { ...it(DIME) }], { listado: true }));
+    a.villToggleOff(1);
+    assert.ok(a.villItemOff(a.vill.pack.items[1]));
+    a.villSortByNumber();
+    eq(a.vill.pack.items.map(i => i.title), ['Dime Niño', 'Mi Navidad', 'Cascada']);
+    eq(a.villListadoMissing().map(s => s.number), [0, 19, 52]);
+    const body = a.villPackPayload();
+    assert.strictEqual(body.listado, true);
+    eq(body.items.map(i => [i.title, i.n ?? null, i.off ?? false]),
+       [['Dime Niño', null, false], ['Mi Navidad', null, false], ['Cascada', 47, true]]);
+    a.villToggleOff(2);
+    assert.strictEqual(a.villPackPayload().items[2].off, undefined);
+  },
+  'tono como en la hoja: lam C/1, Do C/2'() {
+    eq([ctx.villToneEs('Am', 1), ctx.villToneEs('C', 2), ctx.villToneEs('G', 0), ctx.villToneEs('F#m', ''),
+        ctx.villToneEs('Bb', 3), ctx.villToneEs('', 2)],
+       ['lam C/1', 'Do C/2', 'Sol', 'fa#m', 'Sib C/3', 'C/2']);
+  },
 };
 
 let fails = 0;

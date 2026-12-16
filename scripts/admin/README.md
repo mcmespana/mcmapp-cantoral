@@ -429,7 +429,10 @@ tres pestañas:
   (al final o detrás de la fila marcada). 🎯 meta de veces, barra de mezcla de
   tipos y aviso de «llevas N del mismo tipo seguidas». **📜 Otro pack al lado**
   enseña otro (por defecto el mismo del año anterior) para copiarlo o partir de él. `rehearsal` en el pack
-  (🎤 Ensayo) lo saca del recuento.
+  (🎤 Ensayo) lo saca del recuento. **📋 Listado general** (`listado: true`, la
+  primera hoja del Word): 🚫/↺ desactiva las que ese año no se cantan (`off`, no se
+  publican; en los demás packs de la edición salen aparte, en gris) y **🖨 Hoja**
+  imprime la hoja como la del Drive.
 
 Detalles, reglas de conversión y qué revisar: `docs/VILLANCICOS_SOLIDARIOS.md`.
 Tests: `python scripts/test_villancicos_docx.py`, `python scripts/test_packs.py` y
