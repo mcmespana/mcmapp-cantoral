@@ -392,7 +392,8 @@ tres pestañas:
   los packs marcados arriba (por defecto, los de la edición menos los ensayos;
   atajos Todos / Mañana / Tarde / Anteriores) más las de este. Un clic la añade
   (al final o detrás de la fila marcada). 🎯 meta de veces, barra de mezcla de
-  tipos y aviso de «llevas N del mismo tipo seguidas». `rehearsal` en el pack
+  tipos y aviso de «llevas N del mismo tipo seguidas». **📜 Otro pack al lado**
+  enseña otro (por defecto el mismo del año anterior) para copiarlo o partir de él. `rehearsal` en el pack
   (🎤 Ensayo) lo saca del recuento.
 
 Detalles, reglas de conversión y qué revisar: `docs/VILLANCICOS_SOLIDARIOS.md`.

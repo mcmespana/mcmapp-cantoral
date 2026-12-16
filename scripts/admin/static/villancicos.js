@@ -106,6 +106,8 @@ function villancicosMixin() {
       onlyBelow: false,        // en el repertorio, solo las que no llegan a la meta
       packEdit: (() => { try { return localStorage.getItem('vill.packEdit') === '1'; } catch (e) { return false; } })(),
       packIns: null,           // índice tras el que se añade (null = al final)
+      side: 'rep',             // columna derecha: 'rep' (repertorio) | 'ref' (otro pack al lado)
+      refSlug: '',             // el pack que se ve al lado
     },
 
     // ─────────── Navegación ─────────── #
@@ -916,6 +918,7 @@ function villancicosMixin() {
       this.vill.cmpEdition = (saved?.edition && editions.includes(saved.edition)) ? saved.edition : (own || editions[0] || '');
       this.vill.cmpOver = (saved && saved.edition === this.vill.cmpEdition && saved.over) ? { ...saved.over } : {};
       if (keep) this.villCmpSave();
+      this.vill.refSlug = this.villRefDefault();
     },
     villCmpToggle(p) {
       this.vill.cmpOver = { ...this.vill.cmpOver, [p.slug]: !this.villCmpOn(p) };
@@ -1085,6 +1088,72 @@ function villancicosMixin() {
     villSetIns(i, ev) {
       if (ev && ev.target.closest('input, button, a, select, textarea')) return;
       this.vill.packIns = this.vill.packIns === i ? null : i;
+    },
+
+    // ── 📜 Otro pack al lado (p. ej. el mismo del año anterior) ──
+    // En la columna de la derecha, en vez del repertorio: se ve entero, con sus
+    // tonos, y se copia una a una (clic) o todo de golpe («partir de este»).
+    villRefDefault() {
+      const p = this.vill.pack;
+      if (!p) return '';
+      const others = this.vill.packs.filter(x => x.slug !== this.vill.packSlug);
+      const prev = others.filter(x => x.eventId && x.eventId === p.eventId && Number(x.year) < Number(p.year || 9999));
+      const last = Math.max(...prev.map(x => Number(x.year)));
+      const pool = prev.filter(x => Number(x.year) === last);
+      const t = villTitleKey(p.title);
+      const hit = pool.find(x => villTitleKey(x.title) === t) ||
+                  pool.find(x => x.order != null && p.order !== '' && p.order != null && x.order === Number(p.order)) ||
+                  pool[0] || others[0];
+      return hit ? hit.slug : '';
+    },
+    villRefGroups() {
+      const by = new Map();
+      for (const p of this.vill.packs) {
+        if (p.slug === this.vill.packSlug) continue;
+        const k = this.villEditionKey(p) || '_';
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(p);
+      }
+      const byOrder = (a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || (a.title || '').localeCompare(b.title || '', 'es');
+      return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0], 'es', { numeric: true }))
+        .map(([k, packs]) => ({ key: k, label: k === '_' ? 'Sin evento' : this.villEditionLabel(k), packs: packs.sort(byOrder) }));
+    },
+    villRefPack() { return this.vill.packs.find(p => p.slug === this.vill.refSlug) || null; },
+    villSetSide(side) {
+      this.vill.side = side;
+      if (side === 'ref' && !this.villRefPack()) this.vill.refSlug = this.villRefDefault();
+    },
+    villRefRows() {
+      const ref = this.villRefPack();
+      if (!ref) return [];
+      const counts = this.villCounts();
+      let n = 0;
+      return (ref.items || []).map((it, i) => {
+        if (it.type === 'break') return { i, it, brk: true };
+        const c = counts[this.villItemKey(it)];
+        return { i, it, n: ++n, sub: this.villItemSub(it), total: c ? c.prev + c.here : 0, here: c ? c.here : 0 };
+      });
+    },
+    // Copia de un ítem de otro pack: con su tono, cejilla y notas de aquel día,
+    // y enlazado a la canción si aquel lo estaba (aunque fuera por el título).
+    villRefItem(it) {
+      const c = JSON.parse(JSON.stringify(it));
+      for (const k of ['start', 'seconds', 'estimated', 'suggestion']) delete c[k];
+      if (c.type !== 'break' && !c.song && c.ref && c.path) c.song = c.ref;
+      return c;
+    },
+    villRefAdd(row) { this.villInsertItem(this.villRefItem(row.it)); },
+    villRefCopyAll() {
+      const ref = this.villRefPack();
+      if (!ref || !(ref.items || []).length) return;
+      const songs = ref.items.filter(i => i.type !== 'break').length;
+      if (this.vill.pack.items.length &&
+          !confirm(`Este pack ya tiene canciones. ¿Añadir también las ${songs} de «${ref.title}» ` +
+                   (this.vill.packIns === null ? 'al final?' : 'detrás de la fila marcada?'))) return;
+      for (const it of ref.items) this.villInsertItem(this.villRefItem(it));
+    },
+    villRefLabel(p) {
+      return p ? `${p.title} · ${this.villEditionLabel(this.villEditionKey(p) || 'e:')}`.replace(/ · $/, '') : '';
     },
 
     // ── La mezcla del pack ──
@@ -1269,12 +1338,13 @@ function villancicosMixin() {
         if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
         this.vill.packDirty = false;
         const keep = { edition: this.vill.cmpEdition, over: this.vill.cmpOver };
-        const ins = this.vill.packIns, meta = this.vill.metaOpen;
+        const ins = this.vill.packIns, meta = this.vill.metaOpen, ref = this.vill.refSlug;
         await this.villLoadPacks();
         this.villOpenPack(this.vill.packs.find(x => x.slug === j.slug) || j.pack);
         this.villCmpLoad(keep);
         this.vill.packIns = ins;
         this.vill.metaOpen = meta;
+        if (this.vill.packs.some(x => x.slug === ref && x.slug !== this.vill.packSlug)) this.vill.refSlug = ref;
         this.loadGitStatus && this.loadGitStatus(true);
       } catch (e) {
         alert('No se pudo guardar: ' + e.message);

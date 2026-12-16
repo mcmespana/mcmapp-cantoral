@@ -2292,7 +2292,8 @@
                 </table>
                 <div class="vb-end" :class="{on: vill.packIns === null}" @click="vill.packIns = null"
                      x-text="vill.packIns === null ? '＋ Lo que añadas va al final' : '＋ Se añade detrás de la fila marcada · clic aquí para volver a añadir al final'"></div>
-                <p class="muted small" x-show="!vill.pack.items.length">Toca las canciones del repertorio (a la derecha) para ir añadiéndolas.</p>
+                <p class="muted small" x-show="!vill.pack.items.length">Toca las canciones del repertorio (a la derecha) para ir añadiéndolas,
+                  o <a href="#" @click.prevent="villSetSide('ref')">parte de otro pack</a><span x-show="villRefPack()"> (p. ej. <b x-text="villRefLabel(villRefPack())"></b>)</span>.</p>
 
                 <div class="vill-add">
                   <input type="search" x-model="vill.packAdd"
@@ -2315,6 +2316,63 @@
               </div>
 
               <aside class="vb-rep">
+                <div class="vb-side-tabs">
+                  <button :class="{on: vill.side === 'rep'}" @click="villSetSide('rep')"
+                          title="Todas las de Navidad, con las veces que se han cantado">🎶 Repertorio</button>
+                  <button :class="{on: vill.side === 'ref'}" @click="villSetSide('ref')"
+                          title="Ver otro pack al lado (el del año pasado, por ejemplo) y partir de él">📜 Otro pack al lado</button>
+                </div>
+
+                <!-- 📜 Otro pack al lado -->
+                <template x-if="vill.side === 'ref'">
+                  <div class="vb-ref">
+                    <div class="vb-rep-top">
+                      <select class="vb-ref-select" @change="vill.refSlug = $event.target.value">
+                        <option value="" :selected="!vill.refSlug">— elige un pack —</option>
+                        <template x-for="g in villRefGroups()" :key="g.key">
+                          <optgroup :label="g.label">
+                            <template x-for="p in g.packs" :key="p.slug">
+                              <option :value="p.slug" :selected="p.slug === vill.refSlug"
+                                      x-text="(p.order != null ? p.order + '. ' : '') + p.title + (villIsRehearsal(p) ? ' 🎤' : '')"></option>
+                            </template>
+                          </optgroup>
+                        </template>
+                      </select>
+                      <div class="vb-ref-info" x-show="villRefPack()">
+                        <span class="muted small" x-text="villRefRows().filter(r => !r.brk).length + ' canciones · ' + (villRefPack()?.estimated ? '≈ ' : '') + villClock(villRefPack()?.totalSeconds)"></span>
+                        <button class="btn-mini vb-ref-copy" @click="villRefCopyAll()"
+                                :title="vill.pack.items.length ? 'Añadir todas las de ese pack, con sus tonos y notas' : 'Empezar este pack con las de ese (con sus tonos y notas)'"
+                                x-text="vill.pack.items.length ? '⤵ Añadir todas' : '⤵ Partir de este pack'"></button>
+                      </div>
+                      <div class="muted small">Clic en una: se añade a este pack con su tono y sus notas. El número es las veces que suena con lo marcado arriba.</div>
+                    </div>
+                    <div class="vb-rep-list">
+                      <template x-for="r in villRefRows()" :key="r.i">
+                        <div>
+                          <template x-if="r.brk">
+                            <button type="button" class="vb-rep-row nosub vb-ref-break" @click="villRefAdd(r)" title="Añadir esta pausa">
+                              ⏸ <span class="vb-t" x-text="r.it.title + ' (' + (r.it.minutes || 0) + '′)'"></span></button>
+                          </template>
+                          <template x-if="!r.brk">
+                            <button type="button" class="vb-rep-row" :style="'--sub:' + villSubColor(r.sub)"
+                                    :class="{here: r.here, nosub: !r.sub, extra: !r.it.path}" @click="villRefAdd(r)"
+                                    :title="(r.it.songTitle || r.it.title) + (r.it.path ? '' : ' (aún no está en el cantoral)') + '\nClic: añadirla a este pack'">
+                              <span class="vb-n" :class="villCountClass(r.total)" x-text="r.total"></span>
+                              <span class="vb-num" x-text="r.n"></span>
+                              <span class="vb-t" x-text="r.it.title || r.it.songTitle"></span>
+                              <span class="vb-here" x-show="r.here">✓</span>
+                              <span class="vb-dur" x-text="[r.it.key, r.it.capo ? 'C/' + r.it.capo : ''].filter(Boolean).join(' · ')"></span>
+                            </button>
+                          </template>
+                        </div>
+                      </template>
+                      <p class="muted small" x-show="!villRefPack()">Elige arriba el pack que quieres ver.</p>
+                    </div>
+                  </div>
+                </template>
+
+                <template x-if="vill.side === 'rep'">
+                <div class="vb-rep-wrap">
                 <div class="vb-rep-top">
                   <div class="vb-rep-title">
                     <b>Repertorio</b>
@@ -2362,6 +2420,8 @@
                     </div>
                   </template>
                 </div>
+                </div>
+                </template>
               </aside>
             </div>
           </div>

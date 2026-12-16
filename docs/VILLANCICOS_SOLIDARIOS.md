@@ -227,6 +227,12 @@ Pestaña **🎼 Packs** del admin:
     **Anteriores** (los de `order` menor) y **Ninguno**. Lo que se toca a mano se
     recuerda por pack (en el navegador). **🎯 Que cada una suene N veces**: la
     meta (sin límites: solo colorea y cuenta las que faltan).
+  - **📜 Otro pack al lado** (pestaña de la columna derecha): en vez del
+    repertorio, se ve entero otro pack; por defecto **el mismo del año
+    anterior** (mismo título; si no, mismo orden). Clic en una canción: se añade
+    con **su tono, cejilla y notas de aquel día**; **⤵ Partir de este pack** (o
+    «Añadir todas» si ya hay canciones) lo copia entero. Así un pack de 2026 se
+    empieza desde el de 2025 y luego se retoca mirando el recuento.
   - **Mezcla**: barra con cuántas hay de cada tipo (sin himno ni Feliz Navidad)
     junto a la duración, y aviso «Llevas 2 ✨ actuales seguidas» justo donde se
     va a añadir.

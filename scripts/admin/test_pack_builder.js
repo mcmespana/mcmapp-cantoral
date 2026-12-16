@@ -122,6 +122,24 @@ const tests = {
     a.vill.packIns = 2;                       // detrás de «Mi Navidad»: solo una actual
     assert.strictEqual(a.villStreak(), null);
   },
+  'al lado, el mismo pack del año anterior; se copia con su tono y enlazado'() {
+    const viejo = { ...it(DIME), song: null, ref: 'navidad/dime_nino', status: 'by_title', key: 'C', capo: 7,
+                    notes: '= SOL', start: 150, seconds: 150, estimated: true };
+    const packs = [...PACKS, PACK('t1-2025', 'Tarde 1', 3, [it(HIMNO), viejo, { type: 'break', title: 'Hucha', minutes: 3 }], { year: 2025 })];
+    const a = app(packs, PACK('nuevo', 'Tarde 1', 4, []));
+    assert.strictEqual(a.vill.refSlug, 't1-2025');                    // mismo título, año anterior
+    a.vill.pack.title = 'Tarde 9';
+    a.vill.pack.order = 3;
+    assert.strictEqual(a.villRefDefault(), 't1-2025');                // si no, el del mismo orden
+    a.vill.pack.order = 8;
+    assert.strictEqual(a.villRefDefault(), 'otro-ano');               // …o el primero de ese año
+    a.villRefCopyAll();
+    eq(a.vill.pack.items.map(i => i.title), ['Himno Villancicos Solidarios', 'Dime Niño', 'Hucha']);
+    const d = a.vill.pack.items[1];
+    eq([d.song, d.key, d.capo, d.notes], ['navidad/dime_nino', 'C', 7, '= SOL']);
+    assert.ok(!('start' in d) && !('seconds' in d));                     // lo calculado no se copia
+    eq(a.villRefGroups().map(g => g.key), ['vs|2026', 'vs|2025']);
+  },
 };
 
 let fails = 0;
