@@ -229,6 +229,15 @@ def test_hora_de_inicio():
     assert pk.normalize({"title": "x", "start": "17:05"})["start"] == "17:05"
 
 
+def test_ensayo_solo_si_se_marca_y_no_se_publica():
+    assert "rehearsal" not in pk.normalize({"title": "Ensayo 1"})        # se deduce del título en el admin
+    assert pk.normalize({"title": "Ensayo 1", "rehearsal": False})["rehearsal"] is False
+    assert pk.normalize({"title": "Tarde 1", "rehearsal": True})["rehearsal"] is True
+    assert "rehearsal" not in pk.normalize({"title": "x", "rehearsal": "sí"})   # solo booleanos
+    out, _ = pk.publishable(pk.normalize({"title": "x", "rehearsal": True, "items": []}), INDEX)
+    assert "rehearsal" not in out                                         # es del admin, no de la app
+
+
 def test_los_campos_nuevos_no_cambian_un_pack_viejo():
     viejo = {"title": "Mañana 1", "event": "Villancicos Solidarios 2025 · Edificio Hucha",
              "targetMinutes": 60, "items": []}

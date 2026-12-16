@@ -2039,8 +2039,8 @@
     </div>
 
     <!-- ───── 🎼 Packs ───── -->
-    <div x-show="vill.tab === 'packs'" x-cloak class="vill-packs">
-      <div class="vill-pack-list">
+    <div x-show="vill.tab === 'packs'" x-cloak class="vill-packs" :class="{building: vill.pack && !vill.packList}">
+      <div class="vill-pack-list" x-show="!vill.pack || vill.packList">
         <div class="vill-pack-list-actions">
           <button class="btn primary" @click="villNewPack()" title="Un pack nuevo en la edición que tienes abierta (o la de este año)">＋ Nuevo pack</button>
           <button class="btn" @click="villNewEvent()" title="Añade un evento (con su coro) al catálogo packs/eventos.json">＋ Nuevo evento</button>
@@ -2094,7 +2094,11 @@
         <template x-if="vill.pack">
           <div>
             <div class="vill-pack-head">
+              <button class="btn vb-side-btn" @click="vill.packList = !vill.packList"
+                      :class="{on: vill.packList}"
+                      :title="vill.packList ? 'Esconder la lista de packs (más sitio para montar)' : 'Ver la lista de packs'">☰ Packs</button>
               <input class="vill-pack-title" x-model="vill.pack.title" @input="villTouch()" placeholder="Título del pack" />
+              <span class="vb-flag" x-show="villIsRehearsal(vill.pack)" title="Los ensayos no cuentan en las veces que se ha cantado cada canción">🎤 Ensayo</span>
               <div class="vill-pack-actions">
                 <button class="btn primary" @click="villSavePack()" :disabled="vill.packSaving || !vill.packDirty"
                         x-text="vill.packDirty ? '💾 Guardar' : '✓ Guardado'"></button>
@@ -2102,135 +2106,264 @@
                 <button class="btn" @click="villPrintList()" title="Imprimir la lista con la hora de cada canción">🖨 Lista</button>
                 <button class="btn" @click="villPrintSongbook()" title="Imprimir las canciones con acordes, en el tono del pack">🖨 Cancionero</button>
                 <button class="btn" @click="villExport('md')" title="Descargar en Markdown">⬇ .md</button>
-                <button class="btn" @click="villDuplicatePack()">⧉ Duplicar</button>
-                <button class="btn danger-ghost" @click="villDeletePack()">🗑</button>
+                <button class="btn" @click="villDuplicatePack()" title="Duplicar este pack">⧉</button>
+                <button class="btn danger-ghost" @click="villDeletePack()" title="Borrar el pack">🗑</button>
+                <button class="btn" @click="villClosePack()" title="Cerrar el pack">✕</button>
               </div>
             </div>
-            <div class="vill-pack-meta">
-              <label>Evento
-                <select @change="villPackSetEvent($event.target.value)">
-                  <option value="" :selected="!vill.pack.eventId">— sin evento —</option>
-                  <template x-for="e in villEventList()" :key="e.id">
-                    <option :value="e.id" :selected="e.id === vill.pack.eventId" x-text="e.title"></option>
+
+            <!-- ⏱ Duración y 🎨 mezcla de tipos -->
+            <div class="vb-summary">
+              <div class="vb-time">
+                <span>⏱ <b x-text="(villPackEstimated() ? '≈ ' : '') + villClock(villPackTotal())"></b>
+                  <span class="muted">de</span> <b x-text="vill.pack.targetMinutes + '′'"></b></span>
+                <div class="vill-bar big"><div :class="{over: villPackOver()}" :style="'width:' + villPackPct() + '%'"></div></div>
+                <span class="small" :class="villPackOver() ? 'vill-missing' : 'muted'"
+                      x-text="villPackOver() ? 'se pasa ' + villClock(villPackTotal() - vill.pack.targetMinutes * 60)
+                                             : 'sobran ' + villClock(vill.pack.targetMinutes * 60 - villPackTotal())"></span>
+              </div>
+              <div class="vb-mix" x-show="villMix().n" title="Tipos de canción del pack (sin el himno ni Feliz Navidad)">
+                <div class="vb-mix-bar">
+                  <template x-for="m in villMix().list" :key="m.slug">
+                    <div :style="'width:' + m.pct + '%;background:' + m.color" :title="m.label + ': ' + m.n + ' (' + m.pct + '%)'"></div>
                   </template>
-                </select>
-                <button class="btn-mini" @click="villNewEvent(true)" title="Añadir un evento nuevo al catálogo">＋ nuevo</button>
-              </label>
-              <label x-show="vill.pack.eventId">Año
-                <select @change="villPackSetYear($event.target)">
-                  <option value="" :selected="!vill.pack.year">—</option>
-                  <template x-for="y in villEditionYears(vill.pack.eventId)" :key="y">
-                    <option :value="y" :selected="y === Number(vill.pack.year)" x-text="y"></option>
+                </div>
+                <div class="vb-mix-legend">
+                  <template x-for="m in villMix().list" :key="m.slug">
+                    <span :title="m.label"><i :style="'background:' + m.color"></i><span x-text="m.n"></span>
+                      <span class="muted" x-text="m.pct + '%'"></span></span>
                   </template>
-                  <option value="__new__">＋ Nueva edición…</option>
-                </select>
-              </label>
-              <label x-show="vill.pack.eventId" title="Sale en el texto del evento: «… 2026 · Lugar»">Lugar
-                <input x-model="vill.pack.place" @input="villTouch()" placeholder="Edificio Hucha" style="width:140px"></label>
-              <label x-show="vill.pack.eventId" title="Posición de este pack dentro de la edición (1, 2, 3…)">Orden
-                <input type="number" min="0" x-model.number="vill.pack.order" @input="villTouch()" style="width:60px"></label>
-              <label x-show="!vill.pack.eventId" title="Para un pack sin evento del catálogo">Evento (texto libre)
-                <input x-model="vill.pack.event" @input="villTouch()" placeholder="Villancicos Solidarios 2026 · …"></label>
-              <label>Fecha <input type="date" x-model="vill.pack.date" @input="villTouch()"></label>
-              <label title="Hora de inicio del pack (la app la usa para ordenar y para el atril)">Hora
-                <input type="time" x-model="vill.pack.start" @input="villTouch()"></label>
-              <label>Objetivo <input type="number" min="5" max="600" x-model.number="vill.pack.targetMinutes" @input="villTouch()" style="width:70px"> min</label>
-              <label title="La que se cuenta para las canciones que no tienen duración">Si no se sabe, cada una
-                <input x-model="vill.pack.defaultDuration" @input="villTouch()" :placeholder="villClock(vill.defaultSecs)" style="width:60px"></label>
-            </div>
-            <p class="muted small vill-event-preview" x-show="villEventPreview() || vill.pack.choir">
-              Se publica como evento: <b x-text="villEventPreview() || '—'"></b>
-              <span x-show="vill.pack.choir?.name"> · coro: <b x-text="vill.pack.choir?.name"></b></span>
-              <span x-show="vill.pack.eventId && !vill.pack.year" class="vill-missing"> · elige un año para que el evento se componga solo</span>
-            </p>
-            <div class="vill-total">
-              ⏱ <b x-text="(villPackEstimated() ? '≈ ' : '') + villClock(villPackTotal())"></b>
-              de <span x-text="vill.pack.targetMinutes"></span>′
-              <div class="vill-bar big"><div :class="{over: villPackOver()}" :style="'width:' + villPackPct() + '%'"></div></div>
-              <span class="small" :class="villPackOver() ? 'vill-missing' : 'muted'"
-                    x-text="villPackOver() ? 'se pasa ' + villClock(villPackTotal() - vill.pack.targetMinutes * 60)
-                                           : 'sobran ' + villClock(vill.pack.targetMinutes * 60 - villPackTotal())"></span>
+                </div>
+              </div>
             </div>
 
-            <table class="songs vill-items">
-              <thead><tr>
-                <th style="width:22px"></th><th style="width:28px">#</th><th style="width:52px">Empieza</th>
-                <th>Canción</th><th style="width:62px">Tono</th><th style="width:52px">C/</th>
-                <th style="width:64px">Dura</th><th style="width:150px">Notas</th><th style="width:70px"></th>
-              </tr></thead>
-              <tbody>
-                <template x-for="(it, i) in vill.pack.items" :key="i + ':' + (it.song || it.title)">
-                  <tr draggable="true" @dragstart="villDragStart(i, $event)" @dragover="villDragOver(i, $event)"
-                      @drop.prevent="villDrop(i)" @dragend="vill.dragIdx = vill.overIdx = null"
-                      :class="{'vill-drop': vill.overIdx === i, 'vill-break': it.type === 'break', 'selected-row': vill.packLinkIdx === i}">
-                    <td class="vill-grip" title="Arrastra para ordenar">⠿</td>
-                    <td class="muted" x-text="it.type === 'break' ? '' : villSongNumber(vill.pack.items, i)"></td>
-                    <td class="muted small" x-text="villClock(villPackTimeline()[i])"></td>
-                    <template x-if="it.type === 'break'">
-                      <td colspan="4">⏸ <input x-model="it.title" @input="villTouch()" style="width:60%">
-                        <input type="number" min="0" max="240" x-model.number="it.minutes" @input="villTouch()" style="width:56px"> min</td>
+            <!-- ⚙ Datos del pack (plegado: lo que se mira al montar es lo de abajo) -->
+            <details class="vb-meta" :open="vill.metaOpen" @toggle="vill.metaOpen = $event.target.open">
+              <summary>⚙ Datos del pack
+                <span class="muted small" x-text="[villEventPreview(), vill.pack.order !== '' && vill.pack.order != null ? 'orden ' + vill.pack.order : '',
+                                                   vill.pack.date, vill.pack.start].filter(Boolean).join(' · ')"></span></summary>
+              <div class="vill-pack-meta">
+                <label>Evento
+                  <select @change="villPackSetEvent($event.target.value)">
+                    <option value="" :selected="!vill.pack.eventId">— sin evento —</option>
+                    <template x-for="e in villEventList()" :key="e.id">
+                      <option :value="e.id" :selected="e.id === vill.pack.eventId" x-text="e.title"></option>
                     </template>
-                    <template x-if="it.type !== 'break'">
-                      <td>
-                        <template x-if="it.path">
-                          <a href="#" @click.prevent="openEditor(it.path)" x-text="it.title || it.songTitle"></a>
-                        </template>
-                        <template x-if="!it.path">
-                          <span><span x-text="it.title"></span>
-                            <button class="btn-mini vill-missing" @click="vill.packLinkIdx = (vill.packLinkIdx === i ? null : i); vill.packAdd = it.title"
-                                    title="Aún no está en Navidad (o se llama distinto): búscala para enlazarla">🔗 buscar</button>
-                            <span class="muted small" x-show="it.suggestion"
-                                  :title="'Hay una parecida en ' + villCategoryTitle(it.suggestion?.category_key) + ': si es la misma, tráela a Navidad (pestaña Canciones o 📄 Importar) y se enlaza sola'"
-                                  x-text="'¿' + (it.suggestion?.title || '') + ' (' + villCategoryTitle(it.suggestion?.category_key) + ')?'"></span></span>
-                        </template>
-                        <span class="muted small" x-show="it.path && it.title && it.songTitle && it.title !== it.songTitle" x-text="'(' + it.songTitle + ')'"></span>
-                        <span class="badge todo" x-show="it.hasTodo" title="Pendiente de revisar">📝</span>
-                        <span class="muted small" x-show="it.page" x-text="'p. ' + it.page"></span>
-                      </td>
+                  </select>
+                  <button class="btn-mini" @click="villNewEvent(true)" title="Añadir un evento nuevo al catálogo">＋ nuevo</button>
+                </label>
+                <label x-show="vill.pack.eventId">Año
+                  <select @change="villPackSetYear($event.target)">
+                    <option value="" :selected="!vill.pack.year">—</option>
+                    <template x-for="y in villEditionYears(vill.pack.eventId)" :key="y">
+                      <option :value="y" :selected="y === Number(vill.pack.year)" x-text="y"></option>
                     </template>
-                    <template x-if="it.type !== 'break'">
-                      <td><input x-model="it.key" @input="villTouch()" :placeholder="it.songKey || ''" class="vill-in"></td>
-                    </template>
-                    <template x-if="it.type !== 'break'">
-                      <td><input inputmode="numeric" x-model="it.capo" @input="villTouch()" :placeholder="it.songCapo || '0'" class="vill-in"></td>
-                    </template>
-                    <template x-if="it.type !== 'break'">
-                      <td><input x-model="it.duration" @input="villTouch()" :placeholder="it.songDuration || villClock(villItemSecs(it))"
-                                 :title="villItemEstimated(it) ? 'Estimada: pon la duración real (m:ss) en la canción o aquí' : ''" class="vill-in"></td>
-                    </template>
-                    <td x-show="it.type !== 'break'"><input x-model="it.notes" @input="villTouch()" placeholder="🎺 🎻 …" class="vill-in"></td>
-                    <td class="vill-item-actions">
-                      <button class="link-mini" @click="villMoveItem(i, -1)" title="Subir">▲</button>
-                      <button class="link-mini" @click="villMoveItem(i, 1)" title="Bajar">▼</button>
-                      <button class="link-mini" @click="villRemoveItem(i)" title="Quitar">✕</button>
-                    </td>
-                  </tr>
+                    <option value="__new__">＋ Nueva edición…</option>
+                  </select>
+                </label>
+                <label x-show="vill.pack.eventId" title="Sale en el texto del evento: «… 2026 · Lugar»">Lugar
+                  <input x-model="vill.pack.place" @input="villTouch()" placeholder="Edificio Hucha" style="width:140px"></label>
+                <label x-show="vill.pack.eventId" title="Posición de este pack dentro de la edición (1, 2, 3…)">Orden
+                  <input type="number" min="0" x-model.number="vill.pack.order" @input="villTouch()" style="width:60px"></label>
+                <label x-show="!vill.pack.eventId" title="Para un pack sin evento del catálogo">Evento (texto libre)
+                  <input x-model="vill.pack.event" @input="villTouch()" placeholder="Villancicos Solidarios 2026 · …"></label>
+                <label>Fecha <input type="date" x-model="vill.pack.date" @input="villTouch()"></label>
+                <label title="Hora de inicio del pack (la app la usa para ordenar y para el atril)">Hora
+                  <input type="time" x-model="vill.pack.start" @input="villTouch()"></label>
+                <label>Objetivo <input type="number" min="5" max="600" x-model.number="vill.pack.targetMinutes" @input="villTouch()" style="width:70px"> min</label>
+                <label title="La que se cuenta para las canciones que no tienen duración">Si no se sabe, cada una
+                  <input x-model="vill.pack.defaultDuration" @input="villTouch()" :placeholder="villClock(vill.defaultSecs)" style="width:60px"></label>
+                <label class="vb-check" title="Los ensayos no cuentan al sumar cuántas veces se ha cantado cada canción (sin marcar, se deduce del título)">
+                  <input type="checkbox" :checked="villIsRehearsal(vill.pack)" @change="villSetRehearsal($event.target.checked)"> 🎤 Ensayo (no cuenta)</label>
+              </div>
+              <p class="muted small vill-event-preview" x-show="villEventPreview() || vill.pack.choir">
+                Se publica como evento: <b x-text="villEventPreview() || '—'"></b>
+                <span x-show="vill.pack.choir?.name"> · coro: <b x-text="vill.pack.choir?.name"></b></span>
+                <span x-show="vill.pack.eventId && !vill.pack.year" class="vill-missing"> · elige un año para que el evento se componga solo</span>
+              </p>
+              <label class="vill-notes">Notas del pack
+                <textarea rows="2" x-model="vill.pack.notes" @input="villTouch()"></textarea></label>
+            </details>
+
+            <!-- 🔢 Con qué repertorios se cuenta -->
+            <div class="vb-cmp">
+              <div class="vb-cmp-head">
+                <b>Contar lo cantado en</b>
+                <select @change="villCmpSetEdition($event.target.value)" x-show="villCmpEditions().length > 1" title="De qué edición son los packs con los que se compara">
+                  <template x-for="e in villCmpEditions()" :key="e.key">
+                    <option :value="e.key" :selected="e.key === vill.cmpEdition" x-text="e.label"></option>
+                  </template>
+                </select>
+                <span class="muted small" x-show="villCmpEditions().length <= 1" x-text="villEditionLabel(vill.cmpEdition)"></span>
+                <span class="vb-quick">
+                  <button class="btn-mini" @click="villCmpOnly(p => !villIsRehearsal(p))" title="Todos los de la edición menos los ensayos">Todos</button>
+                  <template x-for="g in villCmpGroups()" :key="g.label">
+                    <button class="btn-mini" :class="{on: villCmpGroupOn(g)}" @click="villCmpOnly(p => g.slugs.includes(p.slug))"
+                            :title="'Solo: ' + g.label" x-text="g.label"></button>
+                  </template>
+                  <button class="btn-mini" x-show="villCmpHasBefore()" @click="villCmpBefore()"
+                          title="Solo los que van antes que este (por su orden)">Anteriores</button>
+                  <button class="btn-mini" @click="villCmpOnly(() => false)">Ninguno</button>
+                </span>
+                <label class="vb-goal" title="Las que no lleguen a estas veces (contando este pack) salen marcadas">
+                  🎯 Que cada una suene <input type="number" min="0" max="20" :value="vill.goal" @input="villSetGoal($event.target.value)"> <span x-text="Number(vill.goal) === 1 ? 'vez' : 'veces'"></span></label>
+              </div>
+              <div class="vb-cmp-packs">
+                <p class="muted small" x-show="!villCmpPacks().length">No hay más packs en esta edición: el recuento es solo el de este.</p>
+                <template x-for="p in villCmpPacks()" :key="p.slug">
+                  <label class="vb-cmp-pack" :class="{on: villCmpOn(p), rehearsal: villIsRehearsal(p)}"
+                         :title="(villIsRehearsal(p) ? 'Ensayo · ' : '') + villCmpPackSongs(p) + ' canciones' + (p.start ? ' · ' + p.start : '')">
+                    <input type="checkbox" :checked="villCmpOn(p)" @change="villCmpToggle(p)">
+                    <span class="vill-pack-order" x-show="p.order != null" x-text="p.order"></span>
+                    <span x-text="p.title"></span>
+                    <span x-show="villIsRehearsal(p)">🎤</span>
+                  </label>
                 </template>
-              </tbody>
-            </table>
+              </div>
+            </div>
 
-            <div class="vill-add">
-              <input type="search" x-model="vill.packAdd"
-                     :placeholder="vill.packLinkIdx !== null ? '🔗 Busca la canción para enlazarla…' : '＋ Añadir canción: escribe parte del título…'" />
-              <button class="btn" @click="villAddBreak()">⏸ Pausa</button>
-              <button class="btn" @click="villAddBookends()" title="Himno y Feliz Navidad al principio y al final">⭐ Himno + Feliz Navidad</button>
-              <div class="vill-add-results" x-show="villPackCandidates().length">
-                <template x-for="s in villPackCandidates()" :key="s.path">
-                  <div class="vill-add-item" @click="villPickSong(s)">
-                    <span x-text="s.nav ? '🎄' : '↗'"></span>
-                    <span x-text="s.title"></span>
-                    <span class="muted small" x-text="s.category_title.replace(/^[A-Z+\d]+\.\s*/, '') + (s.key ? ' · ' + s.key : '')"></span>
+            <!-- 🧩 Montar: el pack a la izquierda, todo el repertorio a la derecha -->
+            <div class="vb-cols">
+              <div class="vb-set">
+                <div class="vb-col-head">
+                  <b>Este pack</b>
+                  <span class="muted small" x-text="vill.pack.items.filter(i => i.type !== 'break').length + ' canciones'"></span>
+                  <button class="btn-mini vb-edit-toggle" :class="{on: vill.packEdit}" @click="villTogglePackEdit()"
+                          title="Ver y cambiar tono, cejilla, duración y notas de cada canción">✏️ Tono y notas</button>
+                </div>
+                <table class="vb-items" :class="{editing: vill.packEdit}">
+                  <tbody>
+                    <template x-for="(it, i) in vill.pack.items" :key="i + ':' + (it.song || it.title)">
+                      <tr draggable="true" @dragstart="villDragStart(i, $event)" @dragover="villDragOver(i, $event)"
+                          @drop.prevent="villDrop(i)" @dragend="vill.dragIdx = vill.overIdx = null"
+                          @click="villSetIns(i, $event)" :style="villItemStyle(it)" :title="villItemTitle(it)"
+                          :class="{'vill-drop': vill.overIdx === i, 'vb-break': it.type === 'break', 'vb-sub': !!villItemSub(it),
+                                   'vb-ins': vill.packIns === i, 'selected-row': vill.packLinkIdx === i}">
+                        <td class="vill-grip" title="Arrastra para ordenar">⠿</td>
+                        <td class="vb-idx" x-text="it.type === 'break' ? '' : villSongNumber(vill.pack.items, i)"></td>
+                        <td class="vb-start" x-text="villClock(villPackTimeline()[i])"></td>
+                        <template x-if="it.type === 'break'">
+                          <td colspan="3" class="vb-break-cell">⏸ <input x-model="it.title" @input="villTouch()" class="vill-in" style="width:55%">
+                            <input type="number" min="0" max="240" x-model.number="it.minutes" @input="villTouch()" class="vill-in" style="width:52px"> min</td>
+                        </template>
+                        <template x-if="it.type !== 'break'">
+                          <td class="vb-cnt"><span class="vb-n" :class="villCountClass(villItemCount(it))" x-text="villItemCount(it)"></span></td>
+                        </template>
+                        <template x-if="it.type !== 'break'">
+                          <td class="vb-title">
+                            <span x-text="it.title || it.songTitle"></span>
+                            <a href="#" class="vb-open" x-show="it.path" @click.prevent="openEditor(it.path)" title="Abrir la canción">↗</a>
+                            <template x-if="!it.path">
+                              <span><button class="btn-mini vill-missing" @click="vill.packLinkIdx = (vill.packLinkIdx === i ? null : i); vill.packAdd = it.title"
+                                      title="Aún no está en Navidad (o se llama distinto): búscala para enlazarla">🔗 buscar</button>
+                                <span class="muted small" x-show="it.suggestion"
+                                      :title="'Hay una parecida en ' + villCategoryTitle(it.suggestion?.category_key) + ': si es la misma, tráela a Navidad (pestaña Canciones o 📄 Importar) y se enlaza sola'"
+                                      x-text="'¿' + (it.suggestion?.title || '') + ' (' + villCategoryTitle(it.suggestion?.category_key) + ')?'"></span></span>
+                            </template>
+                            <span class="badge todo" x-show="it.hasTodo" title="Pendiente de revisar">📝</span>
+                            <span class="muted small" x-show="it.page" x-text="'p. ' + it.page"></span>
+                            <span class="muted small vb-note" x-show="!vill.packEdit && it.notes" x-text="it.notes"></span>
+                          </td>
+                        </template>
+                        <template x-if="it.type !== 'break' && !vill.packEdit">
+                          <td class="vb-info">
+                            <span x-text="(it.key || it.songKey || '') + ((it.capo ?? it.songCapo) ? ' · C/' + (it.capo ?? it.songCapo) : '')"></span>
+                            <span class="vb-dur" :class="{est: villItemEstimated(it)}" x-text="villClock(villItemSecs(it))"
+                                  :title="villItemEstimated(it) ? 'Estimada: pon la duración real (m:ss) en la canción o con ✏️' : 'Duración'"></span>
+                          </td>
+                        </template>
+                        <template x-if="it.type !== 'break' && vill.packEdit">
+                          <td class="vb-edit">
+                            <input x-model="it.key" @input="villTouch()" :placeholder="it.songKey || 'Tono'" class="vill-in" title="Tono de este pack" style="width:46px">
+                            <input inputmode="numeric" x-model="it.capo" @input="villTouch()" :placeholder="'C/' + (it.songCapo || '0')" class="vill-in" title="Cejilla" style="width:40px">
+                            <input x-model="it.duration" @input="villTouch()" :placeholder="it.songDuration || villClock(villItemSecs(it))" class="vill-in"
+                                   :title="villItemEstimated(it) ? 'Estimada: pon la duración real (m:ss)' : 'Duración'" style="width:50px">
+                            <input x-model="it.notes" @input="villTouch()" placeholder="🎺 🎻 …" class="vill-in" title="Notas" style="width:110px">
+                          </td>
+                        </template>
+                        <td class="vill-item-actions">
+                          <button class="link-mini" @click="villMoveItem(i, -1)" title="Subir">▲</button>
+                          <button class="link-mini" @click="villMoveItem(i, 1)" title="Bajar">▼</button>
+                          <button class="link-mini" @click="villRemoveItem(i)" title="Quitar">✕</button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <div class="vb-end" :class="{on: vill.packIns === null}" @click="vill.packIns = null"
+                     x-text="vill.packIns === null ? '＋ Lo que añadas va al final' : '＋ Se añade detrás de la fila marcada · clic aquí para volver a añadir al final'"></div>
+                <p class="muted small" x-show="!vill.pack.items.length">Toca las canciones del repertorio (a la derecha) para ir añadiéndolas.</p>
+
+                <div class="vill-add">
+                  <input type="search" x-model="vill.packAdd"
+                         :placeholder="vill.packLinkIdx !== null ? '🔗 Busca la canción para enlazarla…' : '＋ Otra del cantoral (fuera de Navidad)…'" />
+                  <button class="btn" @click="villAddBreak()">⏸ Pausa</button>
+                  <button class="btn" @click="villAddBookends()" title="Himno y Feliz Navidad al principio y al final">⭐ Himno + Feliz Navidad</button>
+                  <div class="vill-add-results" x-show="villPackCandidates().length">
+                    <template x-for="s in villPackCandidates()" :key="s.path">
+                      <div class="vill-add-item" @click="villPickSong(s)">
+                        <span x-text="s.nav ? '🎄' : '↗'"></span>
+                        <span x-text="s.title"></span>
+                        <span class="muted small" x-text="s.category_title.replace(/^[A-Z+\d]+\.\s*/, '') + (s.key ? ' · ' + s.key : '')"></span>
+                      </div>
+                    </template>
                   </div>
-                </template>
+                </div>
+                <p class="muted small">Tono, cejilla y notas de cada canción son <strong>de este pack</strong> (no
+                  cambian la canción). Al imprimir el cancionero, las canciones salen ya en el tono del pack.
+                  Los packs se guardan en <code>packs/</code> del repo: súbelos con el botón de la nube.</p>
               </div>
-            </div>
 
-            <label class="vill-notes">Notas del pack
-              <textarea rows="2" x-model="vill.pack.notes" @input="villTouch()"></textarea></label>
-            <p class="muted small">Tono, cejilla y notas de cada canción son <strong>de este pack</strong> (no
-              cambian la canción). Al imprimir el cancionero, las canciones salen ya en el tono del pack.
-              Los packs se guardan en <code>packs/</code> del repo: súbelos con el botón de la nube. Los eventos
-              y sus ediciones están en <code>packs/eventos.json</code>.</p>
+              <aside class="vb-rep">
+                <div class="vb-rep-top">
+                  <div class="vb-rep-title">
+                    <b>Repertorio</b>
+                    <span class="small" :class="villRepStats().below ? 'vill-missing' : 'vb-okc'"
+                          x-text="vill.goal ? (villRepStats().below ? villRepStats().below + ' de ' + villRepStats().n + ' sin llegar a ' + vill.goal
+                                                                     : '✔ las ' + villRepStats().n + ' llegan a ' + vill.goal)
+                                            : villRepStats().n + ' canciones'"></span>
+                    <label class="vb-only small" x-show="vill.goal">
+                      <input type="checkbox" x-model="vill.onlyBelow"> solo las que faltan</label>
+                  </div>
+                  <template x-if="villStreak()">
+                    <div class="vb-streak" :style="'--sub:' + villStreak().color"
+                         title="Las últimas del pack (o las de antes de la marca) son del mismo tipo">
+                      Llevas <b x-text="villStreak().n"></b> <span x-text="villStreak().label"></span> seguidas
+                    </div>
+                  </template>
+                  <div class="vb-legend muted small">
+                    <span><span class="vb-n zero">0</span> nunca</span>
+                    <span x-show="vill.goal > 1"><span class="vb-n low">1</span> menos de <span x-text="vill.goal"></span></span>
+                    <span><span class="vb-n ok" x-text="Math.max(1, vill.goal)"></span> llega</span>
+                    <span><span class="vb-here">✓</span> ya en este pack</span>
+                  </div>
+                </div>
+                <div class="vb-rep-list">
+                  <template x-for="r in villRepRows()" :key="r.key">
+                    <div>
+                      <template x-if="r.head">
+                        <div class="vb-rep-head" :style="'--sub:' + r.color">
+                          <i></i><span x-text="r.label"></span>
+                          <span class="muted" x-text="r.n"></span>
+                          <span class="vill-missing small" x-show="!r.noGoal && r.below && vill.goal" x-text="'· ' + r.below + ' por debajo'"></span>
+                          <span class="muted small" x-show="r.empty">· todas llegan</span>
+                        </div>
+                      </template>
+                      <template x-if="!r.head">
+                        <button type="button" class="vb-rep-row" :style="'--sub:' + villSubColor(r.sub)"
+                                :class="{here: r.here, extra: r.extra, nosub: !r.sub}" @click="villRepAdd(r)" :title="villRepTitle(r)">
+                          <span class="vb-n" :class="villCountClass(r.total)" x-text="r.total"></span>
+                          <span class="vb-num" x-text="r.number ?? ''"></span>
+                          <span class="vb-t" x-text="r.title"></span>
+                          <span class="vb-here" x-show="r.here" x-text="r.here > 1 ? '✓' + r.here : '✓'"></span>
+                          <span class="vb-dur" x-show="r.dur" x-text="r.dur"></span>
+                        </button>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </aside>
+            </div>
           </div>
         </template>
       </div>

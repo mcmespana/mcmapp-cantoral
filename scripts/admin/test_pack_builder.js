@@ -1,0 +1,132 @@
+// Tests de «montar un pack» en 🎄 → 🎼 Packs (static/villancicos.js): con qué
+// packs se compara, cuántas veces se ha cantado cada canción, dónde se añade
+// y cuántas del mismo tipo van seguidas.
+// Sin dependencias: `node scripts/admin/test_pack_builder.js`.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+// Lo que sale del contexto vm tiene otros prototipos: se compara como JSON.
+const eq = (a, b) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b);
+
+// villancicos.js es un script de navegador: se carga en un contexto propio.
+const ctx = { localStorage: { getItem: () => null, setItem: () => {} }, console };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, 'static', 'villancicos.js'), 'utf8') +
+                '\nthis.villancicosMixin = villancicosMixin;', ctx);
+
+const S = (n, title, sub, file) => ({
+  path: `songs/N. Navidad/${n}.${file}.cho`, filename: `${n}.${file}.cho`, number: n, title,
+  subcategory: sub, category_key: 'navidad', category_letter: 'N', home: true, duration: '',
+});
+const SONGS = [
+  S(0, 'Himno Villancicos Solidarios', 'clasicos', 'himno'),
+  S(1, 'Dime Niño', 'clasicos', 'dime_nino'),
+  S(3, 'Mi Navidad', 'actuales', 'mi_navidad'),
+  S(19, 'Hoy ha Nacido', 'actuales', 'hoy_ha_nacido'),
+  S(52, 'Celébrate', 'versiones', 'celebrate'),
+];
+const it = (s) => ({ song: `navidad/${s.filename.replace(/^\d+\.|\.cho$/g, '')}`, title: s.title, path: s.path, status: 'ok' });
+const PACK = (slug, title, order, items, extra = {}) => ({
+  slug, title, order, eventId: 'vs', eventTitle: 'Villancicos Solidarios', year: 2026, items, ...extra });
+
+function app(packs, current) {
+  const a = ctx.villancicosMixin();
+  a.vill.data = {
+    songs: SONGS, category: { letter: 'N' },
+    subcategories: ['clasicos', 'actuales', 'versiones', 'otras'].map((slug, i) => ({ slug, title: slug, order: i + 1 })),
+  };
+  a.vill.packs = packs;
+  a.data = { categories: [{ letter: 'N', indice_key: 'navidad' }], repo_songs: [] };
+  a.villOpenPack(current);
+  return a;
+}
+const [HIMNO, DIME, MI, HOY, CELE] = SONGS;
+const PACKS = [
+  PACK('ensayo-1', 'Ensayo 1', 1, [it(DIME), it(DIME), it(MI)]),
+  PACK('manana-1', 'Mañana 1', 2, [it(HIMNO), it(DIME), it(MI), { type: 'break', title: 'Pausa', minutes: 3 }]),
+  PACK('manana-2', 'Mañana 2', 3, [it(DIME), { song: null, title: 'Ande la Marimorena (popular)', status: 'missing' }]),
+  PACK('tarde-1', 'Tarde 1', 4, [it(HOY)]),
+  PACK('tarde-2', 'Tarde 2', 5, [it(CELE)]),
+  PACK('otro-ano', 'Mañana 1', 1, [it(CELE)], { year: 2025 }),
+];
+
+const tests = {
+  'por defecto cuentan los de la misma edición menos los ensayos (y menos él mismo)'() {
+    const a = app(PACKS, PACKS[3]);
+    eq(a.villCmpPacks().map(p => p.slug), ['ensayo-1', 'manana-1', 'manana-2', 'tarde-2']);
+    eq(a.villCmpSelected().map(p => p.slug), ['manana-1', 'manana-2', 'tarde-2']);
+  },
+  'un ensayo se deduce del título, pero manda lo marcado a mano'() {
+    const a = app(PACKS, null);
+    assert.strictEqual(a.villIsRehearsal({ title: 'Ensayo general' }), true);
+    assert.strictEqual(a.villIsRehearsal({ title: 'Ensayo 1', rehearsal: false }), false);
+    assert.strictEqual(a.villIsRehearsal({ title: 'Tarde 1', rehearsal: true }), true);
+    assert.strictEqual(a.villIsRehearsal({ title: 'Tarde 1' }), false);
+  },
+  'recuento: lo de los packs marcados + lo de este; por título si no está en el cantoral'() {
+    const a = app(PACKS, PACKS[3]);
+    a.vill.pack.items.push(it(DIME));
+    const c = a.villCounts();
+    eq([c[DIME.path].prev, c[DIME.path].here], [2, 1]);
+    eq([c[HOY.path].prev, c[HOY.path].here], [0, 1]);   // la de Tarde 1 es este pack
+    assert.strictEqual(c['t:ande la marimorena'].prev, 1);
+    assert.strictEqual(c[CELE.path].prev, 1);                           // Tarde 2
+    // Atajo «Mañana»: solo las mañanas
+    const g = a.villCmpGroups().find(x => x.label === 'Mañana');
+    eq(g.slugs, ['manana-1', 'manana-2']);
+    a.villCmpOnly(p => g.slugs.includes(p.slug));
+    assert.ok(a.villCmpGroupOn(g));
+    assert.strictEqual(a.villCounts()[CELE.path], undefined);
+    // «Anteriores»: los de orden menor que este (4), sin el ensayo
+    a.villCmpBefore();
+    eq(a.villCmpSelected().map(p => p.slug), ['manana-1', 'manana-2']);
+  },
+  'repertorio: especiales aparte, por subcategoría, y la meta marca las que faltan'() {
+    const a = app(PACKS, PACKS[3]);
+    a.vill.goal = 2;
+    const rows = a.villRepRows();
+    const heads = rows.filter(r => r.head).map(r => r.key);
+    eq(heads, ['h:especiales', 'h:clasicos', 'h:actuales', 'h:versiones', 'h:fuera']);
+    const st = a.villRepStats();                   // sin el himno: Dime 2 · Mi 1 · Hoy 1 · Celébrate 1
+    eq([st.n, st.below], [4, 3]);
+    a.vill.onlyBelow = true;
+    assert.ok(!a.villRepRows().some(r => r.key === DIME.path));
+    assert.strictEqual(a.villCountClass(0), 'zero');
+    assert.strictEqual(a.villCountClass(1), 'low');
+    assert.strictEqual(a.villCountClass(2), 'ok');
+  },
+  'clic en el repertorio: al final o detrás de la fila marcada, y la marca baja'() {
+    const a = app(PACKS, PACK('nuevo', 'Tarde 3', 6, [it(HIMNO), it(DIME)]));
+    const row = (s) => a.villRepRows().find(r => r.key === s.path);
+    a.villRepAdd(row(MI));
+    eq(a.vill.pack.items.map(i => i.title), ['Himno Villancicos Solidarios', 'Dime Niño', 'Mi Navidad']);
+    assert.strictEqual(a.vill.pack.items[2].song, 'navidad/mi_navidad');
+    a.villSetIns(0);
+    a.villRepAdd(row(HOY));
+    a.villRepAdd(row(CELE));
+    eq(a.vill.pack.items.map(i => i.title),
+      ['Himno Villancicos Solidarios', 'Hoy ha Nacido', 'Celébrate', 'Dime Niño', 'Mi Navidad']);
+    assert.strictEqual(a.vill.packIns, 2);
+    a.villRemoveItem(1);
+    assert.strictEqual(a.vill.packIns, 1);
+    assert.ok(a.vill.packDirty);
+  },
+  'mezcla y racha: el himno no cuenta; dos rosas seguidas se avisan'() {
+    const a = app(PACKS, PACK('nuevo', 'Tarde 3', 6, [it(HIMNO), it(DIME), it(MI), it(HOY)]));
+    const mix = a.villMix();
+    assert.strictEqual(mix.n, 3);
+    eq(mix.list.map(m => [m.slug, m.n]), [['clasicos', 1], ['actuales', 2]]);
+    const st = a.villStreak();
+    eq([st.n, st.color], [2, '#db2777']);
+    a.vill.packIns = 2;                       // detrás de «Mi Navidad»: solo una actual
+    assert.strictEqual(a.villStreak(), null);
+  },
+};
+
+let fails = 0;
+for (const [name, fn] of Object.entries(tests)) {
+  try { fn(); console.log('  ✓', name); } catch (e) { fails++; console.log('  ✗', name, '\n   ', e.message); }
+}
+console.log(fails ? `\n❌ ${fails} fallan` : `\n✅ ${Object.keys(tests).length}/${Object.keys(tests).length} tests OK`);
+process.exit(fails ? 1 : 0);

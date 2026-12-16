@@ -206,6 +206,35 @@ Pestaña **🎼 Packs** del admin:
   duración (si la canción no tiene `{duracion:}`) y notas (🎺🎻 instrumentos…).
 - Ordenar arrastrando (⠿) o con ▲▼; **⏸ Pausa** para presentaciones de la hucha;
   **⭐ Himno + Feliz Navidad** pone los cuatro de los extremos.
+- **Montar el pack** (al abrir uno, la lista de packs se esconde: **☰ Packs** la
+  vuelve a sacar). Dos columnas:
+  - **Izquierda, el pack**: cada canción con el **fondo del color de su
+    subcategoría** (⭐ clásicos verde, ✨ actuales rosa, 🎤 versiones morado,
+    🎶 otras naranja; se puede cambiar con `color` en `songs/indice.json` →
+    `navidad.subcategories`), la hora a la que empieza, cuántas veces suena
+    contando todo, tono · cejilla y duración. **✏️ Tono y notas** abre los campos
+    para cambiarlos. Un clic en una fila la **marca**: lo siguiente que se añada
+    va detrás de ella (y la marca baja con cada una); «＋ Lo que añadas va al
+    final» la quita.
+  - **Derecha, todo el repertorio** de Navidad, compacto, **por subcategoría y
+    número** (aparte: himno y Feliz Navidad, y lo que está en los packs sin estar
+    en Navidad). Cada una con las **veces que se ha cantado**: ⭕ 0 nunca,
+    amarillo por debajo de la meta, verde si llega; ✓ si ya está en este pack.
+    **Un clic la añade.** «solo las que faltan» deja solo las que no llegan.
+  - Arriba, **Contar lo cantado en**: los packs de la edición (se puede elegir
+    otra), marcados por defecto **todos menos los ensayos** (y menos el propio).
+    Atajos: **Todos**, por la primera palabra del título (**Mañana**, **Tarde**…),
+    **Anteriores** (los de `order` menor) y **Ninguno**. Lo que se toca a mano se
+    recuerda por pack (en el navegador). **🎯 Que cada una suene N veces**: la
+    meta (sin límites: solo colorea y cuenta las que faltan).
+  - **Mezcla**: barra con cuántas hay de cada tipo (sin himno ni Feliz Navidad)
+    junto a la duración, y aviso «Llevas 2 ✨ actuales seguidas» justo donde se
+    va a añadir.
+  - **🎤 Ensayo (no cuenta)** en ⚙ Datos del pack: un ensayo no suma en el
+    recuento. Sin marcar, se deduce del título («Ensayo 2»); marcado o
+    desmarcado a mano se guarda como `"rehearsal": true/false` en el pack. Es
+    solo del admin: **no se publica** en la app. El listado general
+    («Repertorio» de 2025) no es un ensayo: si no se quiere contar, se desmarca.
 - Exportar: **📋 WhatsApp** (texto al portapapeles), **🖨 Lista** (con horas),
   **🖨 Cancionero** (cada canción con acordes, **ya en el tono del pack**,
   pintada con la hoja de la app, una por página) y **⬇ .md**.
@@ -286,7 +315,8 @@ partir del último. Sin esas opciones, `--evento "texto libre"` funciona como
 antes.
 
 `python scripts/packs.py list` y `python scripts/packs.py export <pack> [--md]`
-funcionan sin el admin. Tests: `python scripts/test_packs.py`.
+funcionan sin el admin. Tests: `python scripts/test_packs.py` y, lo de montar un
+pack en el admin, `node scripts/admin/test_pack_builder.js`.
 
 **Cómo llegan a la app.** Al subir a `main` cualquier cambio en `packs/` (o en
 las canciones), el workflow `.github/workflows/publicar-packs.yml` ejecuta
