@@ -6,6 +6,15 @@
 {subcategoria: otras}
 {comentario: Cejilla según el Word: C/0-1-2}
 
+{start_of_abc: Trompeta · Intro}
+X:1
+M:4/4
+L:1/8
+K:Bm
+F3 E (3D2 C2B,2 | G2 z2 z2 DE | (3F2 G2F2 z2 DE | (3F2 G2F2 E2 D2 |
+F3 E (3D2 C2B,2 | G2 z2 z2 DE | (3F2 G2F2 z2 DE | (3F2 G2F2 E2 D2 |
+B,2 z2 z4 |]
+{end_of_abc}
 {c: Intro}
 {arr: solo: trompeta x2 e instrumentos}
 [Bm] [G] [D] [A]
