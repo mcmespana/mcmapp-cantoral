@@ -421,9 +421,19 @@ tres pestañas:
   Agrupados por **evento → año** (catálogo en `packs/eventos.json`; **＋ Nuevo
   evento**, **＋ edición**, **＋ pack** dentro de una edición) con su coro, lugar y
   orden; `event` se compone solo (`/api/pack-events/*`).
+  Al abrir un pack se **monta** a dos columnas: el pack a la izquierda (cada fila
+  con el color de su subcategoría) y **todo el repertorio** de Navidad a la
+  derecha, por subcategoría, con **cuántas veces se ha cantado** cada canción en
+  los packs marcados arriba (por defecto, los de la edición menos los ensayos;
+  atajos Todos / Mañana / Tarde / Anteriores) más las de este. Un clic la añade
+  (al final o detrás de la fila marcada). 🎯 meta de veces, barra de mezcla de
+  tipos y aviso de «llevas N del mismo tipo seguidas». **📜 Otro pack al lado**
+  enseña otro (por defecto el mismo del año anterior) para copiarlo o partir de él. `rehearsal` en el pack
+  (🎤 Ensayo) lo saca del recuento.
 
 Detalles, reglas de conversión y qué revisar: `docs/VILLANCICOS_SOLIDARIOS.md`.
-Tests: `python scripts/test_villancicos_docx.py` y `python scripts/test_packs.py`.
+Tests: `python scripts/test_villancicos_docx.py`, `python scripts/test_packs.py` y
+`node scripts/admin/test_pack_builder.js` (montar un pack).
 
 En el editor de cualquier canción, **📋 Datos extra → 🗂 Dónde sale**: la
 subcategoría (si su categoría tiene), «también en» otras categorías y la

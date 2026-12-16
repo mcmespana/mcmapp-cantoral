@@ -199,6 +199,11 @@ def normalize(data: dict) -> dict:
     notes = str(data.get("notes") or "").strip()
     if notes:
         out["notes"] = notes
+    # ¿Es un ensayo? Solo para el admin: al montar un pack, los ensayos no cuentan
+    # en «cuántas veces se ha cantado cada canción». Sin el campo se deduce del
+    # título («Ensayo 2»); se guarda solo si se marca a mano (también `false`).
+    if isinstance(data.get("rehearsal"), bool):
+        out["rehearsal"] = data["rehearsal"]
     date = str(data.get("date") or "").strip()
     if date:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
