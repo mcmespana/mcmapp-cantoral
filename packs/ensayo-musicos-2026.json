@@ -1,0 +1,105 @@
+{
+  "title": "Ensayo Músicos 2026",
+  "event": "Villancicos Solidarios 2026 · Hola caracola",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "place": "Hola caracola",
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 10,
+  "date": "2026-12-17",
+  "start": "17:00",
+  "targetMinutes": 120,
+  "items": [
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero"
+    },
+    {
+      "song": "navidad/campana_sobre_campana",
+      "title": "Campana sobre Campana"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    },
+    {
+      "song": "navidad/nochenteranochebuena",
+      "title": "Nochenteranochebuena"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios Anduvo en Pañales"
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/noche_de_paz",
+      "title": "Noche de Paz"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/la_graciosa_navidena",
+      "title": "La Graciosa Navideña"
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella Noche sin Sueño"
+    },
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad"
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras Huchas (luchas)"
+    },
+    {
+      "song": "navidad/quiero_una_luz",
+      "title": "Quiero una luz"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha Nacido"
+    }
+  ]
+}
