@@ -239,8 +239,30 @@ Pestaña **🎼 Packs** del admin:
   - **🎤 Ensayo (no cuenta)** en ⚙ Datos del pack: un ensayo no suma en el
     recuento. Sin marcar, se deduce del título («Ensayo 2»); marcado o
     desmarcado a mano se guarda como `"rehearsal": true/false` en el pack. Es
-    solo del admin: **no se publica** en la app. El listado general
-    («Repertorio» de 2025) no es un ensayo: si no se quiere contar, se desmarca.
+    solo del admin: **no se publica** en la app.
+- **📋 Listado general y 🚫 desactivadas** (la «primera hoja» del Word del
+  listado, la de todas las canciones de la edición). Es un pack más, marcado con
+  `"listado": true` (⚙ Datos del pack → «📋 Listado general (la hoja)»), y
+  **no cuenta** en el recuento por defecto (como los ensayos; se puede marcar a
+  mano). Cada canción lleva su número del listado (`n`) y las **grises**
+  —las que ese año no se cantan, pero algún día volverán— `"off": true`:
+  - En el listado, cada fila tiene **🚫 / ↺** para desactivarla o reactivarla
+    (sale tachada, «🚫 este año no»). **↕ Por número** lo ordena;
+    **＋ N de Navidad que faltan** añade las de Navidad que no están.
+  - **🖨 Hoja**: la hoja a imagen del Drive (A4, dos columnas de N · Canción ·
+    Tono · Pág · Cosas, cabecera negra, número en gris oscuro, **desactivadas en
+    gris**, leyenda A/B y «Versión {mes año}»). Tono como en la hoja: «lam C/1».
+  - Al montar cualquier pack de esa edición, la derecha saca las desactivadas
+    de sus grupos y las pone al final («🚫 Desactivadas en 2026»), fuera de la
+    meta («sin llegar» no las cuenta). Se pueden añadir igual si hace falta.
+  - Las desactivadas **no se publican** (`publishable()` se salta los `off`);
+    `n` sí viaja en el JSON del repo pero la app no lo usa.
+  - Se importa del Word con `python scripts/packs.py importar-listado
+    "<word>" --evento-id … --año 2026 --prefijo vs-2026 --solo-listado`: el gris
+    se saca del **color del texto** (todo ≥ `#B0B0B0`) y la tabla se lee **por
+    columnas** (izquierda y luego derecha), así queda en orden de número.
+    2026: `packs/vs-2026-repertorio.json` (5 grises); 2025:
+    `packs/hucha-2025-repertorio.json`.
 - Exportar: **📋 WhatsApp** (texto al portapapeles), **🖨 Lista** (con horas),
   **🖨 Cancionero** (cada canción con acordes, **ya en el tono del pack**,
   pintada con la hoja de la app, una por página) y **⬇ .md**.
