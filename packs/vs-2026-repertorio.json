@@ -1,0 +1,453 @@
+{
+  "title": "Repertorio",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 3,
+  "notes": "Todas las del listado, con tono, página del cantoral en papel e instrumentos. Las grises (🚫) no se cantan este año.",
+  "listado": true,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Edificio Hucha",
+      "key": "Am",
+      "capo": 1,
+      "notes": "🎺",
+      "page": "A0",
+      "n": 0
+    },
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad",
+      "key": "G",
+      "notes": "🎺🎻",
+      "page": "A0",
+      "n": 0
+    },
+    {
+      "song": "navidad/dime_nino",
+      "title": "Dime Niño",
+      "key": "C",
+      "capo": 7,
+      "notes": "= SOL 🎺",
+      "page": "A1",
+      "n": 1
+    },
+    {
+      "song": "navidad/mi_navidad",
+      "title": "Mi Navidad",
+      "key": "C",
+      "capo": 2,
+      "notes": "o 4 🎻",
+      "page": "A2",
+      "n": 3
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎻",
+      "page": "A2",
+      "n": 4
+    },
+    {
+      "song": "navidad/campana_sobre_campana",
+      "title": "Campana sobre Campana",
+      "key": "C",
+      "capo": 1,
+      "notes": "🎺",
+      "page": "A2",
+      "n": 5
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "Ay del Chiquirritín",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎺",
+      "page": "A3",
+      "n": 6
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad",
+      "key": "C",
+      "capo": 3,
+      "notes": "🎺",
+      "page": "A3",
+      "n": 7
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, bianco Natale",
+      "key": "G",
+      "capo": 3,
+      "notes": "🎹🎺epic final",
+      "page": "A4",
+      "n": 10
+    },
+    {
+      "song": "navidad/hacia_belen",
+      "title": "Hacia Belén",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎺",
+      "page": "A5",
+      "n": 11
+    },
+    {
+      "song": "navidad/los_peces_en_el_rio",
+      "title": "Los Peces En El Rio",
+      "key": "Am",
+      "capo": 4,
+      "page": "A5",
+      "n": 12
+    },
+    {
+      "song": "navidad/navidad",
+      "title": "Navidad es Navidad - Canción para la Navidad",
+      "n": 13,
+      "off": true
+    },
+    {
+      "song": "navidad/ande_ande_la_marimorena",
+      "title": "Ande la Marimorena",
+      "key": "G",
+      "capo": 3,
+      "page": "A7",
+      "n": 14
+    },
+    {
+      "song": "navidad/esta_nevando",
+      "title": "Está Nevando",
+      "key": "Em",
+      "notes": "🎻",
+      "page": "A8",
+      "n": 15
+    },
+    {
+      "song": "navidad/navidad_es_navidad",
+      "title": "Navidad, es Navidad",
+      "key": "C",
+      "notes": "🪕",
+      "page": "A11",
+      "n": 16
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad (Rosana)",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎺",
+      "page": "A13",
+      "n": 17
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo",
+      "key": "Am",
+      "capo": 2,
+      "page": "A14",
+      "n": 18
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha nacido",
+      "key": "D",
+      "capo": 3,
+      "notes": "🎻🎺",
+      "page": "B15",
+      "n": 19
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella noche sin sueño",
+      "key": "D",
+      "capo": 3,
+      "notes": "🎻🎺",
+      "page": "B15",
+      "n": 20
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores",
+      "key": "Am",
+      "capo": 3,
+      "page": "B15",
+      "n": 21
+    },
+    {
+      "song": "navidad/burrito_sabanero",
+      "title": "Burrito Sabanero",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎺",
+      "page": "B15",
+      "n": 22
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎺(intro corta)",
+      "page": "B16",
+      "n": 23
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah",
+      "key": "G",
+      "notes": "🎹",
+      "page": "B16",
+      "n": 24
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day",
+      "key": "C",
+      "capo": 2,
+      "notes": "🎹",
+      "page": "B16",
+      "n": 25
+    },
+    {
+      "song": "navidad/vere_la_estrella",
+      "title": "Veré la estrella",
+      "key": "G",
+      "capo": 4,
+      "page": "B17",
+      "n": 26
+    },
+    {
+      "song": "navidad/buena_energia",
+      "title": "Buena Energía",
+      "key": "Bm",
+      "capo": 1,
+      "page": "B17",
+      "n": 27
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus Sueños",
+      "key": "C",
+      "capo": 2,
+      "page": "B18",
+      "n": 29
+    },
+    {
+      "song": "navidad/dale_la_vuelta",
+      "title": "Dale la Vuelta",
+      "key": "C",
+      "capo": 4,
+      "page": "B19",
+      "n": 31
+    },
+    {
+      "song": "navidad/contigo_me_la_juego",
+      "title": "Contigo me la Juego",
+      "n": 32,
+      "off": true
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños 2014",
+      "key": "C",
+      "capo": 4,
+      "page": "B21",
+      "n": 34
+    },
+    {
+      "song": "navidad/sonare",
+      "title": "Soñaré",
+      "key": "G",
+      "capo": 4,
+      "page": "B22",
+      "n": 37
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want For Christmas",
+      "key": "C",
+      "capo": 3,
+      "page": "B23",
+      "n": 38
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti",
+      "key": "G",
+      "capo": 2,
+      "notes": "🎹🎺",
+      "page": "B25",
+      "n": 42
+    },
+    {
+      "song": null,
+      "title": "Empezar de Nuevo",
+      "key": "G",
+      "capo": 2,
+      "page": "B25",
+      "n": 43,
+      "off": true
+    },
+    {
+      "song": "navidad/sigue_tu_estrella",
+      "title": "Sigue tu Estrella",
+      "key": "C",
+      "capo": 2,
+      "page": "B27",
+      "n": 46,
+      "off": true
+    },
+    {
+      "song": null,
+      "title": "Cascada",
+      "key": "A",
+      "capo": 1,
+      "page": "B27",
+      "n": 47,
+      "off": true
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos",
+      "key": "C",
+      "capo": 2,
+      "page": "B28",
+      "n": 48
+    },
+    {
+      "song": "navidad/noche_de_paz",
+      "title": "Noche de Paz",
+      "key": "D",
+      "capo": 3,
+      "notes": "🎻",
+      "page": "B28",
+      "n": 49
+    },
+    {
+      "song": "navidad/celebrate",
+      "title": "Celébrate",
+      "key": "G",
+      "capo": 2,
+      "notes": "🎺",
+      "page": "B30",
+      "n": 52
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya es Navidad",
+      "key": "C",
+      "capo": 3,
+      "notes": "🎺",
+      "page": "B32",
+      "n": 55
+    },
+    {
+      "song": "navidad/hoy_en_belen",
+      "title": "Hoy en Belén",
+      "key": "C",
+      "page": "B32",
+      "n": 56,
+      "off": true
+    },
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad",
+      "key": "D",
+      "notes": "🪕🎺",
+      "page": "B33",
+      "n": 58
+    },
+    {
+      "song": "navidad/nochenteranochebuena",
+      "title": "Nochenochebuena",
+      "notes": "LA-RE C/4 🎹",
+      "page": "B34",
+      "n": 59
+    },
+    {
+      "song": "navidad/olor_a_tostadas",
+      "title": "Olor a tostadas",
+      "n": 60,
+      "off": true
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras luchas",
+      "key": "Bm",
+      "capo": 1,
+      "notes": "🎺",
+      "page": "B36",
+      "n": 62
+    },
+    {
+      "song": null,
+      "title": "Suerte",
+      "key": "D",
+      "page": "B37",
+      "n": 63,
+      "off": true
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de la Navidad",
+      "key": "C",
+      "capo": 2,
+      "page": "B38",
+      "n": 64
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella",
+      "key": "D",
+      "capo": 2,
+      "page": "B39",
+      "n": 65
+    },
+    {
+      "song": null,
+      "title": "Podemos Vencer",
+      "key": "D",
+      "capo": 1,
+      "page": "B40",
+      "n": 66
+    },
+    {
+      "song": "navidad/lo_que_realmente_importa",
+      "title": "Lo que realmente importa",
+      "page": "B41",
+      "n": 67,
+      "off": true
+    },
+    {
+      "song": "navidad/quiero_una_luz",
+      "title": "Quiero una luz",
+      "page": "B41",
+      "n": 68
+    },
+    {
+      "song": "navidad/la_graciosa_navidena",
+      "title": "La Graciosa Navideña",
+      "n": 69
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios anduvo en pañales",
+      "n": 70
+    },
+    {
+      "song": "navidad/es_navidad_dejate_nacer",
+      "title": "Es Navidad (déjate nacer)",
+      "n": 72,
+      "off": true
+    }
+  ]
+}

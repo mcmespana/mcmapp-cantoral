@@ -1076,6 +1076,12 @@
             </span>
           </p>
 
+          <div class="git-conflicts" x-show="(git.conflicts || []).length">
+            ⚠ <b x-text="(git.conflicts || []).map(f => f.split('/').pop()).join(', ')"></b>
+            tiene marcas de conflicto (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> / <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>):
+            al bajarse lo de la nube no se pudo juntar con tus cambios. Ábrela, quédate con lo bueno
+            y borra las líneas de las marcas; hasta entonces no se sube.
+          </div>
           <div x-show="git.changedCount > 0" style="margin-bottom:12px">
             <div class="muted small" style="margin-bottom:4px">
               <span x-text="git.changedCount"></span> archivo(s) con cambios:
@@ -1750,12 +1756,15 @@
           <th style="width:26px"></th><th style="width:86px" title="Escribe el número y pulsa Intro. 0 = especiales">Nº ✎</th><th>Canción</th>
           <th style="width:80px">Tono</th><th style="width:56px">Dura</th>
           <th style="width:170px">Subcategoría</th><th style="width:210px">Dónde vive</th>
+          <th style="width:104px" :title="villSongsEdition() ? 'Si se canta en ' + villSongsEdition().title + '. Las 🚫 se van al final, salen plegadas al montar los packs y no se publican en el listado.' : 'Crea el evento y su año en 🎼 Packs'"
+              x-text="villSongsEdition() ? 'En ' + villSongsEdition().year : 'Este año'"></th>
         </tr></thead>
         <tbody>
           <template x-for="row in villRows()" :key="row.key">
-            <tr :class="row.head ? 'vill-group' : ''">
+            <tr :class="row.head ? 'vill-group' + (row.off ? ' vill-group-off' : '') : (row.off ? 'vill-row-off' : '')">
               <template x-if="row.head">
-                <td colspan="7"><span x-text="row.label"></span> <span class="muted small" x-text="'· ' + row.n"></span></td>
+                <td colspan="8"><span x-text="row.label"></span> <span class="muted small" x-text="'· ' + row.n"></span>
+                  <span class="muted small" x-show="row.off"> · salen plegadas al montar los packs y en gris en la hoja</span></td>
               </template>
               <template x-if="!row.head">
                 <td><input type="checkbox" :checked="vill.selected.includes(row.s.path)" @change="villToggle(row.s.path)"></td>
@@ -1829,6 +1838,15 @@
                               @click="villAlsoIn(row.s.path, 'navidad', '', true)">Quitar de Navidad</button>
                     </div>
                   </template>
+                </td>
+              </template>
+              <template x-if="!row.head">
+                <td class="vill-off-cell">
+                  <button class="btn-mini vill-off-toggle" :class="{off: row.off}" x-show="villSongsEdition()"
+                          :disabled="vill.offBusy === row.s.path" @click="villSetOff(row.s, !row.off)"
+                          :title="row.off ? 'Volver a cantarla en ' + villSongsEdition()?.year
+                                          : 'Este año no se canta: al final de la lista, plegada al montar los packs y en gris en la hoja'"
+                          x-text="row.off ? '↺ Activar' : '🚫 Desactivar'"></button>
                 </td>
               </template>
             </tr>
@@ -2090,6 +2108,13 @@
                           @click.prevent.stop="villNewPackIn(g.id, y.year)"
                           title="Un pack nuevo en esta edición (con su evento, año y siguiente orden)">＋ pack</button>
                 </summary>
+                <template x-if="y.listado">
+                  <div class="vill-listado-link" :class="{on: vill.packSlug === y.listado.slug}" @click="villOpenPack(y.listado)"
+                       title="Todas las canciones de la edición, para imprimir la hoja. Las que no se cantan se marcan en 🎄 Canciones.">
+                    📋 Listado y hoja
+                    <span class="muted small" x-text="(y.listado.items.filter(i => i.off).length || 'ninguna') + ' no se cantan'"></span>
+                  </div>
+                </template>
                 <p class="muted small" x-show="!y.packs.length">Todavía no hay packs en esta edición.</p>
                 <template x-for="p in y.packs" :key="p.slug">
                   <div class="vill-pack-card" :class="{on: vill.packSlug === p.slug}" @click="villOpenPack(p)">
@@ -2446,8 +2471,10 @@
                   <template x-for="r in villRepRows()" :key="r.key">
                     <div>
                       <template x-if="r.head">
-                        <div class="vb-rep-head" :style="'--sub:' + r.color">
-                          <i></i><span x-text="r.label"></span>
+                        <div class="vb-rep-head" :style="'--sub:' + r.color" :class="{fold: r.fold}"
+                             @click="r.fold && (vill.showOff = !vill.showOff)"
+                             :title="r.fold ? 'Este año no se cantan (se marcan en 🎄 Canciones). Clic para ' + (vill.showOff ? 'plegarlas' : 'verlas') : ''">
+                          <i></i><span x-show="r.fold" x-text="vill.showOff ? '▾' : '▸'"></span><span x-text="r.label"></span>
                           <span class="muted" x-text="r.n"></span>
                           <span class="vill-missing small" x-show="!r.noGoal && r.below && vill.goal" x-text="'· ' + r.below + ' por debajo'"></span>
                           <span class="muted small" x-show="r.empty">· todas llegan</span>

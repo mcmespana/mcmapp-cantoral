@@ -30,6 +30,7 @@ cabecera de metadatos…). Va aparte para no engordar más server.py.
   POST /api/pack-events/<id>/editions     «+ Nueva edición» {year, place?, date?}
   GET  /api/pack-events/<id>/editions/<año>/new-pack
                                           lo que hereda un pack nuevo de esa edición (+ siguiente order)
+  POST /api/packs/song-off               🚫/↺ una canción en el listado general de la edición
   DELETE /api/packs/<slug>
   GET  /api/packs/<slug>/songs            .cho de cada canción (para imprimir)
   GET  /api/packs/<slug>/export?format=txt|md
@@ -815,6 +816,21 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         except ValueError as e:
             abort(400, str(e))
         return jsonify({"ok": True, "slug": slug, "pack": dict(pk.resolve(saved, pack_index()), slug=slug)})
+
+    @app.route("/api/packs/song-off", methods=["POST"])
+    def packs_song_off():
+        """🚫 desde el montador: esta canción no se canta en la edición (o ↺ sí).
+        Body: {eventId, year, ref?, title, off}. Toca el listado general de la
+        edición (lo crea si no hay) y lo devuelve resuelto."""
+        body = request.get_json(silent=True) or {}
+        index = pack_index()
+        try:
+            slug, saved = pk.set_song_off(body.get("eventId") or "", body.get("year"),
+                                          body.get("ref") or None, str(body.get("title") or ""),
+                                          bool(body.get("off")), index)
+        except ValueError as e:
+            abort(400, str(e))
+        return jsonify({"ok": True, "slug": slug, "pack": dict(pk.resolve(saved, index), slug=slug)})
 
     # Eventos (Evento → Edición → Repertorios): el catálogo vive en packs/eventos.json.
 

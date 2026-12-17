@@ -856,6 +856,27 @@ def test_commit_real_solo_lleva_ese_archivo():
         assert git("rev-parse", "HEAD").stdout == before
 
 
+def test_subir_no_sube_marcas_de_conflicto():
+    """Tras un autostash que no casa, la canción queda con <<<<<<< / >>>>>>>:
+    «📦 Subir» no la sube (antes llegaban así a la app) y el estado lo avisa."""
+    rel = f"songs/E. Ofertorio/{SONG}"
+    porcelain = f" M {rel}\n?? songs-backup-edits/x/\n"
+    git = FakeGit({"status": [(0, porcelain, "")] * 3})     # subir · estado · sus marcas
+    with sandbox(git=git) as (client, repo, _):
+        (repo / rel).write_text("{title: X}\n<<<<<<< Updated upstream\nA\n=======\nB\n>>>>>>> Stashed changes\n",
+                                encoding="utf-8")
+        r = client.post("/api/git/commit", json={"message": "cambios"})
+        data = r.get_json()
+        assert r.status_code == 409 and data["conflicts"] == [rel] and SONG in data["error"]
+        assert not git.named("add") and not git.named("commit")
+        st = client.get("/api/git/status").get_json()
+        assert st["conflicts"] == [rel]
+    # Sin marcas, sube como siempre.
+    git = FakeGit({"status": [(0, f" M {rel}\n", "")]})
+    with sandbox(git=git) as (client, _, _):
+        assert client.post("/api/git/commit", json={"message": "cambios"}).get_json()["ok"] is True
+
+
 REAL_GIT = server._run_git
 
 

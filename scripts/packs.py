@@ -446,6 +446,85 @@ def next_order(event_id: str, year, exclude: str = "") -> int:
     return top + 1
 
 
+# ─────────── 🚫 Las que una edición no canta (en su listado general) ─────────── #
+
+def listado_slug(event_id: str, year) -> Optional[str]:
+    """El pack «listado general» (`listado: true`) de una edición, si lo hay."""
+    eid, y = parse_event_id(event_id), parse_year(year)
+    for slug in list_slugs():
+        try:
+            p = load(slug)
+        except (ValueError, OSError):
+            continue
+        if p.get("listado") and p.get("eventId") == eid and p.get("year") == y:
+            return slug
+    return None
+
+
+def _number_of(filename: str) -> Optional[int]:
+    m = re.match(r"(\d+)\.", filename or "")
+    return int(m.group(1)) if m else None
+
+
+def new_listado(event_id: str, year, index: SongIndex) -> dict:
+    """Un listado general nuevo para la edición: todas las de Navidad, por número."""
+    rows = sorted((r for r in index.by_ref.values() if r.get("category_key") == "navidad"),
+                  key=lambda r: (_number_of(r["filename"]) is None, _number_of(r["filename"]) or 0,
+                                 title_key(r.get("title") or "")))
+    items = []
+    for r in rows:
+        it = {"song": r["ref"], "title": r.get("title") or ""}
+        n = _number_of(r["filename"])
+        if n is not None:
+            it["n"] = n
+        items.append(it)
+    return normalize(dict(event_defaults(event_id, year), title="Listado general", listado=True,
+                          notes="Todas las canciones de la edición. Las grises (🚫) no se cantan este año.",
+                          items=items))
+
+
+def set_song_off(event_id: str, year, ref: Optional[str], title: str, off: bool,
+                 index: SongIndex) -> Tuple[str, dict]:
+    """Marca (o desmarca) una canción como «este año no se canta» en el listado
+    general de la edición; si la edición no tiene listado, se crea con todas
+    las de Navidad. → (slug, pack guardado).
+
+    La canción se busca por su canción enlazada (`ref`) o, si no tiene, por el
+    título. Si no está en el listado y se desactiva, se añade al final.
+    """
+    if parse_event_id(event_id) is None or parse_year(year) is None:
+        raise ValueError("El pack no tiene evento y año: no se sabe de qué edición es.")
+    slug = listado_slug(event_id, year)
+    if slug:
+        pack = load(slug)
+    else:
+        pack = new_listado(event_id, year, index)
+        slug = pack_slug(f"{event_id} {year} listado")
+    want = title_key(title)
+    hit = None
+    for it in pack.get("items", []):
+        if it.get("type") == "break":
+            continue
+        row, _ = index.find(it.get("song"), it.get("title", ""))
+        same = (ref and row and row["ref"] == ref) or (not ref and title_key(it.get("title", "")) == want)
+        if same:
+            hit = it
+            break
+    if hit is None:
+        if not off:
+            return slug, save(slug, pack)
+        hit = {"song": ref, "title": title}
+        n = _number_of((index.by_ref.get(ref) or {}).get("filename", "")) if ref else None
+        if n is not None:
+            hit["n"] = n
+        pack["items"].append(hit)
+    if off:
+        hit["off"] = True
+    else:
+        hit.pop("off", None)
+    return slug, save(slug, relink(pack, index))
+
+
 # ─────────────────────────── Resolver canciones ─────────────────────────── #
 
 def in_navidad(row: dict) -> bool:

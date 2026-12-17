@@ -2661,6 +2661,35 @@ def _run_git(args: List[str], timeout: int = 30) -> subprocess.CompletedProcess:
     )
 
 
+_CONFLICT_RE = re.compile(r"^(<<<<<<< |>>>>>>> )", re.M)
+
+
+def _conflicted_files() -> List[str]:
+    """Archivos con cambios que han quedado con marcas de conflicto de git
+    (<<<<<<< / >>>>>>>): pasa cuando al bajarse lo de la nube no se pudieron
+    volver a poner encima los cambios sin subir («autostash»). Subirlos tal
+    cual metería las marcas en la canción, y de ahí a la app."""
+    st = _run_git(["status", "--porcelain"]).stdout
+    out = []
+    for ln in st.split("\n"):
+        if len(ln) < 4 or "D" in ln[:2]:
+            continue
+        rel = ln[3:].strip().strip('"')
+        if " -> " in rel:
+            rel = rel.split(" -> ", 1)[1].strip('"')
+        if ln[:2] in ("UU", "AA", "DU", "UD"):
+            out.append(rel)
+            continue
+        p = REPO_DIR / rel
+        if p.is_file() and p.suffix in (".cho", ".json", ".md", ".txt") and p.stat().st_size < 2_000_000:
+            try:
+                if _CONFLICT_RE.search(p.read_text(encoding="utf-8", errors="replace")):
+                    out.append(rel)
+            except OSError:
+                pass
+    return out
+
+
 def _git_detail(proc: subprocess.CompletedProcess) -> str:
     """Primera línea útil del error de git, para no tragarnos el motivo real."""
     txt = (proc.stderr or "") + "\n" + (proc.stdout or "")
@@ -2711,6 +2740,7 @@ def api_git_status():
             "ahead": ahead,
             "behind": behind,
             "dirty": len(changed) > 0,
+            "conflicts": _conflicted_files() if changed else [],
             "changed_files": changed,
             "changed_count": len(changed),
             "fetched": fetched,
@@ -2788,6 +2818,14 @@ def api_git_commit():
         return proc.returncode == 0
 
     try:
+        bad = _conflicted_files()
+        if bad:
+            return jsonify({"ok": False, "steps": steps, "conflicts": bad,
+                            "error": "No se sube: " + ", ".join(Path(b).name for b in bad[:5])
+                                     + (" y más" if len(bad) > 5 else "")
+                                     + " tiene marcas de conflicto (<<<<<<< / >>>>>>>), de cuando se "
+                                       "bajaron cambios de la nube encima de los tuyos. Ábrela, quédate "
+                                       "con lo bueno, borra las líneas de las marcas y vuelve a subir."}), 409
         add = _run_git(["add", "-A"])
         if not step("add", add):
             return jsonify({"ok": False, "steps": steps,
