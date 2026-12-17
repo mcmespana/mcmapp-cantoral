@@ -442,6 +442,12 @@
       "song": null,
       "title": "Dios anduvo en pañales",
       "n": 70
+    },
+    {
+      "song": "navidad/es_navidad",
+      "title": "Es Navidad",
+      "n": 72,
+      "off": true
     }
   ]
 }
