@@ -1981,3 +1981,19 @@ table.catalog-table tr.cat-group-row a:hover { text-decoration: underline; }
 .abc-tonos-song:first-of-type { border-top: 0; }
 .abc-tonos-song a { font-weight: 600; margin-right: 8px; }
 .abc-tonos-song ul { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }
+
+/* 🚫 Las que este año no se cantan: se marcan en 🎄 Canciones */
+.vill-table tr.vill-group-off td { color: var(--fg-3); border-top: 2px dashed var(--border); }
+.vill-table tr.vill-row-off td { opacity: .55; }
+.vill-table tr.vill-row-off td:last-child { opacity: 1; }
+.vill-table tr.vill-row-off a { text-decoration: line-through; }
+.vill-off-toggle { white-space: nowrap; }
+.vill-off-toggle.off { border-color: var(--accent); color: var(--accent); }
+.vb-rep-head.fold { cursor: pointer; color: var(--fg-3); }
+.vb-rep-head.fold:hover { color: var(--fg); }
+.vill-listado-link { margin-top: 6px; padding: 6px 12px; border: 1px dashed var(--border); border-radius: 8px;
+  cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+.vill-listado-link:hover, .vill-listado-link.on { border-color: var(--accent); }
+.git-conflicts { margin-bottom: 12px; padding: 8px 10px; border-radius: 6px; font-size: 13px;
+  background: color-mix(in srgb, var(--warn, #d97706) 14%, transparent); border: 1px solid var(--warn, #d97706); }
+.vill-off-toggle.off:hover { color: #fff; }

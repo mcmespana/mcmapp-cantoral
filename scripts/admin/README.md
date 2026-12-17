@@ -430,9 +430,13 @@ tres pestañas:
   tipos y aviso de «llevas N del mismo tipo seguidas». **📜 Otro pack al lado**
   enseña otro (por defecto el mismo del año anterior) para copiarlo o partir de él. `rehearsal` en el pack
   (🎤 Ensayo) lo saca del recuento. **📋 Listado general** (`listado: true`, la
-  primera hoja del Word): 🚫/↺ desactiva las que ese año no se cantan (`off`, no se
-  publican; en los demás packs de la edición salen aparte, en gris) y **🖨 Hoja**
-  imprime la hoja como la del Drive.
+  primera hoja del Word; en la lista va aparte como «📋 Listado y hoja»): las que ese
+  año no se cantan (`off`, no se publican) se marcan con **🚫 Desactivar** en
+  🎄 Canciones (`POST /api/packs/song-off`) y al montar salen plegadas al final;
+  **🖨 Hoja** imprime la hoja como la del Drive.
+- **📦 Subir a la nube** no sube archivos con marcas de conflicto (`<<<<<<<` /
+  `>>>>>>>`, de un autostash que no casó al bajar de la nube): avisa en el estado de
+  git (`conflicts` en `/api/git/status`) hasta que se arreglen a mano.
 
 Detalles, reglas de conversión y qué revisar: `docs/VILLANCICOS_SOLIDARIOS.md`.
 Tests: `python scripts/test_villancicos_docx.py`, `python scripts/test_packs.py` y

@@ -392,5 +392,36 @@ def _run():
     print(f"\n✅ {len(tests)}/{len(tests)} tests OK")
 
 
+def test_desactivar_desde_el_montador_crea_o_toca_el_listado():
+    with carpeta_packs():
+        # Sin listado en 2026: se crea con todas las de Navidad, por número, y la marcada en gris.
+        slug, p = pk.set_song_off("villancicos-solidarios", 2026, "navidad/hecho_con_tus_suenos_14",
+                                  "Hecho con tus sueños’14", True, INDEX)
+        assert pk.listado_slug("villancicos-solidarios", 2026) == slug
+        assert p["listado"] is True and p["eventId"] == "villancicos-solidarios" and p["year"] == 2026
+        assert [(i["title"], i.get("n"), i.get("off", False)) for i in p["items"]] == [
+            ("Hoy ha Nacido", 19, False), ("Hecho con tus sueños’14", 34, True)]
+        # Otra vez el mismo: se reactiva en el mismo listado, sin duplicar.
+        slug2, p = pk.set_song_off("villancicos-solidarios", 2026, "navidad/hecho_con_tus_suenos_14",
+                                   "x", False, INDEX)
+        assert slug2 == slug and not any(i.get("off") for i in p["items"]) and len(p["items"]) == 2
+        # Una que no estaba (Somos Consolación, de Himnos): se añade al final ya en gris.
+        _, p = pk.set_song_off("villancicos-solidarios", 2026, "himnos/somos_consolacion",
+                               "Somos Consolación", True, INDEX)
+        assert p["items"][-1] == {"song": "himnos/somos_consolacion", "title": "Somos Consolación",
+                                  "n": 1, "off": True}
+        # Por el título, si el listado no la tiene enlazada.
+        pk.save(slug, dict(p, items=p["items"] + [{"song": None, "title": "Cascada"}]))
+        _, p = pk.set_song_off("villancicos-solidarios", 2026, None, "cascada", True, INDEX)
+        assert p["items"][-1] == {"song": None, "title": "Cascada", "off": True}
+        # 2025 no se toca; sin evento, no se sabe de qué edición es.
+        assert pk.listado_slug("villancicos-solidarios", 2025) is None
+        try:
+            pk.set_song_off("", 2026, None, "x", True, INDEX)
+            assert False
+        except ValueError:
+            pass
+
+
 if __name__ == "__main__":
     _run()

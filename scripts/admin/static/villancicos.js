@@ -120,6 +120,8 @@ function villancicosMixin() {
       packIns: null,           // índice tras el que se añade (null = al final)
       side: 'rep',             // columna derecha: 'rep' (repertorio) | 'ref' (otro pack al lado)
       refSlug: '',             // el pack que se ve al lado
+      showOff: false,          // en el repertorio, desplegar las que este año no se cantan
+      offBusy: '',             // la canción que se está marcando 🚫/↺
     },
 
     // ─────────── Navegación ─────────── #
@@ -128,7 +130,7 @@ function villancicosMixin() {
       if (tab) this.vill.tab = tab;
       await this.villLoad();
       if (this.vill.tab === 'word' && !this.vill.word) this.villLoadWord();
-      if (this.vill.tab === 'packs') this.villLoadPacks();
+      if (this.vill.tab === 'packs' || !this.vill.packs.length) this.villLoadPacks();
     },
     villTab(tab) {
       if (this.vill.tab === 'packs' && tab !== 'packs' && this.vill.packDirty &&
@@ -204,7 +206,69 @@ function villancicosMixin() {
         rows.push({ head: true, key: 'h:' + g, slug: g, label: this.villSubLabel(g), n: list.length });
         list.forEach(s => rows.push({ head: false, key: s.path, s }));
       }
+      // 🚫 Las que la edición en curso no canta: al final, todas juntas.
+      const off = this.villSongsOffKeys();
+      if (off.size) {
+        const offRows = rows.filter(r => !r.head && off.has(r.s.path));
+        const keep = rows.filter(r => r.head || !off.has(r.s.path));
+        const out = keep.filter((r, i) => !r.head || (keep[i + 1] && !keep[i + 1].head))
+          .map(r => r.head ? { ...r, n: keep.filter(x => !x.head && (known.has(x.s.subcategory) ? x.s.subcategory : '') === r.slug).length } : r);
+        if (offRows.length) {
+          const ed = this.villSongsEdition();
+          out.push({ head: true, key: 'h:off', slug: 'off', off: true, n: offRows.length,
+                     label: '🚫 No se cantan en ' + (ed ? ed.year : 'esta edición') });
+          offRows.forEach(r => out.push({ ...r, off: true }));
+        }
+        return out;
+      }
       return rows;
+    },
+    // ── 🚫 Este año no se canta (en el listado general de la edición) ──
+    // La edición de la que se habla en 🎄: la del último año de Villancicos Solidarios
+    // (o del primer evento que haya).
+    villSongsEdition() {
+      const evs = this.vill.events || {};
+      const id = evs['villancicos-solidarios'] ? 'villancicos-solidarios' : Object.keys(evs)[0];
+      if (!id) return null;
+      const years = Object.keys(evs[id].editions || {}).map(Number).filter(Boolean);
+      for (const p of this.vill.packs) if (p.eventId === id && p.year) years.push(Number(p.year));
+      if (!years.length) return null;
+      const year = Math.max(...years);
+      return { eventId: id, year, key: `${id}|${year}`, title: `${evs[id].title} ${year}` };
+    },
+    villEditionListado(key) {
+      return key ? this.vill.packs.find(p => p.listado && this.villEditionKey(p) === key) || null : null;
+    },
+    villSongsOffKeys() {
+      const ed = this.villSongsEdition();
+      const l = ed && this.villEditionListado(ed.key);
+      return new Set((l?.items || []).filter(i => i.off && i.type !== 'break').map(i => this.villItemKey(i)));
+    },
+    // s: canción de Navidad (o una fila con título). ed: {eventId, year}.
+    async villSetOff(s, off, ed = this.villSongsEdition()) {
+      if (!ed) { alert('No hay ninguna edición: crea primero el evento y su año en 🎼 Packs.'); return; }
+      const ref = s.filename ? this.villRefOf(s) : (s.ref || null);
+      this.vill.offBusy = s.path || s.title;
+      try {
+        const r = await fetch('/api/packs/song-off', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventId: ed.eventId, year: ed.year, ref, title: s.title, off }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+        const i = this.vill.packs.findIndex(p => p.slug === j.slug);
+        if (i >= 0) this.vill.packs.splice(i, 1, j.pack); else this.vill.packs.push(j.pack);
+        villPacksVersion++;
+        // Si ese listado está abierto y sin tocar, se pone al día.
+        if (this.vill.packSlug === j.slug && !this.vill.packDirty) {
+          this.vill.pack = Object.assign(this.vill.pack, JSON.parse(JSON.stringify(j.pack)));
+        }
+        this.loadGitStatus && this.loadGitStatus(true);
+      } catch (e) {
+        alert('No se pudo: ' + e.message);
+      } finally {
+        this.vill.offBusy = '';
+      }
     },
     villToggle(path) {
       const sel = new Set(this.vill.selected);
@@ -748,7 +812,9 @@ function villancicosMixin() {
       for (const p of this.vill.packs) {
         const id = p.eventId || '';
         const g = group(id, id ? (p.eventTitle || id) : 'Sin evento', p.choir?.name || '');
-        yearOf(g, Number(p.year) || 0).packs.push(p);
+        const y = yearOf(g, Number(p.year) || 0);
+        // El listado general no es un repertorio: va aparte, como «📋 Listado y hoja».
+        if (p.listado && !y.listado) y.listado = p; else y.packs.push(p);
       }
       const byOrder = (a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || (a.title || '').localeCompare(b.title || '', 'es');
       const out = [...groups.values()].map(g => ({
@@ -760,7 +826,8 @@ function villancicosMixin() {
     },
     villYearOpen(y) {
       const f = this.vill.packFold[y.key];
-      return f !== undefined ? f : (y.current || y.packs.some(p => p.slug === this.vill.packSlug));
+      return f !== undefined ? f : (y.current || y.packs.some(p => p.slug === this.vill.packSlug)
+                                    || y.listado?.slug === this.vill.packSlug);
     },
     // Al cambiar de evento o de año, el pack hereda sitio, coro y el siguiente orden de la edición.
     async villApplyEdition(opts = {}) {
@@ -1115,7 +1182,12 @@ function villancicosMixin() {
                        sub: '', extra: true, path: it.path || '', prev: 0, here: 0, total: 0, packs: [], off: true });
       }
       const year = this.vill.pack?.year;
-      push('off', '🚫 Desactivadas' + (year ? ' en ' + year : '') + ' (grises del listado)', '#9ca3af', offRows, true);
+      // Plegadas: que no molesten al montar (se despliegan con un clic en su cabecera).
+      if (offRows.length) {
+        rows.push({ head: true, fold: true, key: 'h:off', color: '#9ca3af', n: offRows.length, noGoal: true,
+                    label: '🚫 No se cantan' + (year ? ' en ' + year : '') });
+        if (this.vill.showOff) offRows.sort(byNum).forEach(r => rows.push(r));
+      }
       return rows;
     },
     villRepStats() {

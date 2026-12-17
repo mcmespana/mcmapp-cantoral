@@ -396,7 +396,7 @@ function appBase() {
 
     // Estado de git (indicador en la barra lateral)
     git: { branch: '', ahead: 0, behind: 0, dirty: false, changedCount: 0,
-           changedFiles: [], hasUpstream: true, loading: false, error: null,
+           changedFiles: [], conflicts: [], hasUpstream: true, loading: false, error: null,
            // Descarga de novedades: automática cuando no estorba, y aviso
            // gordo cuando hace falta que alguien decida.
            pulling: false, pullMsg: '', needsRestart: false },
@@ -469,7 +469,7 @@ function appBase() {
             ...this.git,
             branch: j.branch, ahead: j.ahead, behind: j.behind,
             dirty: j.dirty, changedCount: j.changed_count,
-            changedFiles: j.changed_files || [], hasUpstream: j.has_upstream,
+            changedFiles: j.changed_files || [], conflicts: j.conflicts || [], hasUpstream: j.has_upstream,
             error: null,
           };
         } else {

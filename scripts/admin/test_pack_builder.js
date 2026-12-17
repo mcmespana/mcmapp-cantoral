@@ -152,7 +152,12 @@ const tests = {
     const rows = a.villRepRows();
     const heads = rows.filter(r => r.head).map(r => r.key);
     assert.strictEqual(heads[heads.length - 1], 'h:off');
-    const offRows = rows.slice(rows.findIndex(r => r.key === 'h:off') + 1);
+    // plegadas: que no molesten al montar; un clic en la cabecera las enseña
+    assert.strictEqual(rows[rows.length - 1].key, 'h:off');
+    assert.ok(rows[rows.length - 1].fold && rows[rows.length - 1].n === 2);
+    a.vill.showOff = true;
+    const all = a.villRepRows();
+    const offRows = all.slice(all.findIndex(r => r.key === 'h:off') + 1);
     eq(offRows.map(r => [r.title, r.number]), [['Mi Navidad', 3], ['Cascada', 47]]);
     assert.ok(!rows.some(r => !r.head && !r.off && r.key === MI.path));          // no sale dos veces
     // otro año: su listado no afecta
@@ -173,6 +178,22 @@ const tests = {
        [['Dime Niño', null, false], ['Mi Navidad', null, false], ['Cascada', 47, true]]);
     a.villToggleOff(2);
     assert.strictEqual(a.villPackPayload().items[2].off, undefined);
+  },
+  'en 🎄 las que no se cantan van al final, y el listado no sale como un pack más'() {
+    const listado = PACK('repertorio', 'Repertorio', 9, [{ ...it(MI), off: true }], { listado: true });
+    const a = app([...PACKS, listado], null);
+    a.vill.events = { vs: { title: 'Villancicos Solidarios', editions: { 2025: {}, 2026: {} } } };
+    eq(a.villSongsEdition(), { eventId: 'vs', year: 2026, key: 'vs|2026', title: 'Villancicos Solidarios 2026' });
+    const rows = a.villRows();
+    const i = rows.findIndex(r => r.key === 'h:off');
+    eq(rows.slice(i).map(r => r.head ? r.label : r.s.title), ['🚫 No se cantan en 2026', 'Mi Navidad']);
+    assert.ok(!rows.slice(0, i).some(r => !r.head && r.s.title === 'Mi Navidad'));
+    // el grupo de las actuales sigue (con Hoy ha Nacido) y cuenta una menos
+    eq(rows.filter(r => r.head && r.slug === 'actuales').map(r => r.n), [1]);
+    // en la lista de packs, el listado va aparte como «📋 Listado y hoja»
+    const y = a.villPackGroups().find(g => g.id === 'vs').years.find(y => y.year === 2026);
+    assert.strictEqual(y.listado.slug, 'repertorio');
+    assert.ok(!y.packs.some(p => p.slug === 'repertorio'));
   },
   'tono como en la hoja: lam C/1, Do C/2'() {
     eq([ctx.villToneEs('Am', 1), ctx.villToneEs('C', 2), ctx.villToneEs('G', 0), ctx.villToneEs('F#m', ''),
