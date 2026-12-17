@@ -246,15 +246,22 @@ Pestaña **🎼 Packs** del admin:
   **no cuenta** en el recuento por defecto (como los ensayos; se puede marcar a
   mano). Cada canción lleva su número del listado (`n`) y las **grises**
   —las que ese año no se cantan, pero algún día volverán— `"off": true`:
-  - En el listado, cada fila tiene **🚫 / ↺** para desactivarla o reactivarla
-    (sale tachada, «🚫 este año no»). **↕ Por número** lo ordena;
+  - **Dónde se marcan: en 🎄 Canciones**, columna «En 2026» (la última edición
+    de Villancicos Solidarios): **🚫 Desactivar / ↺ Activar**. Las desactivadas
+    se van al final de la lista, tachadas. Por debajo es
+    `POST /api/packs/song-off` (`packs.set_song_off`): toca el listado de la
+    edición y, si no lo hay, lo crea con todas las de Navidad.
+  - El listado **no sale como un pack más**: en 🎼 Packs va aparte, en su
+    edición, como **📋 Listado y hoja** (con cuántas no se cantan). Abierto,
+    cada fila tiene también **🚫 / ↺**; **↕ Por número** lo ordena y
     **＋ N de Navidad que faltan** añade las de Navidad que no están.
   - **🖨 Hoja**: la hoja a imagen del Drive (A4, dos columnas de N · Canción ·
     Tono · Pág · Cosas, cabecera negra, número en gris oscuro, **desactivadas en
     gris**, leyenda A/B y «Versión {mes año}»). Tono como en la hoja: «lam C/1».
   - Al montar cualquier pack de esa edición, la derecha saca las desactivadas
-    de sus grupos y las pone al final («🚫 Desactivadas en 2026»), fuera de la
-    meta («sin llegar» no las cuenta). Se pueden añadir igual si hace falta.
+    de sus grupos y las deja **plegadas** al final («▸ 🚫 No se cantan en
+    2026»: un clic las enseña), fuera de la meta («sin llegar» no las cuenta).
+    Se pueden añadir igual si hace falta.
   - Las desactivadas **no se publican** (`publishable()` se salta los `off`);
     `n` sí viaja en el JSON del repo pero la app no lo usa.
   - Se importa del Word con `python scripts/packs.py importar-listado

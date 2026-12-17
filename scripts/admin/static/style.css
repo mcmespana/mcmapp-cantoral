@@ -1996,3 +1996,4 @@ table.catalog-table tr.cat-group-row a:hover { text-decoration: underline; }
 .vill-listado-link:hover, .vill-listado-link.on { border-color: var(--accent); }
 .git-conflicts { margin-bottom: 12px; padding: 8px 10px; border-radius: 6px; font-size: 13px;
   background: color-mix(in srgb, var(--warn, #d97706) 14%, transparent); border: 1px solid var(--warn, #d97706); }
+.vill-off-toggle.off:hover { color: #fff; }
