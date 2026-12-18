@@ -4,14 +4,14 @@
 {artist: Gloria Estefan}
 {fuente: Cantoral Villancicos Solidarios 2008 (p. 4)}
 {subcategoria: actuales}
-{start_of_abc: Piano · Intro}
+{start_of_abc: Trompeta · Intro}
 X:1
 M:4/4
 L:1/8
 K:C
-z6 CF | G2 F G2 A2 C- | C2 z2 z2 CF | G2 F G2 A2 A/G/ |
-F4 z2 GA | _BA G G2 G2 A | _BA G G2 G2 A | _BA G F2 G2 E/D/ |
-C4 z4 |]
+z6 G,C | D2 C D2 E2 G,- | G,2 z2 z2 G,C | D2 C D2 E2 E/D/ |
+C4 z2 DE | FE D D2 D2 E | FE D D2 D2 E | FE D C2 D2 B,/A,/ |
+G,4 z4 |]
 {end_of_abc}
 {arr: Intro: violín sobre ¿estrofa?}
 
