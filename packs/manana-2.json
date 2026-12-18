@@ -1,0 +1,50 @@
+{
+  "title": "Mañana 2",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 14,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad"
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/hacia_belen",
+      "title": "Hacia Belén"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    },
+    {
+      "song": "navidad/campana_sobre_campana",
+      "title": "Campana sobre Campana"
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah"
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños"
+    },
+    {
+      "song": "navidad/sonare",
+      "title": "Soñaré"
+    }
+  ]
+}

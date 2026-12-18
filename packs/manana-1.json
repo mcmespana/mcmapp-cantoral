@@ -9,5 +9,102 @@
   },
   "order": 13,
   "targetMinutes": 60,
-  "items": []
+  "items": [
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/ande_ande_la_marimorena",
+      "title": "Ande, Ande la Marimorena"
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios Anduvo en Pañales"
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores"
+    },
+    {
+      "song": "navidad/burrito_sabanero",
+      "title": "Burrito Sabanero"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    },
+    {
+      "song": "navidad/celebrate",
+      "title": "Celébrate"
+    },
+    {
+      "song": "navidad/dime_nino",
+      "title": "Dime Niño"
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán"
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    },
+    {
+      "song": "navidad/noche_de_paz",
+      "title": "Noche de Paz"
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo"
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want for Christmas"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/dale_la_vuelta",
+      "title": "Dale la vuelta"
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha Nacido"
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras Huchas (luchas)"
+    },
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    }
+  ]
 }
