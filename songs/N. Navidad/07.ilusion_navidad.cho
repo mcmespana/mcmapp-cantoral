@@ -13,6 +13,15 @@ z6 G,C | D2 C D2 E2 G,- | G,2 z2 z2 G,C | D2 C D2 E2 E/D/ |
 C4 z2 DE | FE D D2 D2 E | FE D D2 D2 E | FE D C2 D2 B,/A,/ |
 G,4 z4 |]
 {end_of_abc}
+{start_of_abc: Violín · Intro}
+X:1
+M:4/4
+L:1/8
+K:C
+z6 g,c | d2 c d2 e2 g,- | g,2 z2 z2 g,c | d2 c d2 e2 e/d/ |
+c4 z2 de | fe d d d2 e | fe d d2 d2 e | fe d c2 d2 b,/a,/ |
+g,4 z4 |]
+{end_of_abc}
 {arr: Intro: violín sobre ¿estrofa?}
 
 Cuando [C]das sin espe[Em]rar, cuando [Am]quieres de verdad,
