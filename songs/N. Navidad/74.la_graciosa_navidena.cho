@@ -67,14 +67,6 @@ renuevas el alma
 Da igual si no llegamos tan pronto
 Vamos anunciar tu Palabra
 
-
-{c: Puente}
-Navidad, navidad
-uh, ah, navidad
-Navidad, navidad
-uh, ah, navidad
-
-
 [Bm] [G] [D] [A]
 {arr: Todos instrumentos}
 {soc} Ya veremos que pasa en Belén
@@ -94,9 +86,20 @@ más que todo el cielo.
 {eoc}
 
 [Bm] [G] [D] [A]
-{c: final suave}
+{c: instrumental}
 
-{c: Hasta aquí}
+{c: Puente}
+Navidad, navidad
+uh, ah, navidad
+Navidad, navidad
+uh, ah, navidad
+
+
+[Bm] [G] [D] [A]
+{c: final instrumental}
+
+{start_of_verse: label="Otras estrofas"}
+{x_mcm_collapsed}
 
 {c: Estrofa menos chunguilla}
 Y que nos vea to el mundo,
