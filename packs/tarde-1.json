@@ -1,0 +1,122 @@
+{
+  "title": "Tarde 1",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 15,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/campana_sobre_campana",
+      "title": "Campana sobre Campana"
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    },
+    {
+      "song": "navidad/buena_energia",
+      "title": "Buena Energía",
+      "key": "Bm",
+      "capo": 1,
+      "page": "B17"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/los_peces_en_el_rio",
+      "title": "Los Peces en el Río"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo"
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella Noche sin Sueño"
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah",
+      "key": "G",
+      "page": "B16"
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti"
+    },
+    {
+      "song": "navidad/sonare",
+      "title": "Soñaré"
+    },
+    {
+      "song": "navidad/dale_la_vuelta",
+      "title": "Dale la Vuelta",
+      "key": "C",
+      "capo": 4,
+      "page": "B19"
+    },
+    {
+      "song": "navidad/mi_navidad",
+      "title": "Mi Navidad",
+      "key": "C",
+      "capo": 2,
+      "notes": "o 4",
+      "page": "A2"
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños"
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want for Christmas"
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day"
+    },
+    {
+      "song": "navidad/la_graciosa_navidena",
+      "title": "La Graciosa Navideña"
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras Huchas (luchas)"
+    }
+  ]
+}
