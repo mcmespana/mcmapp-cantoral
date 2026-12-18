@@ -2,7 +2,6 @@
 {artist: Quevedo}
 {key: Bm}
 {capo: 1}
-{comment: TO DO: PENDIENTE REVISIÓN ACORDES}
 {title: La Graciosa Navideña}
 {artist: Quevedo}
 {key: Bm}
@@ -46,6 +45,8 @@ puede ser tan grande,
 más que todo el cielo.
 {eoc}
 
+{arr: Trompeta}
+
 {c: Estrofa chunguilla}
 No, no, no, no te voy a fallar
 No, no, no te voy a engañar (dale, baby)
@@ -65,6 +66,37 @@ Y un bañito en el río, que así me
 renuevas el alma
 Da igual si no llegamos tan pronto
 Vamos anunciar tu Palabra
+
+
+{c: Puente}
+Navidad, navidad
+uh, ah, navidad
+Navidad, navidad
+uh, ah, navidad
+
+
+[Bm] [G] [D] [A]
+{arr: Todos instrumentos}
+{soc} Ya veremos que pasa en Belén
+Tu vente ya también
+Pastor yo ya no se mas que hacer
+Maria no te pongas nerviosa
+tu Dime solo un par de cosas:
+cómo algo tan pequeño
+puede ser tan grande,
+más que todo el cielo.
+
+Y si no estás nerviosa
+tu Dime solo un par de cosas:
+cómo algo tan pequeño
+puede ser tan grande,
+más que todo el cielo.
+{eoc}
+
+[Bm] [G] [D] [A]
+{c: final suave}
+
+{c: Hasta aquí}
 
 {c: Estrofa menos chunguilla}
 Y que nos vea to el mundo,
