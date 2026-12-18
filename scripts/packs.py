@@ -543,11 +543,13 @@ class SongIndex:
         self.by_ref: Dict[str, dict] = {}
         self.by_slug: Dict[str, List[dict]] = {}
         self.by_title: Dict[str, List[dict]] = {}
+        self.by_filename: Dict[str, List[dict]] = {}
         for r in rows:
             slug = song_slug(r["filename"])
             r = dict(r, ref=f"{r.get('category_key') or ''}/{slug}")
             self.by_ref[r["ref"]] = r
             self.by_slug.setdefault(slug, []).append(r)
+            self.by_filename.setdefault(r["filename"], []).append(r)
             self.by_title.setdefault(title_key(r.get("title") or ""), []).append(r)
 
     def _fuzzy(self, title: str) -> List[dict]:
@@ -588,6 +590,17 @@ class SongIndex:
         if cands:
             return cands[0], "elsewhere"
         return None, "missing"
+
+    def by_file(self, filename: str, category: str = "") -> Optional[dict]:
+        """La canción de un fichero tal y como lo nombra la app («06.el_chiquirritin.cho»,
+        con su categoría o sin ella). Con varias del mismo nombre: la de esa categoría,
+        si no la de Navidad; si sigue habiendo dudas, ninguna."""
+        cands = self.by_filename.get(filename or "", [])
+        if category:
+            cands = [r for r in cands if r.get("category_key") == category] or cands
+        if len(cands) > 1:
+            cands = [r for r in cands if r.get("category_key") == "navidad"] or cands
+        return cands[0] if len(cands) == 1 else None
 
 
 def resolve(pack: dict, index: SongIndex) -> dict:
@@ -645,6 +658,114 @@ def relink(pack: dict, index: SongIndex) -> dict:
                 it["song"] = row["ref"]
         out["items"].append(it)
     return out
+
+
+# ─────────────────── Desde una playlist de la app (código) ─────────────────── #
+# Las playlists que se comparten en las apps viven en Firebase
+# `playlistShares/<código de 4 cifras>` (mcmcantoral: services/cloudPlaylistService.ts):
+# `songs` (MCM App: filename + transpose) y, en MCM Cantoral, además `items`
+# (con categoría, tono, cejilla, notas y pausas). Ver docs/VILLANCICOS_SOLIDARIOS.md §3.
+
+_NOTES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+_NOTE_INDEX = {n: i for i, n in enumerate(_NOTES_SHARP)}
+_NOTE_INDEX.update({"Db": 1, "Eb": 3, "Gb": 6, "Ab": 8, "Bb": 10, "Cb": 11, "Fb": 4, "E#": 5, "B#": 0})
+_FLAT_KEYS = {"F", "Bb", "Eb", "Ab", "Db", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm"}
+
+
+def transpose_key(key: str, semitones: int) -> str:
+    """«G» +2 → «A», «Am» −2 → «Gm», «Bb» +1 → «B». Lo que no se entienda, igual."""
+    m = re.match(r"^\s*([A-G][#b]?)(.*)$", key or "")
+    if not m or not semitones or m.group(1) not in _NOTE_INDEX:
+        return key or ""
+    root = _NOTES_SHARP[(_NOTE_INDEX[m.group(1)] + int(semitones)) % 12]
+    flat = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}
+    if root in flat and (flat[root] + m.group(2).strip()) in _FLAT_KEYS:
+        root = flat[root]
+    return root + m.group(2)
+
+
+def playlist_code(code: str) -> str:
+    code = str(code or "").strip()
+    if not re.fullmatch(r"\d{4}", code):
+        raise ValueError("El código de una playlist son 4 cifras.")
+    return code
+
+
+def fetch_cloud_playlist(code: str, firebase_url: str, token: str = "") -> Optional[dict]:
+    """GET `playlistShares/<código>` → la playlist, o None si no existe."""
+    import urllib.parse
+    import urllib.request
+    code = playlist_code(code)
+    if not firebase_url:
+        raise ValueError("Falta FIREBASE_URL en el .env de la raíz del repo.")
+    url = f"{firebase_url.rstrip('/')}/playlistShares/{code}.json"
+    if token and not token.startswith("AIza"):
+        url += "?auth=" + urllib.parse.quote(token, safe="")
+    with urllib.request.urlopen(urllib.request.Request(url), timeout=25) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return data if isinstance(data, dict) else None
+
+
+def items_from_playlist(raw: dict, index: SongIndex) -> Tuple[List[dict], List[str]]:
+    """Playlist compartida → ítems de pack, y los ficheros que no están en el repo.
+    Usa `items` (MCM Cantoral) si los trae; si no, `songs` (MCM App). El tono del
+    día sale de `key` o, si solo viene `transpose`, del de la canción movido."""
+    if isinstance(raw.get("items"), list) and raw["items"]:
+        songs = [s for s in raw["items"] if isinstance(s, dict)]
+    else:
+        songs = sorted((s for s in raw.get("songs") or [] if isinstance(s, dict)),
+                       key=lambda s: s.get("order") or 0)
+    items, missing = [], []
+    for s in songs:
+        if s.get("type") == "break":
+            items.append({"type": "break", "title": str(s.get("title") or "Pausa"),
+                          "minutes": int(s.get("minutes") or 0)})
+            continue
+        filename = str(s.get("filename") or "")
+        row = index.by_file(filename, str(s.get("category") or ""))
+        if row is None:
+            title = str(s.get("title") or "") or re.sub(r"^\d+\.|\.cho$", "", filename).replace("_", " ").strip()
+            missing.append(filename or title)
+            items.append({"title": title})
+            continue
+        it: Dict[str, object] = {"song": row["ref"], "title": str(s.get("title") or row.get("title") or "")}
+        key = str(s.get("key") or "").strip()
+        if not key and int(s.get("transpose") or 0) and row.get("key"):
+            key = transpose_key(row["key"], int(s["transpose"]))
+        if key and key != row.get("key"):
+            it["key"] = key
+        if isinstance(s.get("capo"), int) and s["capo"] > 0:
+            it["capo"] = s["capo"]
+        for k in ("notes", "duration"):
+            if s.get(k):
+                it[k] = str(s[k])
+        items.append(it)
+    return items, missing
+
+
+def pack_from_playlist(code: str, raw: Optional[dict], index: SongIndex,
+                       event_id: str = "", year=None, title: str = "") -> Tuple[dict, List[str]]:
+    """Un pack nuevo (sin guardar) con las canciones de la playlist `code`, en la
+    edición `event_id`/`year` si se da (evento, sitio, coro y el siguiente orden)."""
+    code = playlist_code(code)
+    if not raw:
+        raise LookupError(f"No hay ninguna playlist con el código {code} (o ha caducado).")
+    items, missing = items_from_playlist(raw, index)
+    if not items:
+        raise ValueError(f"La playlist {code} está vacía.")
+    pack: Dict[str, object] = {"title": (title or str(raw.get("name") or "") or f"Playlist {code}").strip(),
+                               "items": items,
+                               "notes": f"Desde la playlist {code}" + (f" («{raw['name']}»)" if raw.get("name") else "") + "."}
+    if raw.get("date"):
+        pack["date"] = str(raw["date"])
+    if event_id:
+        d = event_defaults(event_id, year)
+        d.pop("date", None)        # la fecha de la edición es la del evento, no la de este pack
+        pack.update(d)
+        pack["order"] = next_order(event_id, year)
+    elif raw.get("event"):
+        pack["event"] = str(raw["event"])
+    return pack, missing
 
 
 # ─────────────────────────── Exportar ─────────────────────────── #
@@ -983,8 +1104,40 @@ def main(argv=None) -> int:
     im.add_argument("--prefijo", default="")
     im.add_argument("--solo-listado", action="store_true",
                     help="solo el listado general (la primera hoja), sin los packs de mañana/tarde")
+    ip = sub.add_parser("importar-playlist", help="crea un pack desde una playlist de la app (código de 4 cifras)")
+    ip.add_argument("codigo")
+    ip.add_argument("--evento-id", default="", help="evento de packs/eventos.json")
+    ip.add_argument("--año", "--anio", dest="anio", default="", help="edición (año) del evento")
+    ip.add_argument("--titulo", default="", help="título del pack (si no, el nombre de la playlist)")
+    ip.add_argument("--fecha", default="", help="AAAA-MM-DD")
+    ip.add_argument("--ensayo", action="store_true", help="es un ensayo (no cuenta en «veces cantada»)")
+    ip.add_argument("--slug", default="", help="nombre del fichero (si no, sale del título)")
     args = ap.parse_args(argv)
     index = SongIndex(repo_rows())
+    if args.cmd == "importar-playlist":
+        import os
+        try:
+            raw = fetch_cloud_playlist(args.codigo, os.environ.get("FIREBASE_URL", "").strip(),
+                                       os.environ.get("FIREBASE_TOKEN", "").strip())
+            pack, missing = pack_from_playlist(args.codigo, raw, index, args.evento_id, args.anio or None,
+                                               args.titulo)
+        except (ValueError, LookupError) as e:
+            print(f"✗ {e}")
+            return 2
+        if args.fecha:
+            pack["date"] = args.fecha
+        if args.ensayo:
+            pack["rehearsal"] = True
+        slug = args.slug or pack_slug(str(pack["title"]))
+        if (PACKS_DIR / f"{slug}.json").exists():
+            print(f"✗ packs/{slug}.json ya existe: usa --slug para otro nombre.")
+            return 2
+        saved = save(slug, relink(pack, index))
+        print(f"+ packs/{slug}.json ({len(saved['items'])} ítems)"
+              + (f"  → {saved.get('event')} · nº {saved.get('order')}" if saved.get("eventId") else ""))
+        if missing:
+            print(f"⚠ {len(missing)} no están en el repo: " + ", ".join(missing))
+        return 0
     if args.cmd == "list":
         for slug in list_slugs():
             rp = resolve(load(slug), index)

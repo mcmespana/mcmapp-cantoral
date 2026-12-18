@@ -1,0 +1,113 @@
+{
+  "title": "Ensayo final",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 11,
+  "notes": "Último ensayo antes de los Villancicos Solidarios (desde la playlist 0441).",
+  "rehearsal": true,
+  "date": "2026-12-18",
+  "targetMinutes": 120,
+  "items": [
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/hacia_belen",
+      "title": "Hacia Belén"
+    },
+    {
+      "song": "navidad/ande_ande_la_marimorena",
+      "title": "Ande, Ande la Marimorena"
+    },
+    {
+      "song": "navidad/vere_la_estrella",
+      "title": "Veré la Estrella"
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo"
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella Noche sin Sueño"
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños"
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios Anduvo en Pañales"
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want for Christmas"
+    },
+    {
+      "song": "navidad/quiero_una_luz",
+      "title": "Quiero una luz"
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti"
+    },
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad"
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/nochenteranochebuena",
+      "title": "Nochenteranochebuena"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/noche_de_paz",
+      "title": "Noche de Paz"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero"
+    },
+    {
+      "song": "navidad/buena_energia",
+      "title": "Buena Energía"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras Huchas (luchas)"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    }
+  ]
+}

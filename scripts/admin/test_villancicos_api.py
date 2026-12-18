@@ -646,6 +646,36 @@ def test_el_front_de_packs_tiene_eventos_ediciones_y_orden():
     assert "(b.current - a.current)" in vill and "y.current ||" in vill
 
 
+def test_pack_desde_una_playlist_de_la_app():
+    playlist = {"v": 3, "name": "Ensayo final", "items": [
+        {"category": "", "filename": "07.cancion_7.cho"},
+        {"category": "", "filename": "99.no_esta.cho"}]}
+    asked = []
+    saved = va.pk.fetch_cloud_playlist
+
+    def fake(code, url, token=""):
+        asked.append(code)
+        return playlist if code == "0441" else None
+    va.pk.fetch_cloud_playlist = fake
+    try:
+        with sandbox(navidad=(7,)) as (client, _songs):
+            r = client.get("/api/packs/from-playlist/0441")
+            assert r.status_code == 200, r.get_json()
+            j = r.get_json()
+            assert j["pack"]["title"] == "Ensayo final" and j["missing"] == ["99.no_esta.cho"]
+            first = j["pack"]["items"][0]
+            assert first["song"] == "navidad/cancion_7" and first["status"] == "ok"
+            assert j["pack"]["items"][1]["status"] == "missing"
+            assert client.get("/api/packs/from-playlist/1234").status_code == 404
+            assert client.get("/api/packs/from-playlist/12").status_code == 400
+    finally:
+        va.pk.fetch_cloud_playlist = saved
+    assert asked == ["0441", "1234"]          # «12» ni se pregunta
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    vill = (HERE / "static" / "villancicos.js").read_text(encoding="utf-8")
+    assert "villPackFromPlaylist()" in html and "/api/packs/from-playlist/${code}" in vill
+
+
 if __name__ == "__main__":
     failed = 0
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_")]

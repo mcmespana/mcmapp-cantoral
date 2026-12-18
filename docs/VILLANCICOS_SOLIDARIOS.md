@@ -270,6 +270,17 @@ Pestaña **🎼 Packs** del admin:
     columnas** (izquierda y luego derecha), así queda en orden de número.
     2026: `packs/vs-2026-repertorio.json` (5 grises); 2025:
     `packs/hucha-2025-repertorio.json`.
+- **📥 Desde playlist** (arriba en la lista de packs): un pack nuevo con las
+  canciones de una playlist compartida en la app, por su **código de 4 cifras**
+  (Firebase `playlistShares/<código>`, con `FIREBASE_URL` del `.env`). Usa los
+  `items` de MCM Cantoral (tono, cejilla, notas, pausas) o, de MCM App, `songs`
+  con su `transpose` pasado a tono. Cae en la edición abierta (o la del año) con
+  el siguiente `order` y queda **sin guardar** para revisarlo; lo que no está en
+  el repo queda como hueco para enlazar. Terminal: `python scripts/packs.py
+  importar-playlist 0441 --evento-id villancicos-solidarios --año 2026 --titulo
+  "Ensayo final" --fecha 2026-12-18 --ensayo` (`/api/packs/from-playlist/<código>`;
+  tests en `test_packs.py` y `admin/test_villancicos_api.py`). Así salió
+  `packs/ensayo-final-2026.json`.
 - Exportar: **📋 WhatsApp** (texto al portapapeles), **🖨 Lista** (con horas),
   **🖨 Cancionero** (cada canción con acordes, **ya en el tono del pack**,
   pintada con la hoja de la app, una por página) y **⬇ .md**.

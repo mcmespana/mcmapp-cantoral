@@ -8,7 +8,8 @@
   "choir": {
     "name": "Coro Consolación Castellón"
   },
-  "order": 12,
+  "order": 9,
+  "rehearsal": true,
   "date": "2026-12-13",
   "targetMinutes": 120,
   "items": [

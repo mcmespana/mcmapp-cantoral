@@ -719,16 +719,42 @@ function villancicosMixin() {
     async villNewPack() {
       const open = this.vill.pack;
       let id = open?.eventId || '', year = open?.year || '';
-      if (!id || !year) {
-        const cur = new Date().getFullYear();
-        const evs = Object.entries(this.vill.events || {});
-        const hit = evs.find(([, e]) => e.editions && e.editions[cur]) || evs.find(([, e]) => Object.keys(e.editions || {}).length);
-        if (hit) { id = hit[0]; year = hit[1].editions[cur] ? cur : Math.max(...Object.keys(hit[1].editions).map(Number)); }
-      }
+      if (!id || !year) [id, year] = this.villDefaultEdition();
       if (id && year) return this.villNewPackIn(id, year);
       if (!this.villOpenPack(null)) return;
       this.vill.pack.title = 'Pack nuevo';
       this.$nextTick(() => { const el = document.querySelector('.vill-pack-title'); el && el.select(); });
+    },
+    // «📥 Desde playlist»: las canciones de una playlist de la app (su código de
+    // 4 cifras) en un pack nuevo de la edición abierta (o la de este año). Queda
+    // sin guardar, para revisarlo y ponerle nombre (/api/packs/from-playlist).
+    async villPackFromPlaylist() {
+      const code = (prompt('Código de la playlist (4 cifras, el que sale al compartirla en la app):') || '').trim();
+      if (!code) return;
+      if (!/^\d{4}$/.test(code)) { alert('El código son 4 cifras.'); return; }
+      const open = this.vill.pack;
+      let id = open?.eventId || '', year = open?.year || '';
+      if (!id || !year) [id, year] = this.villDefaultEdition();
+      let j;
+      try {
+        const q = id && year ? `?eventId=${encodeURIComponent(id)}&year=${year}` : '';
+        const r = await fetch(`/api/packs/from-playlist/${code}${q}`);
+        j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      } catch (e) { alert('No pude traer la playlist: ' + e.message); return; }
+      if (!this.villOpenPack(null)) return;
+      Object.assign(this.vill.pack, j.pack);
+      this.villCmpLoad({ edition: this.villEditionKey(this.vill.pack), over: {} });
+      if (j.missing?.length) alert(`${j.missing.length} canciones de la playlist no están en el repo: ${j.missing.join(', ')}. Quedan como hueco para enlazar.`);
+      this.$nextTick(() => { const el = document.querySelector('.vill-pack-title'); el && el.select(); });
+    },
+    // La edición por defecto: la del año en curso de algún evento, o la última que haya.
+    villDefaultEdition() {
+      const cur = new Date().getFullYear();
+      const evs = Object.entries(this.vill.events || {});
+      const hit = evs.find(([, e]) => e.editions && e.editions[cur]) || evs.find(([, e]) => Object.keys(e.editions || {}).length);
+      if (!hit) return ['', ''];
+      return [hit[0], hit[1].editions[cur] ? cur : Math.max(...Object.keys(hit[1].editions).map(Number))];
     },
     // «＋» de una edición: trae evento, año, sitio, coro y el siguiente orden.
     async villNewPackIn(eventId, year) {

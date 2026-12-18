@@ -2085,6 +2085,7 @@
       <div class="vill-pack-list" x-show="!vill.pack || vill.packList">
         <div class="vill-pack-list-actions">
           <button class="btn primary" @click="villNewPack()" title="Un pack nuevo en la edición que tienes abierta (o la de este año)">＋ Nuevo pack</button>
+          <button class="btn" @click="villPackFromPlaylist()" title="Un pack nuevo con las canciones de una playlist compartida en la app (su código de 4 cifras)">📥 Desde playlist</button>
           <button class="btn" @click="villNewEvent()" title="Añade un evento (con su coro) al catálogo packs/eventos.json">＋ Nuevo evento</button>
         </div>
         <p class="vill-missing small" x-show="vill.eventsError" x-text="vill.eventsError"></p>

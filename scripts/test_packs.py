@@ -384,6 +384,75 @@ def test_importar_listado_con_evento_y_ano():
         assert len(pk.list_slugs()) == len(got)
 
 
+# ─────────── 📥 Desde una playlist de la app ─────────── #
+
+PLAYLIST_V3 = {"v": 3, "name": "Ensayo final", "createdAt": 1, "songs": [], "items": [
+    {"category": "", "filename": "19.hoy_ha_nacido.cho"},
+    {"type": "break", "title": "Agua", "minutes": 5},
+    {"category": "navidad", "filename": "34.hecho_con_tus_suenos_14.cho", "key": "D", "capo": 2,
+     "notes": "🎺"},
+    {"category": "", "filename": "99.no_esta.cho"},
+]}
+
+
+def test_transponer_tono():
+    assert pk.transpose_key("G", 2) == "A"
+    assert pk.transpose_key("Am", -2) == "Gm"
+    assert pk.transpose_key("C", 3) == "Eb"           # bemol si el tono se escribe así
+    assert pk.transpose_key("E", 2) == "F#"
+    assert pk.transpose_key("Bb", 1) == "B"
+    assert pk.transpose_key("raro", 2) == "raro" and pk.transpose_key("G", 0) == "G"
+
+
+def test_items_desde_playlist_v3_y_v2():
+    items, missing = pk.items_from_playlist(PLAYLIST_V3, INDEX)
+    assert items == [
+        {"song": "navidad/hoy_ha_nacido", "title": "Hoy ha Nacido"},
+        {"type": "break", "title": "Agua", "minutes": 5},
+        {"song": "navidad/hecho_con_tus_suenos_14", "title": "Hecho con tus sueños’14",
+         "key": "D", "capo": 2, "notes": "🎺"},
+        {"title": "no esta"},
+    ]
+    assert missing == ["99.no_esta.cho"]
+    # MCM App (v2): solo `songs`, en su `order`, con `transpose` → tono del día
+    v2 = {"v": 2, "songs": [{"filename": "34.hecho_con_tus_suenos_14.cho", "order": 1, "transpose": 2},
+                            {"filename": "19.hoy_ha_nacido.cho", "order": 0, "transpose": 0}]}
+    items, missing = pk.items_from_playlist(v2, INDEX)
+    assert [i["song"] for i in items] == ["navidad/hoy_ha_nacido", "navidad/hecho_con_tus_suenos_14"]
+    assert "key" not in items[0] and items[1]["key"] == "D" and missing == []
+
+
+def test_pack_desde_playlist_en_su_edicion():
+    with carpeta_packs():
+        pk.save("ya", dict(pk.event_defaults("villancicos-solidarios", 2026), title="Ya", order=3))
+        pack, missing = pk.pack_from_playlist("0441", PLAYLIST_V3, INDEX, "villancicos-solidarios", 2026)
+        assert pack["title"] == "Ensayo final" and pack["order"] == 4
+        assert pack["eventId"] == "villancicos-solidarios" and pack["year"] == 2026
+        assert "date" not in pack                     # la fecha del evento no es la del ensayo
+        assert "0441" in pack["notes"] and len(pack["items"]) == 4 and missing == ["99.no_esta.cho"]
+        pk.normalize(pack)                            # se puede guardar tal cual
+        assert "4 cifras" in raises(pk.pack_from_playlist, "44", PLAYLIST_V3, INDEX)
+        try:
+            pk.pack_from_playlist("0441", None, INDEX)
+            assert False
+        except LookupError as e:
+            assert "0441" in str(e)
+        # Por la terminal: crea el fichero (sin red: la playlist de mentira)
+        saved = pk.fetch_cloud_playlist, pk.repo_rows
+        pk.fetch_cloud_playlist = lambda code, url, token="": PLAYLIST_V3
+        pk.repo_rows = lambda *a, **k: ROWS
+        try:
+            assert pk.main(["importar-playlist", "0441", "--evento-id", "villancicos-solidarios",
+                            "--año", "2026", "--titulo", "Ensayo final", "--fecha", "2026-12-18",
+                            "--ensayo"]) == 0
+            assert pk.main(["importar-playlist", "0441", "--titulo", "Ensayo final"]) == 2   # ya existe
+        finally:
+            pk.fetch_cloud_playlist, pk.repo_rows = saved
+        p = pk.load("ensayo-final")
+        assert p["rehearsal"] is True and p["date"] == "2026-12-18" and p["order"] == 4
+        assert p["items"][0] == {"song": "navidad/hoy_ha_nacido", "title": "Hoy ha Nacido"}
+
+
 def _run():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:
