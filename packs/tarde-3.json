@@ -53,6 +53,67 @@
     {
       "song": "navidad/mi_navidad",
       "title": "Mi Navidad"
+    },
+    {
+      "song": "navidad/los_peces_en_el_rio",
+      "title": "Los Peces En El Rio",
+      "key": "Am",
+      "capo": 4,
+      "page": "A5"
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo",
+      "key": "Am",
+      "capo": 2,
+      "page": "A14"
+    },
+    {
+      "song": "navidad/hallelujah",
+      "title": "Hallelujah"
+    },
+    {
+      "song": "navidad/nochenteranochebuena",
+      "title": "Nochenteranochebuena"
+    },
+    {
+      "song": "navidad/todas_nuestras_luchas",
+      "title": "Todas nuestras Huchas (luchas)"
+    },
+    {
+      "song": "navidad/sonare",
+      "title": "Soñaré"
+    },
+    {
+      "song": "navidad/burrito_sabanero",
+      "title": "Burrito Sabanero"
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/dale_la_vuelta",
+      "title": "Dale la vuelta"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    },
+    {
+      "song": "navidad/buena_energia",
+      "title": "Buena Energía",
+      "key": "Bm",
+      "capo": 1,
+      "page": "B17"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    },
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
     }
   ]
 }

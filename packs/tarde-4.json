@@ -1,0 +1,110 @@
+{
+  "title": "Tarde 4",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 18,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/hacia_belen",
+      "title": "Hacia Belén"
+    },
+    {
+      "song": "navidad/dime_nino",
+      "title": "Dime Niño"
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán"
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores"
+    },
+    {
+      "song": "navidad/celebrate",
+      "title": "Celébrate"
+    },
+    {
+      "song": "navidad/vere_la_estrella",
+      "title": "Veré la Estrella"
+    },
+    {
+      "song": "navidad/oh_happy_day",
+      "title": "Oh Happy Day"
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want for Christmas"
+    },
+    {
+      "song": "navidad/los_peces_en_el_rio",
+      "title": "Los Peces en el Río"
+    },
+    {
+      "song": "navidad/ande_ande_la_marimorena",
+      "title": "Ande, Ande la Marimorena"
+    },
+    {
+      "song": "navidad/nino_lindo",
+      "title": "Niño Lindo"
+    },
+    {
+      "song": "navidad/esta_nevando",
+      "title": "Está Nevando"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya Es Navidad"
+    },
+    {
+      "song": "navidad/nochenteranochebuena",
+      "title": "Nochenteranochebuena"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha Nacido"
+    },
+    {
+      "song": "navidad/mi_navidad",
+      "title": "Mi Navidad"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "himnos/somos_consolacion",
+      "title": "Somos Consolación"
+    }
+  ]
+}
