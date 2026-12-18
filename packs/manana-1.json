@@ -1,0 +1,13 @@
+{
+  "title": "Mañana 1",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 13,
+  "targetMinutes": 60,
+  "items": []
+}
