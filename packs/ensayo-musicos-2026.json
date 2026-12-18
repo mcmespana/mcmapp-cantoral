@@ -1,5 +1,5 @@
 {
-  "title": "Ensayo Músicos 2026",
+  "title": "Ensayo de músicos",
   "event": "Villancicos Solidarios 2026 · Hola caracola",
   "eventId": "villancicos-solidarios",
   "eventTitle": "Villancicos Solidarios",
@@ -9,6 +9,7 @@
     "name": "Coro Consolación Castellón"
   },
   "order": 10,
+  "rehearsal": true,
   "date": "2026-12-17",
   "start": "17:00",
   "targetMinutes": 120,

@@ -419,7 +419,8 @@ tres pestañas:
   día, duración frente al objetivo, arrastrar para ordenar, pausas, y exportar a
   WhatsApp, lista impresa, **cancionero impreso en el tono del pack** y Markdown.
   Agrupados por **evento → año** (catálogo en `packs/eventos.json`; **＋ Nuevo
-  evento**, **＋ edición**, **＋ pack** dentro de una edición) con su coro, lugar y
+  evento**, **＋ edición**, **＋ pack** dentro de una edición; **📥 Desde
+  playlist** crea uno con una playlist de la app por su código de 4 cifras) con su coro, lugar y
   orden; `event` se compone solo (`/api/pack-events/*`).
   Al abrir un pack se **monta** a dos columnas: el pack a la izquierda (cada fila
   con el color de su subcategoría) y **todo el repertorio** de Navidad a la

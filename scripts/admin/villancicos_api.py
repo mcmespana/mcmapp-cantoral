@@ -37,6 +37,7 @@ cabecera de metadatos…). Va aparte para no engordar más server.py.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from datetime import datetime
@@ -831,6 +832,27 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         except ValueError as e:
             abort(400, str(e))
         return jsonify({"ok": True, "slug": slug, "pack": dict(pk.resolve(saved, index), slug=slug)})
+
+    @app.route("/api/packs/from-playlist/<code>")
+    def packs_from_playlist(code):
+        """📥 Un pack nuevo (sin guardar) con una playlist de la app, por su código
+        de 4 cifras (Firebase `playlistShares/<código>`). Query: eventId, year."""
+        index = pack_index()
+        try:
+            code = pk.playlist_code(code)
+            getattr(srv, "_load_env_once", lambda: None)()
+            raw = pk.fetch_cloud_playlist(code, os.environ.get("FIREBASE_URL", "").strip(),
+                                 os.environ.get("FIREBASE_TOKEN", "").strip())
+            pack, missing = pk.pack_from_playlist(code, raw, index, request.args.get("eventId") or "",
+                                                  request.args.get("year") or None)
+        except LookupError as e:
+            abort(404, str(e))
+        except ValueError as e:
+            abort(400, str(e))
+        except OSError as e:
+            abort(502, f"No pude leer la playlist de Firebase: {e}")
+        return jsonify({"pack": pk.resolve(pk.relink(pack, index), index), "missing": missing,
+                        "name": (raw or {}).get("name") or ""})
 
     # Eventos (Evento → Edición → Repertorios): el catálogo vive en packs/eventos.json.
 
