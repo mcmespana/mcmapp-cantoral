@@ -137,7 +137,8 @@
       "key": "C",
       "notes": "🪕",
       "page": "A11",
-      "n": 16
+      "n": 16,
+      "off": true
     },
     {
       "song": "navidad/en_navidad",
@@ -413,12 +414,13 @@
       "n": 65
     },
     {
-      "song": null,
+      "song": "navidad/podemos_vencer",
       "title": "Podemos Vencer",
       "key": "D",
       "capo": 1,
       "page": "B40",
-      "n": 66
+      "n": 66,
+      "off": true
     },
     {
       "song": "navidad/lo_que_realmente_importa",
@@ -447,6 +449,24 @@
       "song": "navidad/es_navidad_dejate_nacer",
       "title": "Es Navidad (déjate nacer)",
       "n": 72,
+      "off": true
+    },
+    {
+      "song": "aleluya/aleluya_ha_nacido_el_salvador",
+      "title": "Aleluya, ha nacido el Salvador",
+      "n": 8,
+      "off": true
+    },
+    {
+      "song": "navidad/en_el_portal_de_belen",
+      "title": "En el Portal de Belén",
+      "n": 73,
+      "off": true
+    },
+    {
+      "song": "navidad/somos_ot18",
+      "title": "Somos OT18",
+      "n": 50,
       "off": true
     }
   ]
