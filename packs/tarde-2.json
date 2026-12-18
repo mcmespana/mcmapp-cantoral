@@ -1,0 +1,131 @@
+{
+  "title": "Tarde 2",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 16,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/ande_ande_la_marimorena",
+      "title": "Ande la Marimorena",
+      "key": "G",
+      "capo": 3,
+      "page": "A7"
+    },
+    {
+      "song": "navidad/bella_noche_sin_sueno",
+      "title": "Bella noche sin sueño",
+      "key": "D",
+      "capo": 3,
+      "page": "B15"
+    },
+    {
+      "song": "navidad/celebrate",
+      "title": "Celébrate",
+      "key": "G",
+      "capo": 2,
+      "page": "B30"
+    },
+    {
+      "song": "navidad/ya_es_navidad",
+      "title": "Ya es Navidad",
+      "key": "C",
+      "capo": 3,
+      "page": "B32"
+    },
+    {
+      "song": "navidad/campana_sobre_campana",
+      "title": "Campana sobre Campana",
+      "key": "C",
+      "capo": 1,
+      "page": "A2"
+    },
+    {
+      "song": "navidad/burrito_sabanero",
+      "title": "Burrito Sabanero"
+    },
+    {
+      "song": "navidad/venid_sencillos_pastores",
+      "title": "Venid sencillos pastores"
+    },
+    {
+      "song": "navidad/esta_nevando",
+      "title": "Está Nevando"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha nacido",
+      "key": "D",
+      "capo": 3,
+      "page": "B15"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero",
+      "key": "C",
+      "capo": 2,
+      "page": "A2"
+    },
+    {
+      "song": "navidad/venid_fieles_todos",
+      "title": "Venid Fieles Todos"
+    },
+    {
+      "song": "navidad/llego_la_navidad",
+      "title": "Llegó la Navidad"
+    },
+    {
+      "song": "navidad/vere_la_estrella",
+      "title": "Veré la Estrella"
+    },
+    {
+      "song": "navidad/quiero_una_luz",
+      "title": "Quiero una luz"
+    },
+    {
+      "song": "navidad/el_chiquirritin",
+      "title": "El Chiquirritín"
+    },
+    {
+      "song": "navidad/oh_blanca_navidad",
+      "title": "Oh, Blanca Navidad"
+    },
+    {
+      "song": "navidad/noche_de_paz",
+      "title": "Noche de Paz"
+    },
+    {
+      "song": "navidad/all_i_want_for_christmas",
+      "title": "All I Want for Christmas"
+    },
+    {
+      "song": "navidad/el_principio_de_algo_de_la_navidad",
+      "title": "El principio de Algo (de la Navidad)"
+    },
+    {
+      "song": "navidad/la_luz_que_nace_en_ti",
+      "title": "La Luz que nace en ti"
+    },
+    {
+      "song": "navidad/hacia_belen",
+      "title": "Hacia Belén"
+    },
+    {
+      "song": "navidad/en_navidad",
+      "title": "En Navidad"
+    },
+    {
+      "song": "navidad/ilusion_navidad",
+      "title": "Ilusión, Navidad - Más Allá"
+    }
+  ]
+}

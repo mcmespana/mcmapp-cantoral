@@ -1,0 +1,58 @@
+{
+  "title": "Tarde 3",
+  "event": "Villancicos Solidarios 2026",
+  "eventId": "villancicos-solidarios",
+  "eventTitle": "Villancicos Solidarios",
+  "year": 2026,
+  "choir": {
+    "name": "Coro Consolación Castellón"
+  },
+  "order": 17,
+  "targetMinutes": 60,
+  "items": [
+    {
+      "song": "navidad/feliz_navidad",
+      "title": "Feliz Navidad"
+    },
+    {
+      "song": "navidad/himno_villancicos_solidarios",
+      "title": "Himno Villancicos Solidarios"
+    },
+    {
+      "song": "navidad/buena_energia",
+      "title": "Buena Energía"
+    },
+    {
+      "song": "navidad/el_tamborilero",
+      "title": "El Tamborilero"
+    },
+    {
+      "song": "navidad/dime_nino",
+      "title": "Dime Niño"
+    },
+    {
+      "song": "navidad/hecho_con_tus_suenos",
+      "title": "Hecho con tus sueños"
+    },
+    {
+      "song": "navidad/dios_anduvo_en_panales",
+      "title": "Dios Anduvo en Pañales"
+    },
+    {
+      "song": "navidad/hoy_ha_nacido",
+      "title": "Hoy ha Nacido"
+    },
+    {
+      "song": "navidad/superestrella",
+      "title": "Superestrella"
+    },
+    {
+      "song": "navidad/tarantan",
+      "title": "Tarantán"
+    },
+    {
+      "song": "navidad/mi_navidad",
+      "title": "Mi Navidad"
+    }
+  ]
+}
