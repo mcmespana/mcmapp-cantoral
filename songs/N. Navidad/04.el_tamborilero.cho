@@ -51,6 +51,14 @@ C3 D E2 G2 | A3/2B/ AG E2 D2 | C3 D E2 G2 | D3/2E/ DC C4 |]
 
 {arr: Solo: violín epico}
 
+{start_of_abc: Violín · Puente}
+X:1
+M:4/4
+L:1/8
+K:C
+c c2 e dc Ac | c c2 e d2 g2 | c c2 e dc Ac | ec dB c4 :|
+e g2 e fe dc | e g2 e f2 e2 | e g2 e fe dc | ec dB c4 |]
+{end_of_abc}
 [C]El camino que [F]lleva a Be[C]lén
 yo voy marcando con mi [F]viejo tam[C]bor.
 [G]Nada mejor hay que yo [F]pueda ofrec[G]er
