@@ -1,0 +1,5 @@
+node_modules
+dist
+# Los genera `npm run datos` desde songs/ y scripts/admin/static/
+public/canciones.json
+public/mcm-sheet.js

@@ -1,8 +1,8 @@
 # PLAN NUEVO AMANECER CANTARÍN: El nuevo gestor del cantoral
 
-> **Estado: idea, no empezada.** Escrito el 2026-12-14 como reflexión de «si lo hiciéramos hoy desde cero, ¿cómo sería?».
-> No hay que implementar nada de esto hasta que se decida expresamente. Mientras tanto, el gestor
-> sigue siendo el Cantoral Admin (`scripts/admin/`).
+> **Estado: sustituido el 2026-12-24.** Se hace por otro camino (letra y acordes juntos, Neon en vez de Supabase,
+> cambio de sistema más tarde). La primera entrega está en `editor/`. Este documento queda como referencia
+> del gestor actual (`scripts/admin/`), que sigue en uso hasta el cambio.
 
 ---
 

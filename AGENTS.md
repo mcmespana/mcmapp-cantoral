@@ -3,7 +3,7 @@
 ## Lo esencial: el Cantoral Admin
 - **El Cantoral Admin (`scripts/admin/`, lanzado con `C. Admin Cantoral - MAC.command` / `- WINDOWS.bat`) es lo principal de este repo**, junto con guardar las canciones. Cualquier cosa que se pida (importar canciones, una fuente nueva, un campo, un arreglo) tiene que **funcionar desde el admin**: un script suelto o un archivo dejado «por ahí» no cuenta como hecho. Si algo solo se puede usar desde la terminal, está a medias.
 - Cantorales **escaneados** (PDF/fotos sin texto): se leen con IA en lote en el servidor del admin, con su clave de la API, y quedan en borrador. Receta reutilizable para el próximo (índice a mano, `read_2008_batch(category_key, source, file_label)`, lo aprendido y lo pendiente): `docs/IMPORTAR_CANTORAL_ESCANEADO.md`.
-- Idea a futuro, **no empezada y no se implementa sin que se pida**: rehacer el gestor como web alojada con base de datos en la nube (`docs/PLAN_NUEVO_AMANECER_CANTARIN.md`). Mientras tanto, lo de arriba manda.
+- **Editor nuevo, en marcha** (`editor/`, ver su README): una web que sustituirá al gestor. De momento es una prueba que **no guarda**; lo de arriba sigue mandando hasta el cambio de sistema. Las apps y la forma de `songs/data` **no se tocan** hasta que el editor vaya perfecto. El plan viejo (`docs/PLAN_NUEVO_AMANECER_CANTARIN.md`) queda como referencia.
 - Words sueltos con canciones del cantoral normal: se dejan en `scripts/input/word/` y salen en el admin, en «📥 Importar del cantoral» (`scripts/docx_extra.py`; tests: `python scripts/test_docx_extra.py`).
 
 ## Project Structure & Module Organization
