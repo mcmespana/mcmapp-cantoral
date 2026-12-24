@@ -1,8 +1,9 @@
 {title: Com Tu Mare}
 {key: D}
 {capo: 1}
-{tags: catala, maria}
-{comment: ♩ REVISAR ACORDES}
+{tag: catala}
+{tag: maria}
+{x_mcm_revisar: ♩ REVISAR ACORDES}
 
 [D]El Senyor s`ha enamorat del [Em]teu cor pobre,
 i [A]t´ha fet plena de gràcia amb [D]el seu do.

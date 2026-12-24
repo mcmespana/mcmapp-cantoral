@@ -2,10 +2,10 @@
 {artist: Taizé}
 {key: Am}
 {capo: 0}
-{tags: taize}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/go1-BoDD7CI}
-{youtube: Video alternativo | https://www.youtube.com/embed/ePAJIrNipi4}
+{tag: taize}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/go1-BoDD7CI}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/ePAJIrNipi4}
 
 {soc}
 [Am]Nada te [Dm]turbe, [G]nada te es[C]pante

@@ -2,11 +2,11 @@
 {artist: Hakuna Group Music}
 {key: F#m}
 {capo: 0}
-{tags: hakuna}
+{tag: hakuna}
 {album: Dime Padre, 2022}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/HGGZkuDG-Ks}
-{youtube: Video alternativo | https://www.youtube.com/embed/K2kpo__4bdo}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/HGGZkuDG-Ks}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/K2kpo__4bdo}
 
 [F#m]Qué enfermo [A]corazón que te [E]dice que no,
 que [Bm]da hasta dos mil vu[E]eltas sobre [D]la razón, 

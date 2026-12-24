@@ -2,11 +2,11 @@
 {artist: Kairoi}
 {key: G}
 {capo: }
-{tags: grandes-clasicos}
+{tag: grandes-clasicos}
 {album: ¡Vive!, 1988}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/sZDOljrzFdo}
-{youtube: Video alternativo | https://www.youtube.com/embed/C4Q0eWZ8B0o}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/sZDOljrzFdo}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/C4Q0eWZ8B0o}
 
 {c: Estrofa 1}
 [G]Exulten los [C]coros de los [G]ánge[C]les,

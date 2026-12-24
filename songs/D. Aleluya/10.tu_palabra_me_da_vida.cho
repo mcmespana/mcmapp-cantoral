@@ -2,14 +2,14 @@
 {artist: Juan Antonio Espinosa}
 {capo: 0}
 {key: D}
-{tags: grandes-clasicos}
-{ritmo: ↓-↓↓ (P-TODOS)}
+{tag: grandes-clasicos}
+{meta: ritmo ↓-↓↓ (P-TODOS)}
 {album: El Señor es mi fuerza}
-{tiempo: Cuaresma | Misa de familias | Aleluya/Palabra}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/Ve3-QxVgjXU}
-{youtube: Alternativo | https://www.youtube.com/embed/ooqA6qv6WoM}
-{comentario: Salmo 118}
+{meta: tiempo Cuaresma | Misa de familias | Aleluya/Palabra}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/Ve3-QxVgjXU}
+{meta: youtube Alternativo | https://www.youtube.com/embed/ooqA6qv6WoM}
+{meta: comentario Salmo 118}
 
 {soc}
 Tu Pa[D]labra me da [G]vi[D]da, confío en Ti, Se[A7]ñor.

@@ -3,10 +3,10 @@
 {capo: 0}
 {key: G}
 {album: Amarás}
-{tiempo: Salmo}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/56vimdB9lMI}
-{comentario: Salmo 130}
+{meta: tiempo Salmo}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/56vimdB9lMI}
+{meta: comentario Salmo 130}
 
 [G]Señor mi [Am]corazón [Bm]no es ambi[C]cioso
 [G]ni mis [Am]ojos alta[Bm]neros, [C] 

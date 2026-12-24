@@ -2,8 +2,8 @@
 {artist: TSNC}
 {key: Am}
 {capo: 3}
-{video: https://www.youtube.com/embed/TounQ5IIZM0}
-{spotify: https://open.spotify.com/track/1D0rh83ZZb9qrYYW3kZd2U?si=39796da814524c80}
+{meta: video https://www.youtube.com/embed/TounQ5IIZM0}
+{meta: spotify https://open.spotify.com/track/1D0rh83ZZb9qrYYW3kZd2U?si=39796da814524c80}
 
 {c: Intro}
 [Am] [F] [C] [G/B]

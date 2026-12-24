@@ -1,12 +1,12 @@
 {title: Aleluya de Juan Luis Guerra}
 {artist: Juan Luis Guerra}
 {key: D}
-{ritmo: 4x4}
+{meta: ritmo 4x4}
 {album: Para Ti}
-{tiempo: Aleluya/Palabra}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/tTSnrv5OLGM}
-{youtube: Alternativo | https://www.youtube.com/watch?v=WEAIdgjrQXE}
+{meta: tiempo Aleluya/Palabra}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/tTSnrv5OLGM}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=WEAIdgjrQXE}
 
 [D]Aleluya, a[Am7]leluya,  [C]gloria a Dios en las al[G]turas
 [D]Aleluya, a[Am7]leluya,  [C]gloria a Dios en las al[G]turas

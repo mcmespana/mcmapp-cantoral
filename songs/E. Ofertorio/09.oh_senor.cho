@@ -1,7 +1,7 @@
 {title: Oh, Señor}
 {key: F}
-{ritmo: Intro Piano: DO, Re, DO, Re, Mi, Fa, Mi, Re, DO, La Fa, Sib, DO, DO, Re, DO, DO Sib, DO, Sib, La Sib, La,}
-{comentario: Intro Piano: DO, Re, DO, Re, Mi, Fa, Mi, Re, DO, La Fa, Sib, DO, DO, Re, DO, DO Sib, DO, Sib, La Sib, La,}
+{meta: ritmo Intro Piano: DO, Re, DO, Re, Mi, Fa, Mi, Re, DO, La Fa, Sib, DO, DO, Re, DO, DO Sib, DO, Sib, La Sib, La,}
+{meta: comentario Intro Piano: DO, Re, DO, Re, Mi, Fa, Mi, Re, DO, La Fa, Sib, DO, DO, Re, DO, DO Sib, DO, Sib, La Sib, La,}
 
 {c: Intro}
 [F] [C] [Dm] [Am] [Bb] [C] [F]

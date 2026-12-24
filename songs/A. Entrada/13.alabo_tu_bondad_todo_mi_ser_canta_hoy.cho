@@ -2,13 +2,13 @@
 {artist: Kairoi}
 {capo: 0}
 {key: C}
-{ritmo: Improvisado o 4x4}
+{meta: ritmo Improvisado o 4x4}
 {album: Y ahora, Señor}
-{tiempo: Misa de familias | Gloria}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/N_1TfPuRWcQ}
-{youtube: Alternativo | https://www.youtube.com/embed/yffsxTH2DiE}
-{audio: Coro Albada CS | https://drive.google.com/file/d/1wB_4hMdAAZM83F4mRupCN6fuAbj4HE5A/view?usp=drive_link}
+{meta: tiempo Misa de familias | Gloria}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/N_1TfPuRWcQ}
+{meta: youtube Alternativo | https://www.youtube.com/embed/yffsxTH2DiE}
+{meta: audio Coro Albada CS | https://drive.google.com/file/d/1wB_4hMdAAZM83F4mRupCN6fuAbj4HE5A/view?usp=drive_link}
 
 [C]Todo mi ser canta [G]hoy por las [F]cosas que hay en [C]mí.
 [C]Gracias te doy, mi [G]Señor, tú me [F]haces tan fe[C]liz. [C7]

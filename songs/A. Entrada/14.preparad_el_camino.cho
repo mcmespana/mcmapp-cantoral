@@ -2,12 +2,12 @@
 {artist: Godspell}
 {capo: 4}
 {key: C}
-{tags: adviento}
-{ritmo: 4x4}
-{tiempo: Adviento | Entrada}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/pFnNIxgVJ5I}
-{youtube: Alternativo | https://www.youtube.com/watch?v=BFiAxWzSN04}
+{tag: adviento}
+{meta: ritmo 4x4}
+{meta: tiempo Adviento | Entrada}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/pFnNIxgVJ5I}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=BFiAxWzSN04}
 
 {soc}
 [E]Prepa[F#m]rad el ca[G#m]mino al Se[B7]ñor

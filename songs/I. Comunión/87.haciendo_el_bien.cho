@@ -1,11 +1,12 @@
 {title: Haciendo el Bien}
 {artist: Paula Marán}
 {key: C}
-{tags: consolacion, m-teresa-gonzalez-justo}
-{video: https://www.youtube.com/embed/s-XiCfNwglA}
-{audio: Paula a guitarra (primera versión) | https://drive.google.com/file/d/1Zr0DJQ0bcFnIPhlNzsFJc7u7m1Izz7__/view?usp=drive_link}
-{audio: Primera versión coro | https://drive.google.com/file/d/1dBzbvGhwRwFkVi-7VQksRM9ET2fwduON/view?usp=drive_link}
-{spotify: https://open.spotify.com/intl-es/track/0U7H9jmlT96xVCwSUguwfK?si=63ebf6ec25634382}
+{tag: consolacion}
+{tag: m-teresa-gonzalez-justo}
+{meta: video https://www.youtube.com/embed/s-XiCfNwglA}
+{meta: audio Paula a guitarra (primera versión) | https://drive.google.com/file/d/1Zr0DJQ0bcFnIPhlNzsFJc7u7m1Izz7__/view?usp=drive_link}
+{meta: audio Primera versión coro | https://drive.google.com/file/d/1dBzbvGhwRwFkVi-7VQksRM9ET2fwduON/view?usp=drive_link}
+{meta: spotify https://open.spotify.com/intl-es/track/0U7H9jmlT96xVCwSUguwfK?si=63ebf6ec25634382}
 
 {c: También se puede hacer en SOL C/5}
 

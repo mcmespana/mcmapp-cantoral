@@ -2,10 +2,10 @@
 {artist: Hakuna Group Music}
 {key: D}
 {capo: 0}
-{tags: hakuna}
+{tag: hakuna}
 {album: Qaos, 2022}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/r-_yufzedeg}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/r-_yufzedeg}
 
 {c: Intro}
 [D] [Bm7] [G] [A]

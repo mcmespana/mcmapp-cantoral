@@ -2,13 +2,13 @@
 {artist: Juan Antonio Espinosa}
 {capo: 0}
 {key: E}
-{tags: grandes-clasicos}
-{ritmo: 4x4 o ↓↑}
+{tag: grandes-clasicos}
+{meta: ritmo 4x4 o ↓↑}
 {album: Una ciudad para todos}
-{tiempo: Misa de familias | Entrada}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/RXqoDfv9EBM}
-{youtube: Alternativo | https://www.youtube.com/embed/mucIIna38h8}
+{meta: tiempo Misa de familias | Entrada}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/RXqoDfv9EBM}
+{meta: youtube Alternativo | https://www.youtube.com/embed/mucIIna38h8}
 
 {soc}
 [E]Alegre la ma[C#m]ñana que nos [A]habla de [E]Ti,

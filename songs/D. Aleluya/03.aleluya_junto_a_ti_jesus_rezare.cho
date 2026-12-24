@@ -2,11 +2,11 @@
 {artist: Kairoi}
 {capo: 0}
 {key: C}
-{ritmo: 4x4 todo}
+{meta: ritmo 4x4 todo}
 {album: A tu lado, Señor}
-{video: https://www.youtube.com/embed/kiNo8qbhEzM}
-{youtube: Alternativo | https://www.youtube.com/embed/DNOmKrEev7c}
-{audio: Coro Albada CS | https://drive.google.com/file/d/1zqHHAukkYtOeK2xczQK47c33cgg5eTNA/view?usp=drive_link}
+{meta: video https://www.youtube.com/embed/kiNo8qbhEzM}
+{meta: youtube Alternativo | https://www.youtube.com/embed/DNOmKrEev7c}
+{meta: audio Coro Albada CS | https://drive.google.com/file/d/1zqHHAukkYtOeK2xczQK47c33cgg5eTNA/view?usp=drive_link}
 
 [C]Nunca deja[G]ré de can[Am]tar
 [F]que Tú eres la [Dm]luz y el a[G]mor.

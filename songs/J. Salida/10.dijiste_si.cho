@@ -2,11 +2,11 @@
 {artist: Luispo}
 {key: C}
 {capo: 0}
-{tags: maria}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/IaJHD3LTufY}
-{youtube: Video alternativo | https://www.youtube.com/embed/xrKn-eg4jl4}
-{youtube: Video alternativo | https://www.youtube.com/embed/w2wmZDPPcqE}
+{tag: maria}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/IaJHD3LTufY}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/xrKn-eg4jl4}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/w2wmZDPPcqE}
 
 {c: Intro}
 [D] [G] [D] [A]

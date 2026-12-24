@@ -1,9 +1,9 @@
 {title: Parenostre}
 {artist: Kairoi}
 {key: G}
-{video: https://www.youtube.com/embed/8_nTlqxhHN0}
-{audio: Albada | https://drive.google.com/file/d/1OwZJGgHoxJ92FBdO9s8APGiSFKd6KHJg/view?usp=drivesdk}
-{tags: catala}
+{meta: video https://www.youtube.com/embed/8_nTlqxhHN0}
+{meta: audio Albada | https://drive.google.com/file/d/1OwZJGgHoxJ92FBdO9s8APGiSFKd6KHJg/view?usp=drivesdk}
+{tag: catala}
 
 [G]Pare nostre, que es[C]teu en el [G][G7]cel,
 sigui santifi[C]cat el [D]vostre [Bm][Em]nom,

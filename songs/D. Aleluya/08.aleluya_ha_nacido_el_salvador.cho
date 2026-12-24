@@ -2,13 +2,13 @@
 {artist: Joaquín Madurga}
 {capo: 0}
 {key: E}
-{tags: navidad}
+{tag: navidad}
 {album: Vamos a Belén}
-{tiempo: Navidad | Aleluya/Palabra}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/_rKFeuN1VUA}
-{youtube: Alternativo | https://www.youtube.com/embed/hpy1AI3ZAWE}
-{tambien_en: navidad/clasicos}
+{meta: tiempo Navidad | Aleluya/Palabra}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/_rKFeuN1VUA}
+{meta: youtube Alternativo | https://www.youtube.com/embed/hpy1AI3ZAWE}
+{x_mcm_tambien_en: navidad/clasicos}
 
 {soc}
 Ale[E]luya[A], ale[E]luya, ha na[A]cido el Salva[E]dor.
