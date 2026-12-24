@@ -1,6 +1,3 @@
-{title: La Graciosa Navideña}
-{artist: Quevedo}
-{key: Bm}
 {capo: 1}
 {title: La Graciosa Navideña}
 {artist: Quevedo}
@@ -29,7 +26,8 @@ Y contarle todo lo que siento
 
 [Bm] [G] [D] [A]
 {arr: Todos instrumentos}
-{soc} Ya veremos que pasa en Belén
+{soc}
+Ya veremos que pasa en Belén
 Tu vente ya también
 Pastor yo ya no se mas que hacer
 Maria no te pongas nerviosa
@@ -69,7 +67,8 @@ Vamos anunciar tu Palabra
 
 [Bm] [G] [D] [A]
 {arr: Todos instrumentos}
-{soc} Ya veremos que pasa en Belén
+{soc}
+Ya veremos que pasa en Belén
 Tu vente ya también
 Pastor yo ya no se mas que hacer
 Maria no te pongas nerviosa
@@ -95,8 +94,8 @@ Navidad, navidad
 uh, ah, navidad
 
 
-[Bm] [G] [D] [A]
 {c: final instrumental}
+[Bm] [G] [D] [A]
 
 {start_of_verse: label="Otras estrofas"}
 {x_mcm_collapsed}
@@ -110,10 +109,12 @@ La vida es bonita
 ¿Por qué aún no ves todo lo que te regala?
 Ya es hora de que hagas las paces (súbelo)
 Con lo que te mantiene atada, ah-ah, ah-ah (súbelo, súbelo)
+{end_of_verse}
 
 [Bm] [G] [D] [A]
 {arr: Todos instrumentos}
-{soc} Ya veremos que pasa en Belén
+{soc}
+Ya veremos que pasa en Belén
 Tu vente ya también
 Pastor yo ya no se mas que hacer
 Maria no te pongas nerviosa
@@ -148,7 +149,8 @@ que te frenaba en silencio
 Pero hoy me traes tu consuelo
 Por siempre yo te voy a seguir
 
-{soc} Ya veremos que pasa en Belén
+{soc}
+Ya veremos que pasa en Belén
 Tu vente ya también
 Pastor yo ya no se mas que hacer
 Maria no te pongas nerviosa
