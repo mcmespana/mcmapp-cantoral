@@ -76,11 +76,11 @@ import web_import as wi  # noqa: E402  (enlace → canción)
 import sincronizaCambiosDeFirebase as sync  # noqa: E402  (edición de la app → .cho)
 
 # Marca para canciones pendientes de revisar acordes (TO DO con espacio entre TO y DO)
-TODO_COMMENT_LINE = "{comment: TO DO: PENDIENTE REVISIÓN ACORDES}"
+TODO_COMMENT_LINE = "{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}"
 TODO_REGEX = re.compile(r"\bTO\s+DO\b", re.IGNORECASE)
 
 # Marca específica para revisión de acordes
-CHORD_REVIEW_COMMENT_LINE = "{comment: ♩ REVISAR ACORDES}"
+CHORD_REVIEW_COMMENT_LINE = "{x_mcm_revisar: ♩ REVISAR ACORDES}"
 CHORD_REVIEW_REGEX = re.compile(r"♩\s*REVISAR\s*ACORDES", re.IGNORECASE)
 
 app = Flask(__name__, static_folder=str(SCRIPT_DIR / "static"), static_url_path="")
@@ -171,7 +171,7 @@ def parse_cho_metadata(content: str) -> Dict[str, object]:
     extra = parse_extra_meta(content)
     return {
         "title": get("title"),
-        "artist": get("artist") or get("author"),
+        "artist": get("artist") or get("composer") or get("author"),
         "key": get("key"),
         "capo": int(capo_raw) if capo_raw.isdigit() else 0,
         "has_todo": bool(TODO_REGEX.search(content)),
@@ -904,29 +904,22 @@ def _sanitize_link_label(s: str) -> str:
 def _render_meta_directive_lines(meta: Dict[str, object]) -> List[str]:
     """Genera las líneas de custom directives a partir de un dict de meta."""
     lines: List[str] = []
-    tags = cp.format_tags(meta.get("tags") or [])
-    if tags:
-        lines.append(f"{{tags: {tags}}}")
-    if meta.get("rhythm"):
-        lines.append(f"{{ritmo: {_sanitize_directive_value(meta['rhythm'])}}}")
-    if meta.get("album"):
-        lines.append(f"{{album: {_sanitize_directive_value(meta['album'])}}}")
-    if meta.get("liturgicalTime"):
-        lines.append(f"{{tiempo: {_sanitize_directive_value(meta['liturgicalTime'])}}}")
-    if meta.get("source"):
-        lines.append(f"{{fuente: {_sanitize_directive_value(meta['source'])}}}")
+    lines += cp.meta_lines("tags", meta.get("tags") or [])
+    for field in ("rhythm", "album", "liturgicalTime", "source"):
+        lines += cp.meta_lines(cp.SCALAR_FIELDS[field],
+                               _sanitize_directive_value(meta.get(field) or ""))
     # Todo lo de YouTube se guarda en formato embed, que es lo que reproduce la
     # app. Da igual lo que pegue el usuario (watch, youtu.be, shorts…): en el
     # .cho acaba como /embed/<id>. En la interfaz se le muestra como link normal.
     if meta.get("videoEmbed"):
         video = cp.to_youtube_embed(_sanitize_directive_value(meta["videoEmbed"]))
-        lines.append(f"{{video: {video}}}")
+        lines += cp.meta_lines("video", video)
     for yt in (meta.get("youtubeLinks") or []):
         label = _sanitize_link_label(yt.get("label") or "")
         url = cp.to_youtube_embed(_sanitize_directive_value(yt.get("url") or ""))
         if not url:
             continue
-        lines.append(f"{{youtube: {label} | {url}}}" if label else f"{{youtube: {url}}}")
+        lines += cp.meta_lines("youtube", f"{label} | {url}" if label else url)
     # audio / spotify / drive / otro comparten la misma convención "label | url"
     # (a diferencia de youtube, no se normaliza la url): se generan genéricamente
     # a partir de cp.LIST_FIELDS para que un campo nuevo no requiera tocar esto.
@@ -938,18 +931,12 @@ def _render_meta_directive_lines(meta: Dict[str, object]) -> List[str]:
             url = _sanitize_directive_value(it.get("url") or "")
             if not url:
                 continue
-            lines.append(f"{{{directive}: {label} | {url}}}" if label else f"{{{directive}: {url}}}")
+            lines += cp.meta_lines(directive, f"{label} | {url}" if label else url)
     sub = cp.slugify_tag(meta.get("subcategory") or "")
-    if sub:
-        lines.append(f"{{subcategoria: {sub}}}")
-    also_in = cp.format_also_in(meta.get("alsoIn") or [])
-    if also_in:
-        lines.append(f"{{tambien_en: {also_in}}}")
-    dur = cp.format_duration(cp.parse_duration(meta.get("duration") or ""))
-    if dur:
-        lines.append(f"{{duracion: {dur}}}")
-    if meta.get("comment"):
-        lines.append(f"{{comentario: {_sanitize_directive_value(meta['comment'])}}}")
+    lines += cp.meta_lines("subcategoria", sub)
+    lines += cp.meta_lines("tambien_en", cp.format_also_in(meta.get("alsoIn") or []))
+    lines += cp.meta_lines("duracion", cp.format_duration(cp.parse_duration(meta.get("duration") or "")))
+    lines += cp.meta_lines("comentario", _sanitize_directive_value(meta.get("comment") or ""))
     return lines
 
 
@@ -962,7 +949,7 @@ def _replace_meta_block(content: str, new_lines: List[str]) -> str:
     lines = stripped.split("\n")
     insert_at = 0
     for i, ln in enumerate(lines):
-        if re.match(r"\s*\{\s*(title|artist|author|key|capo|comment)\s*:", ln, re.IGNORECASE):
+        if re.match(r"\s*\{\s*(title|artist|composer|author|key|capo|comment|x_mcm_revisar)\s*:", ln, re.IGNORECASE):
             insert_at = i + 1
         elif ln.strip() == "":
             break
@@ -1126,13 +1113,14 @@ def api_song_new():
 def api_app_preview_config():
     """Lo que necesita la vista previa «como en la app» (static/mcm-sheet.js).
 
-    `strip`: directivas que `crear_songs_json.py` saca del cuerpo antes de
+    `stripPattern`: expresión regular con las directivas que `crear_songs_json.py` saca del cuerpo antes de
     mandarlo a la app (multimedia, etiquetas y marcas del admin, ver
     cp.strip_media). La vista previa las quita igual para pintar lo mismo.
     """
     sheet = SCRIPT_DIR / "static" / "mcm-sheet.js"
     return jsonify({
-        "strip": list(cp.MEDIA_DIRECTIVES) + [cp.DEDUCED_DIRECTIVE],
+        "stripPattern": cp.STRIP_PATTERN + r"|^[ \t]*\{\s*" + cp.DEDUCED_DIRECTIVE
+                        + r"\s*(?::[^}]*)?\}[ \t]*\r?\n?",
         # <i>/<b>/<u> en la letra: la vista previa los quita si la app aún no
         # los pinta (cp.APP_MARKUP), igual que crear_songs_json.py.
         "markup": cp.APP_MARKUP,
@@ -1862,15 +1850,15 @@ def _apply_status_to_content(content: str, status: Optional[str]) -> str:
     lines = content.split('\n')
     # Strip ambos markers
     lines = [ln for ln in lines if not (
-        re.search(r'\{\s*comment\s*:[^}]*\bTO\s+DO\b[^}]*\}', ln, re.IGNORECASE) or
-        re.search(r'\{\s*comment\s*:[^}]*♩\s*REVISAR\s*ACORDES[^}]*\}', ln, re.IGNORECASE)
+        re.search(r'\{\s*(?:comment|x_mcm_revisar)\s*:[^}]*\bTO\s+DO\b[^}]*\}', ln, re.IGNORECASE) or
+        re.search(r'\{\s*(?:comment|x_mcm_revisar)\s*:[^}]*♩\s*REVISAR\s*ACORDES[^}]*\}', ln, re.IGNORECASE)
     )]
     if status in ("revisar", "revisar_acordes"):
         marker = TODO_COMMENT_LINE if status == "revisar" else CHORD_REVIEW_COMMENT_LINE
         # Insertar después del último metadato (title/artist/key/capo/comment al inicio)
         insert_at = 0
         for i, ln in enumerate(lines):
-            if re.match(r'^\{(title|comment|artist|author|key|capo)', ln, re.IGNORECASE):
+            if re.match(r'^\{(title|comment|x_mcm_revisar|artist|composer|author|key|capo)', ln, re.IGNORECASE):
                 insert_at = i + 1
             elif ln.strip() == '' and insert_at > 0:
                 break
@@ -1913,7 +1901,7 @@ def api_songs_bulk_status():
 
 
 def _write_song_tags(path: Path, tags: List[str]) -> bool:
-    """Reescribe la directiva {tags:} de un .cho. Devuelve si hubo cambio."""
+    """Reescribe las etiquetas ({tag:}) de un .cho. Devuelve si hubo cambio."""
     content = path.read_text(encoding="utf-8")
     meta = parse_cho_metadata(content)
     meta["tags"] = cp.normalize_tags(tags)

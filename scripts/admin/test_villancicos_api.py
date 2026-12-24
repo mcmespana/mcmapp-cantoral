@@ -115,7 +115,7 @@ def test_crear_en_navidad_sin_numero_va_al_final_no_al_hueco():
                                                "subcategory": "clasicos"})
         assert r.get_json()["filename"] == "69.campana_sobre_campana.cho"
         text = (songs / "N. Navidad" / "69.campana_sobre_campana.cho").read_text(encoding="utf-8")
-        assert "{subcategoria: clasicos}" in text
+        assert "{x_mcm_subcategoria: clasicos}" in text
         # y el siguiente, otro más allá
         r = client.post("/api/song/new", json={"category": "N", "title": "Otro villancico"})
         assert r.get_json()["filename"] == "70.otro_villancico.cho"
@@ -421,7 +421,7 @@ def test_lote_lee_cada_pagina_una_vez_y_crea_en_borrador():
         belen = (folder / "11.hacia_belen.cho").read_text(encoding="utf-8")
         assert belen.startswith(server.TODO_COMMENT_LINE)          # borrador
         assert "{capo: 2}" in belen and "[C]Una línea inventada de [G]Belén" in belen
-        assert "{subcategoria: clasicos}" in belen
+        assert "{x_mcm_subcategoria: clasicos}" in belen
         assert "Cantoral Villancicos Solidarios 2008 (p. 6)" in belen
         # El 12 estaba ocupado: va al final y lo dice.
         assert items[1]["filename"] == "19.los_peces_en_el_rio.cho"

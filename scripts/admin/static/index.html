@@ -814,7 +814,7 @@
       <a href="https://doceacordes.es" target="_blank">doceacordes.es</a>.
       Se descarga el ChordPro original, se adapta al estilo MCM
       (<code>{soc}</code>/<code>{eoc}</code>, acordes en inglés) y se guarda con
-      <code>{comment: TO DO: PENDIENTE REVISIÓN ACORDES}</code> al inicio.
+      <code>{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}</code> al inicio.
     </p>
     <p class="muted" style="font-size:11px">
       <strong>Tiene prioridad sobre LaTeX y DOCX</strong> — si una canción aparece
@@ -1590,7 +1590,7 @@
           <button class="btn primary" :disabled="tagSaving" @click="saveTag()"
                   x-text="tagSaving ? 'Guardando…' : '💾 Guardar'"></button>
           <button class="btn" @click="renameTagSlug()" :disabled="tagSaving"
-                  title="Reescribe la directiva {tags:} de todas sus canciones">✏️ Slug…</button>
+                  title="Reescribe la etiqueta ({tag:}) de todas sus canciones">✏️ Slug…</button>
         </div>
 
         <label>Fundir con otra</label>
@@ -1717,7 +1717,7 @@
           </select>
         </div>
         <p class="muted small">La canción no se mueve: sigue en su categoría y en Navidad aparece también
-          (<code>{tambien_en: navidad/…}</code>). Se quita igual de fácil.</p>
+          (<code>{x_mcm_tambien_en: navidad/…}</code>). Se quita igual de fácil.</p>
         <table class="songs" x-show="villBringResults().length">
           <tbody>
             <template x-for="s in villBringResults()" :key="s.path">
@@ -4397,7 +4397,7 @@
           </div>
           <p class="muted small">
             La nueva canción se guarda con
-            <code>{comment: TO DO: PENDIENTE REVISIÓN ACORDES}</code> al inicio, para que la revises
+            <code>{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}</code> al inicio, para que la revises
             con el editor visual (badge 📝 en el catálogo).
           </p>
           <div class="actions-row">

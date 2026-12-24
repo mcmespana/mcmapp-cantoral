@@ -406,10 +406,7 @@ function appBase() {
     async boot() {
       this.pruneOriginals();
       fetch('/api/app-preview/config').then(r => r.ok ? r.json() : null).then(j => {
-        if (j && j.strip && j.strip.length) {
-          this.appPvStrip = new RegExp(
-            '^[ \\t]*\\{\\s*(?:' + j.strip.join('|') + ')\\s*(?::[^}]*)?\\}[ \\t]*\\r?\\n?', 'gim');
-        }
+        if (j && j.stripPattern) this.appPvStrip = new RegExp(j.stripPattern, 'gim');
         // <i> <b> <u> en la letra: mientras la app no los pinte
         // (chordpro.APP_MARKUP), tampoco la vista previa.
         if (j && j.markupTags && !j.markup) {
@@ -3185,7 +3182,7 @@ function appBase() {
         return m ? m[1] : '';
       };
       this.editor.meta.title = get('title');
-      this.editor.meta.artist = get('artist') || get('author');
+      this.editor.meta.artist = get('artist') || get('composer') || get('author');
       this.editor.meta.key = get('key');
       const capoStr = get('capo');
       this.editor.meta.capo = /^\d+$/.test(capoStr) ? parseInt(capoStr, 10) : 0;
@@ -3205,7 +3202,7 @@ function appBase() {
         const lines = c.split('\n');
         let insertAt = 0;
         for (let i = 0; i < lines.length; i++) {
-          if (/^\{(title|comment|artist|author|key|capo)/i.test(lines[i])) insertAt = i + 1;
+          if (/^\{(title|comment|x_mcm_revisar|artist|composer|author|key|capo)/i.test(lines[i])) insertAt = i + 1;
           else if (lines[i].trim() === '' && insertAt > 0) break;
         }
         lines.splice(insertAt, 0, replacement);
@@ -3328,16 +3325,16 @@ function appBase() {
       // Quita ambos markers y añade el que corresponde
       let lines = this.editor.content.split('\n');
       lines = lines.filter(ln =>
-        !/\{\s*comment\s*:[^}]*\bTO\s+DO\b[^}]*\}/i.test(ln) &&
-        !/\{\s*comment\s*:[^}]*♩\s*REVISAR\s*ACORDES[^}]*\}/i.test(ln)
+        !/\{\s*(?:comment|x_mcm_revisar)\s*:[^}]*\bTO\s+DO\b[^}]*\}/i.test(ln) &&
+        !/\{\s*(?:comment|x_mcm_revisar)\s*:[^}]*♩\s*REVISAR\s*ACORDES[^}]*\}/i.test(ln)
       );
       if (status === 'revisar' || status === 'revisar_acordes') {
         const marker = status === 'revisar'
-          ? '{comment: TO DO: PENDIENTE REVISIÓN ACORDES}'
-          : '{comment: ♩ REVISAR ACORDES}';
+          ? '{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}'
+          : '{x_mcm_revisar: ♩ REVISAR ACORDES}';
         let insertAt = 0;
         for (let i = 0; i < lines.length; i++) {
-          if (/^\{(title|comment|artist|author|key|capo)/i.test(lines[i])) insertAt = i + 1;
+          if (/^\{(title|comment|x_mcm_revisar|artist|composer|author|key|capo)/i.test(lines[i])) insertAt = i + 1;
           else if (lines[i].trim() === '' && insertAt > 0) break;
         }
         lines.splice(insertAt, 0, marker);
@@ -3449,7 +3446,7 @@ function appBase() {
       if (!this.tagEdit) return;
       const proposed = prompt(
         'Nuevo identificador (slug) de la etiqueta.\n\n' +
-        'Esto REESCRIBE la directiva {tags:} de todas las canciones que la usan.\n' +
+        'Esto REESCRIBE la etiqueta ({tag:}) de todas las canciones que la usan.\n' +
         'Si solo quieres cambiar cómo se ve, edita el nombre de arriba.',
         this.tagEdit);
       if (proposed === null) return;
@@ -3963,7 +3960,7 @@ function appBase() {
       const a = this.addSong;
       if (!a.preview) return '';
       const body = this.addSongBodyCho().split('\n')
-        .filter(l => !/^\s*\{\s*(title|t|artist|author|key|capo)\s*:/i.test(l));
+        .filter(l => !/^\s*\{\s*(title|t|artist|composer|author|key|capo)\s*:/i.test(l));
       while (body.length && !body[0].trim()) body.shift();
       const head = [];
       if (a.title) head.push(`{title: ${a.title}}`);
@@ -4377,6 +4374,8 @@ function appBase() {
       };
       const capo = get('capo');
       let body = this.appPvStrip ? cho.replace(this.appPvStrip, '') : cho;
+      // La marca de revisión llega a la app como {comment:} (cp.review_to_app).
+      body = body.replace(/\{\s*x_mcm_revisar\s*:/gi, '{comment:');
       if (this.appPvMarkup) body = body.replace(this.appPvMarkup, '');
       // Partituras: si la hoja de la app aún no las pinta, una línea en su sitio.
       if (!this.appPvAbc) body = abcToPlaceholders(body);
@@ -4387,7 +4386,7 @@ function appBase() {
         compact: o.compact,
         chorusStyle: o.chorusStyle,
         dark: o.dark,
-        author: get('artist') || get('author') || undefined,
+        author: get('artist') || get('composer') || get('author') || undefined,
         key: get('key') || undefined,
         capo: /^\d+$/.test(capo) ? Number(capo) : 0,
       }).html;
@@ -4485,7 +4484,7 @@ function appBase() {
           out.push(`<h3 class="pv-title">${esc(m ? m[1] : '')}</h3>`);
           continue;
         }
-        if (/^\{(comment|artist|author|key|capo)\s*:/.test(trimmed)) {
+        if (/^\{(comment|artist|composer|author|key|capo)\s*:/.test(trimmed)) {
           const m = trimmed.match(/^\{(\w+)\s*:\s*(.*?)\s*\}/i);
           out.push(`<div class="pv-meta">${m ? esc(m[1] + ': ' + m[2]) : esc(trimmed)}</div>`);
           continue;
@@ -4498,7 +4497,7 @@ function appBase() {
         }
         if (/^\{soc\}/.test(trimmed)) { inChorus = true; out.push('<div class="pv-chorus">'); continue; }
         if (/^\{eoc\}/.test(trimmed)) { inChorus = false; out.push('</div>'); continue; }
-        // Cualquier otro directive ({ritmo}, {tiempo}, {video}, {youtube}, …):
+        // Cualquier otro directive ({meta: …}, {tag: …}, {x_mcm_…}, …):
         // se muestra como metadato discreto, no como letra con corchetes a la vista.
         if (/^\{[a-z_]+\s*[:}]/i.test(trimmed)) {
           const m = trimmed.match(/^\{(\w+)\s*:\s*(.*?)\s*\}/i);

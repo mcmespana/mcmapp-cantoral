@@ -10,9 +10,31 @@ Pensado para que un agente de IA del repo de la app sepa exactamente:
 3. Cómo viajan en el JSON que consume la app (`songs/data`).
 4. Cómo vuelven las ediciones hechas desde la app (`songs/ediciones`).
 
-> Convención de idioma: las **directivas ChordPro** están en español (`{ritmo:}`,
-> `{tiempo:}`, `{fuente:}`, `{comentario:}`), pero las **claves JSON** están en
+> Convención de idioma: las **directivas ChordPro** están en español (`{meta: ritmo …}`,
+> `{meta: tiempo …}`, `{meta: fuente …}`, `{meta: comentario …}`), pero las **claves JSON** están en
 > inglés (`rhythm`, `liturgicalTime`, `source`, `comment`). No confundir.
+
+> **Directivas oficiales** (desde el 24/12/2026). Los `.cho` usan ChordPro
+> estándar para que sirvan en otros programas. Lo que tiene directiva oficial la
+> usa (`{tag:}`, `{duration:}`, `{composer:}`, `{album:}`); los datos sueltos van
+> en `{meta: nombre valor}`; lo que solo entiende el cantoral lleva `x_mcm_`, el
+> prefijo que la especificación reserva para extensiones y que los demás
+> programas ignoran sin avisar. **La excepción es `{arr:}`**, que se queda como
+> está (decisión del 24/12/2026).
+>
+> | Antes (se sigue leyendo) | Ahora (lo que se escribe) |
+> |---|---|
+> | `{tags: a, b}` | `{tag: a}` y `{tag: b}`, una por línea |
+> | `{duracion: 3:30}` | `{duration: 3:30}` |
+> | `{author: Fulana}` | `{composer: Fulana}` |
+> | `{ritmo: 4x4}` (y tiempo, fuente, comentario, video, youtube, audio, spotify, drive, otro) | `{meta: ritmo 4x4}` |
+> | `{subcategoria: clasicos}`, `{tambien_en: himnos}` | `{x_mcm_subcategoria: clasicos}`, `{x_mcm_tambien_en: himnos}` |
+> | `{comment: ♩ REVISAR ACORDES}`, `{comment: TO DO: …}` | `{x_mcm_revisar: …}` |
+>
+> Las apps no notan nada: el catálogo (`songs/data`) sale igual, y
+> `x_mcm_revisar` les llega como el `{comment:}` de siempre. Al guardar una
+> canción se escribe la forma nueva; para pasarlas todas de golpe,
+> `python scripts/directivas_oficiales.py` (con `--dry-run` solo lo cuenta).
 
 ---
 
@@ -59,26 +81,26 @@ y su clave en `songs/ediciones`.
 | Campo | Directiva ChordPro | Clave JSON (`songs/data`) | Clave en `ediciones` | Tipo | Notas |
 |-------|--------------------|---------------------------|----------------------|------|-------|
 | Título | `{title: ...}` | `title` | `titleNew` / `titleOld` | string | En JSON va prefijado con el código del fichero, p.ej. `"01. Ven a Celebrar"`. |
-| Autor / artista | `{artist: ...}` (o `{author: ...}`) | `author` | `authorNew` / `authorOld` | string | `{artist:}` tiene prioridad sobre `{author:}`. |
+| Autor / artista | `{artist: ...}` (o `{composer: ...}`) | `author` | `authorNew` / `authorOld` | string | `{artist:}` tiene prioridad sobre `{composer:}`. |
 | Tonalidad | `{key: ...}` | `key` | `keyNew` / `keyOld` | string | Ej. `G`, `Em`, `F#m`, `Dm`. |
 | Cejilla | `{capo: ...}` | `capo` | `capoNew` / `capoOld` | int | Entero (0 si no hay). |
 | Info | — | `info` | `infoNew` / `infoOld` | string | Campo libre; hoy se emite vacío en el JSON. |
 | Contenido | (cuerpo del `.cho`) | `content` | `contentNew` / `contentOld` | string | ChordPro completo. Ver §4. |
-| Ritmo | `{ritmo: ...}` | `rhythm` | `rhythmNew` / `rhythmOld` | string | Ej. `4x4`, `parón + 4x4`. |
+| Ritmo | `{meta: ritmo …}` | `rhythm` | `rhythmNew` / `rhythmOld` | string | Ej. `4x4`, `parón + 4x4`. |
 | Álbum | `{album: ...}` | `album` | `albumNew` / `albumOld` | string | Ej. `¡Alégrate!, 2004`. |
-| Tiempo litúrgico | `{tiempo: ...}` | `liturgicalTime` | `liturgicalTimeNew` / `liturgicalTimeOld` | string | Ej. `Adviento`, `Entrada`. |
-| Fuente | `{fuente: ...}` | `source` | `sourceNew` / `sourceOld` | string | Atribución de origen. |
-| Vídeo embebido | `{video: ...}` | `videoEmbed` | `videoEmbedNew` / `videoEmbedOld` | string (url) | Cualquier forma de URL de YouTube vale (`embed/`, `watch?v=`, `youtu.be/`…): la app normaliza a embed al leerla. |
-| Enlaces YouTube | `{youtube: label \| url}` | `youtubeLinks` | `youtubeLinksNew` / `youtubeLinksOld` | array de `{label,url}` | Repetible. Ver §3. |
-| Enlaces de audio | `{audio: label \| url}` | `audioLinks` | `audioLinksNew` / `audioLinksOld` | array de `{label,url}` | Repetible. Se **escucha** con reproductor flotante dentro de la app. Ver §3. |
-| Enlaces Spotify | `{spotify: label \| url}` | `spotifyLinks` | `spotifyLinksNew` / `spotifyLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Abre la app/web de Spotify (sale de la app). Ver §3.1. |
-| Enlaces Drive (documento) | `{drive: label \| url}` | `driveLinks` | `driveLinksNew` / `driveLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Documento de Drive (partitura, PDF, imagen) a pantalla completa. **No confundir** con un `{audio:}` que apunte a Drive (eso es audio y se reproduce embebido). Ver §3.1. |
-| Otros enlaces | `{otro: label \| url}` | `otherLinks` | `otherLinksNew` / `otherLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Cualquier otro enlace (p.ej. partitura en una web externa) a pantalla completa. Ver §3.1. |
-| Comentario (meta) | `{comentario: ...}` | `comment` | `commentNew` / `commentOld` | string | OJO: solo `{comentario:}` (español) se extrae a metadato. |
-| Etiquetas | `{tags: a, b, c}` | `tags` | `tagsNew` / `tagsOld` | array de string (slugs) | Libres y transversales. Ver §6. |
-| Subcategoría | `{subcategoria: clasicos}` | `subcategory` | `subcategoryNew` / `subcategoryOld` | string (slug) | **Nuevo.** Un nivel dentro de la categoría (p.ej. Navidad → Villancicos clásicos). Ver §5.1. |
-| También en | `{tambien_en: navidad/otras, himnos}` | `alsoIn` | `alsoInNew` / `alsoInOld` | array de `{category, subcategory?}` | **Nuevo.** La canción se ve además en otras categorías sin duplicar el `.cho`. Ver §5.2. |
-| Duración | `{duracion: 3:30}` | `duration` | `durationNew` / `durationOld` | string `"m:ss"` | **Nuevo.** Aproximada; para sumar el tiempo de un pack. Ver §5.3. |
+| Tiempo litúrgico | `{meta: tiempo …}` | `liturgicalTime` | `liturgicalTimeNew` / `liturgicalTimeOld` | string | Ej. `Adviento`, `Entrada`. |
+| Fuente | `{meta: fuente …}` | `source` | `sourceNew` / `sourceOld` | string | Atribución de origen. |
+| Vídeo embebido | `{meta: video …}` | `videoEmbed` | `videoEmbedNew` / `videoEmbedOld` | string (url) | Cualquier forma de URL de YouTube vale (`embed/`, `watch?v=`, `youtu.be/`…): la app normaliza a embed al leerla. |
+| Enlaces YouTube | `{meta: youtube label \| url}` | `youtubeLinks` | `youtubeLinksNew` / `youtubeLinksOld` | array de `{label,url}` | Repetible. Ver §3. |
+| Enlaces de audio | `{meta: audio label \| url}` | `audioLinks` | `audioLinksNew` / `audioLinksOld` | array de `{label,url}` | Repetible. Se **escucha** con reproductor flotante dentro de la app. Ver §3. |
+| Enlaces Spotify | `{meta: spotify label \| url}` | `spotifyLinks` | `spotifyLinksNew` / `spotifyLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Abre la app/web de Spotify (sale de la app). Ver §3.1. |
+| Enlaces Drive (documento) | `{meta: drive label \| url}` | `driveLinks` | `driveLinksNew` / `driveLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Documento de Drive (partitura, PDF, imagen) a pantalla completa. **No confundir** con un `{meta: audio …}` que apunte a Drive (eso es audio y se reproduce embebido). Ver §3.1. |
+| Otros enlaces | `{meta: otro label \| url}` | `otherLinks` | `otherLinksNew` / `otherLinksOld` | array de `{label,url}` | Repetible. **Nuevo.** Cualquier otro enlace (p.ej. partitura en una web externa) a pantalla completa. Ver §3.1. |
+| Comentario (meta) | `{meta: comentario …}` | `comment` | `commentNew` / `commentOld` | string | OJO: solo `{meta: comentario …}` (español) se extrae a metadato. |
+| Etiquetas | `{tag: a}` `{tag: b}` | `tags` | `tagsNew` / `tagsOld` | array de string (slugs) | Libres y transversales. Ver §6. |
+| Subcategoría | `{x_mcm_subcategoria: clasicos}` | `subcategory` | `subcategoryNew` / `subcategoryOld` | string (slug) | **Nuevo.** Un nivel dentro de la categoría (p.ej. Navidad → Villancicos clásicos). Ver §5.1. |
+| También en | `{x_mcm_tambien_en: navidad/otras, himnos}` | `alsoIn` | `alsoInNew` / `alsoInOld` | array de `{category, subcategory?}` | **Nuevo.** La canción se ve además en otras categorías sin duplicar el `.cho`. Ver §5.2. |
+| Duración | `{duration: 3:30}` | `duration` | `durationNew` / `durationOld` | string `"m:ss"` | **Nuevo.** Aproximada; para sumar el tiempo de un pack. Ver §5.3. |
 | Contenido con marcado | `<i>…</i>`, `<u>…</u>`, `<b>…</b>` en la letra | `contentMarkup` | — | string | **Nuevo.** Solo en canciones con marcado y mientras `APP_MARKUP` esté apagado: el mismo cuerpo que `content` pero CON las etiquetas. `content` va sin ellas para que MCM App no enseñe «<i>»; MCM Cantoral, que sí las pinta, usa `contentMarkup` si viene. Ver `docs/VILLANCICOS_SOLIDARIOS.md` §4. |
 
 ### Identificación / estructura
@@ -112,9 +134,9 @@ Los enlaces se escriben en el `.cho` con una barra vertical separando una
 etiqueta opcional de la URL:
 
 ```chordpro
-{youtube: Versión oficial | https://www.youtube.com/watch?v=yffsxTH2DiE}
-{youtube: https://www.youtube.com/watch?v=yffsxTH2DiE}      ← sin etiqueta
-{audio: Pista guía | https://example.com/cancion.mp3}
+{meta: youtube Versión oficial | https://www.youtube.com/watch?v=yffsxTH2DiE}
+{meta: youtube https://www.youtube.com/watch?v=yffsxTH2DiE}      ← sin etiqueta
+{meta: audio Pista guía | https://example.com/cancion.mp3}
 ```
 
 - Se parte por el **primer** `|`.
@@ -131,31 +153,31 @@ etiqueta opcional de la URL:
 ]
 ```
 
-Tanto `{youtube:}` como `{audio:}` son **repetibles** (varias líneas → varios
+Tanto `{meta: youtube …}` como `{meta: audio …}` son **repetibles** (varias líneas → varios
 elementos del array).
 
-Para `{audio:}` con enlaces de Google Drive, vale el enlace de compartir tal
+Para `{meta: audio …}` con enlaces de Google Drive, vale el enlace de compartir tal
 cual (`drive.google.com/file/d/<id>/view?usp=drive_link`): la app extrae el
 ID y reproduce el audio dentro de la propia app (endpoint `/preview` de
 Drive). El fichero debe estar compartido como «cualquiera con el enlace».
 
-`{video:}` es distinto: una sola URL de embed que va al campo `videoEmbed`
+`{meta: video …}` es distinto: una sola URL de embed que va al campo `videoEmbed`
 (string, no array).
 
 ### 3.1 Spotify / Drive (documento) / Otros — enlaces que NO son audio embebido
 
-`{spotify:}`, `{drive:}` y `{otro:}` usan **la misma convención `label | url`**
-que `{youtube:}`/`{audio:}` y son igual de **repetibles**. La diferencia está
+`{meta: spotify …}`, `{meta: drive …}` y `{meta: otro …}` usan **la misma convención `label | url`**
+que `{meta: youtube …}`/`{meta: audio …}` y son igual de **repetibles**. La diferencia está
 en cómo los abre la app, y por eso van en campos separados de `audioLinks` en
 vez de mezclarse con él:
 
 | Directiva | Campo JSON | Cómo lo abre la app | Ejemplo de uso |
 |-----------|-----------|----------------------|-----------------|
-| `{audio:}` | `audioLinks` | **Reproductor flotante embebido**, dentro de la propia app (incluye audio de Drive, ver arriba). | Pista guía, versión de referencia. |
-| `{youtube:}` | `youtubeLinks` | Vídeo embebido (según la pantalla). | Versión oficial en YouTube. |
-| `{spotify:}` | `spotifyLinks` | **Sale de la app**: abre la app de Spotify (o Spotify Web si no está instalada). El usuario tiene que volver a la app del cantoral a mano — no hay reproductor embebido posible ahí. | `https://open.spotify.com/track/...` o `/album/...`. |
-| `{drive:}` | `driveLinks` | **Documento a pantalla completa** dentro de la app (visor, no reproductor de audio). Mismo truco que el audio de Drive: se extrae el `id` del enlace de compartir para construir el visor/preview. | Partitura o cancionero escaneado, guardado como PDF/imagen en Drive. |
-| `{otro:}` | `otherLinks` | **Enlace genérico a pantalla completa** dentro de la app (visor web / PDF, tal cual la URL, sin transformarla). | Partitura o recurso en una web externa que no es Drive. |
+| `{meta: audio …}` | `audioLinks` | **Reproductor flotante embebido**, dentro de la propia app (incluye audio de Drive, ver arriba). | Pista guía, versión de referencia. |
+| `{meta: youtube …}` | `youtubeLinks` | Vídeo embebido (según la pantalla). | Versión oficial en YouTube. |
+| `{meta: spotify …}` | `spotifyLinks` | **Sale de la app**: abre la app de Spotify (o Spotify Web si no está instalada). El usuario tiene que volver a la app del cantoral a mano — no hay reproductor embebido posible ahí. | `https://open.spotify.com/track/...` o `/album/...`. |
+| `{meta: drive …}` | `driveLinks` | **Documento a pantalla completa** dentro de la app (visor, no reproductor de audio). Mismo truco que el audio de Drive: se extrae el `id` del enlace de compartir para construir el visor/preview. | Partitura o cancionero escaneado, guardado como PDF/imagen en Drive. |
+| `{meta: otro …}` | `otherLinks` | **Enlace genérico a pantalla completa** dentro de la app (visor web / PDF, tal cual la URL, sin transformarla). | Partitura o recurso en una web externa que no es Drive. |
 
 Puntos importantes para quien lo implemente en la app:
 
@@ -163,8 +185,8 @@ Puntos importantes para quien lo implemente en la app:
   `youtubeLinks`, `driveLinks`, `otherLinks`) se quedan dentro, aunque
   `driveLinks`/`otherLinks` lo hagan a pantalla completa en vez de en un
   reproductor flotante.
-- **`driveLinks` NO es audio.** Un `{audio: ... drive.google.com ...}` y un
-  `{drive: ... drive.google.com ...}` son intencionadamente cosas distintas:
+- **`driveLinks` NO es audio.** Un `{meta: audio ... drive.google.com ...}` y un
+  `{meta: drive ... drive.google.com ...}` son intencionadamente cosas distintas:
   el primero se reproduce como sonido embebido, el segundo se muestra como
   documento a pantalla completa. No hay auto-detección de uno a partir del
   otro: el tipo lo decide la directiva que se use en el `.cho`.
@@ -243,20 +265,20 @@ canción** (como un arreglo) y se escribe con un `{arr:}` normal:
 
 ### 4.4 Comentarios
 - `{comment: ...}` — comentario/indicación visible. **Se queda en `content`.**
-  Se usa también para marcadores de revisión: `{comment: TO DO: PENDIENTE REVISIÓN ACORDES}`.
+  Se usa también para marcadores de revisión: `{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}`.
 - `{c: ...}` — etiqueta corta de sección (`{c: Estrofa 1}`, `{c: Puente}`).
-- `{comentario: ...}` (español) — **se extrae** al campo meta `comment` y se
+- `{meta: comentario …}` (español) — **se extrae** al campo meta `comment` y se
   **quita** de `content`. (Es la única forma que el generador trata como metadato.)
 
 ### 4.5 Qué se queda y qué se quita de `content`
 Al generar el JSON (`crear_songs_json.py`), estas directivas **se eliminan** de
 `content` porque pasan a ser campos propios:
 
-`{ritmo:}` · `{album:}` · `{tiempo:}` · `{fuente:}` · `{video:}` ·
-`{youtube:}` · `{audio:}` · `{spotify:}` · `{drive:}` · `{otro:}` · `{comentario:}` ·
-`{tags:}` · `{subcategoria:}` · `{tambien_en:}` · `{duracion:}`
+`{meta: ritmo …}` · `{album:}` · `{meta: tiempo …}` · `{meta: fuente …}` · `{meta: video …}` ·
+`{meta: youtube …}` · `{meta: audio …}` · `{meta: spotify …}` · `{meta: drive …}` · `{meta: otro …}` · `{meta: comentario …}` ·
+`{tag: …}` · `{x_mcm_subcategoria:}` · `{x_mcm_tambien_en:}` · `{duration:}`
 
-El resto **permanece** en `content`: `{title:}`, `{artist:}`/`{author:}`,
+El resto **permanece** en `content`: `{title:}`, `{artist:}`/`{composer:}`,
 `{key:}`, `{capo:}`, `{soc}`, `{eoc}`, `{arr:}`, `{comment:}`, `{c:}` y los
 acordes `[X]`.
 
@@ -382,8 +404,8 @@ mucho una subcategoría, y solo de su categoría).
 - `short` son unas **siglas** cortas (2-3 letras) para chips/insignias donde no
   cabe el título entero. `emoji`, `description` y `order` son opcionales.
 
-**En el `.cho`**: `{subcategoria: clasicos}` en la cabecera (se normaliza a
-slug, así que `{subcategoria: Clásicos}` también vale). Se **quita** del
+**En el `.cho`**: `{x_mcm_subcategoria: clasicos}` en la cabecera (se normaliza a
+slug, así que `{x_mcm_subcategoria: Clásicos}` también vale). Se **quita** del
 `content`, como el resto de directivas meta.
 
 **En `songs/data`**: cada canción lleva `"subcategory": "clasicos"` (solo si
@@ -415,23 +437,23 @@ Solidarios. En vez de duplicar el `.cho`:
 
 ```chordpro
 {title: Somos Consolación}
-{tambien_en: navidad/otras}
+{x_mcm_tambien_en: navidad/otras}
 ```
 
 - Valor: lista separada por comas de `categoría` o `categoría/subcategoría`
-  (claves de `indice.json`). Repetible: dos `{tambien_en:}` se acumulan; si la
+  (claves de `indice.json`). Repetible: dos `{x_mcm_tambien_en:}` se acumulan; si la
   misma categoría sale dos veces, manda la última subcategoría.
 - **En `songs/data`**: `"alsoIn": [{"category": "navidad", "subcategory": "otras"}]`
   en la canción, que **sigue** dentro de su categoría de siempre (`himnos`).
   La app la enseña también en la lista de Navidad → Otras canciones (con una
   marca de que «vive» en Himnos), sin contarla dos veces en búsquedas.
 - Vale para los dos sentidos: traer una canción del cantoral normal a Navidad
-  (`{tambien_en: navidad/otras}` en una de Himnos) y llevar una de Navidad a
-  otra categoría (`{tambien_en: himnos}` en una de Navidad).
+  (`{x_mcm_tambien_en: navidad/otras}` en una de Himnos) y llevar una de Navidad a
+  otra categoría (`{x_mcm_tambien_en: himnos}` en una de Navidad).
 
 ### 5.3 Duración
 
-`{duracion: 3:30}` → `"duration": "3:30"`. Siempre `m:ss` (el generador y el
+`{duration: 3:30}` → `"duration": "3:30"`. Siempre `m:ss` (el generador y el
 admin normalizan `3'30`, `3m30s`, `210`…). Es aproximada y opcional; sirve para
 que un pack (playlist) de villancicos sepa cuánto dura (ver
 `docs/VILLANCICOS_SOLIDARIOS.md`).
@@ -447,16 +469,16 @@ que un pack (playlist) de villancicos sepa cuánto dura (ver
 {artist: Alborada}
 {key: G}
 {capo: 2}
-{ritmo: 4x4}
-{tiempo: Entrada}
+{meta: ritmo 4x4}
+{meta: tiempo Entrada}
 {album: ¡Alégrate!, 2004}
-{fuente: doceacordes.es}
-{youtube: Versión oficial | https://www.youtube.com/watch?v=yffsxTH2DiE}
-{youtube: Alternativo | https://www.youtube.com/watch?v=otroId}
-{audio: Pista guía | https://example.com/guia.mp3}
-{spotify: Alborada | https://open.spotify.com/track/1a2b3c4d5e}
-{drive: Partitura | https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=drive_link}
-{otro: Cancionero (web) | https://doceacordes.es/partituras/ven-a-celebrar.pdf}
+{meta: fuente doceacordes.es}
+{meta: youtube Versión oficial | https://www.youtube.com/watch?v=yffsxTH2DiE}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=otroId}
+{meta: audio Pista guía | https://example.com/guia.mp3}
+{meta: spotify Alborada | https://open.spotify.com/track/1a2b3c4d5e}
+{meta: drive Partitura | https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=drive_link}
+{meta: otro Cancionero (web) | https://doceacordes.es/partituras/ven-a-celebrar.pdf}
 
 {soc}
 [G]Ven a cele[D]brar...
@@ -589,7 +611,7 @@ Reglas del sincronizador:
 
 ---
 
-## 6. Etiquetas (`{tags:}`)
+## 6. Etiquetas (`{tag: …}`)
 
 Etiquetas **libres y transversales** para las canciones: "viejunas", "domingo
 de ramos", "infantiles", "animación"… Cruzan las categorías a propósito: una
@@ -600,15 +622,17 @@ etiqueta no vive dentro de una categoría, la atraviesa.
 ```chordpro
 {title: Alma misionera}
 {artist: Cesáreo Gabaráin}
-{tags: viejunas, animacion, envio}
+{tag: viejunas}
+{tag: animacion}
+{tag: envio}
 ```
 
-- Valores separados por comas, en la cabecera junto al resto de directivas
-  multimedia. La directiva se **quita** de `content` (como `{ritmo:}` y compañía).
-- Es repetible por comodidad: dos `{tags:}` se acumulan sin duplicar.
+- Una por línea, en la cabecera junto al resto de directivas
+  multimedia. La directiva se **quita** de `content` (como `{meta: ritmo …}` y compañía).
+- La forma antigua con comas (`{tags: a, b}`) también se lee.
 - Todo se normaliza a **slug**: `Domingo de Ramos` → `domingo-de-ramos` (sin
   acentos, minúsculas, guiones). Da igual cómo se escriba: la app **también**
-  renormaliza al leer, así que un `{tags: Domingo de Ramos}` funciona.
+  renormaliza al leer, así que un `{tag: Domingo de Ramos}` funciona.
 
 ### 6.2 El catálogo — `songs/tags.json` (opcional)
 

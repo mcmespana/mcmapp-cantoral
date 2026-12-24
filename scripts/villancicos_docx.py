@@ -56,6 +56,7 @@ if str(SCRIPT_DIR) not in sys.path:
 if str(SCRIPT_DIR / "admin") not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR / "admin"))
 
+import chordpro as cp  # noqa: E402  (directivas de la cabecera)
 import docx2chordpro as d2c  # noqa: E402  (anclaje de acordes a sílaba/palabra)
 import song_import as si  # noqa: E402  (reconocer acordes en cualquier notación)
 from arreglar_cho import arreglar  # noqa: E402
@@ -1249,12 +1250,12 @@ def convert_song(song: Song) -> Dict[str, object]:
     if song.capo:
         header.append(f"{{capo: {song.capo}}}")
     src = SOURCE_LABEL + (f" (nº {song.number})" if song.number is not None else "")
-    header.append(f"{{fuente: {src}}}")
+    header += cp.meta_lines("fuente", src)
     comments = list(song.extra)
     if song.capo_raw and re.search(r"[-–]", song.capo_raw):
         comments.append(f"Cejilla según el Word: C/{song.capo_raw}")
     if comments:
-        header.append("{comentario: " + " · ".join(c.replace("}", ")") for c in comments) + "}")
+        header += cp.meta_lines("comentario", " · ".join(c.replace("}", ")") for c in comments))
     cho = "\n".join(header) + "\n\n" + body.strip("\n") + "\n"
     return {
         "id": song.id,

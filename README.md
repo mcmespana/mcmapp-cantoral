@@ -43,18 +43,18 @@ campos opcionales — emitidos sólo cuando existen — que provienen de
 
 | Campo JSON       | Directive en `.cho`              | Tipo                       | Descripción |
 |------------------|----------------------------------|----------------------------|-------------|
-| `rhythm`         | `{ritmo: …}`                     | string                     | Patrón rítmico ("parones+rasgueo", "balada 6/8"…). |
+| `rhythm`         | `{meta: ritmo …}`                     | string                     | Patrón rítmico ("parones+rasgueo", "balada 6/8"…). |
 | `album`          | `{album: …}`                     | string                     | Álbum/disco donde aparece la versión de referencia. |
-| `liturgicalTime` | `{tiempo: …}`                    | string                     | Tiempo litúrgico y/o fiestas (separados por ` \| `). |
-| `source`         | `{fuente: …}`                    | string                     | Origen del chordpro (ej. `doceacordes.es - Parroquia San Bruno`). |
-| `videoEmbed`     | `{video: URL}`                   | string                     | URL embebible del vídeo principal. |
-| `youtubeLinks`   | `{youtube: Label \| URL}` (repetible) | `[{label, url}, …]`   | Lista ordenada de enlaces YouTube (orden = prioridad). |
-| `audioLinks`     | `{audio: Label \| URL}` (repetible)   | `[{label, url}, …]`   | Lista ordenada de grabaciones internas (Drive, mp3…). |
-| `comment`        | `{comentario: …}`                | string                     | Comentario libre (no se renderiza en el chordpro). |
-| `tags`           | `{tags: a, b}`                   | `[slug, …]`                | Etiquetas libres y transversales. |
-| `subcategory`    | `{subcategoria: clasicos}`       | string (slug)              | Subcategoría dentro de su categoría (catálogo en `songs/indice.json`). |
-| `alsoIn`         | `{tambien_en: navidad/otras}`    | `[{category, subcategory}]`| Otras categorías donde se ve, sin duplicar el `.cho`. |
-| `duration`       | `{duracion: 3:30}`               | string `m:ss`              | Duración aproximada (para los packs). |
+| `liturgicalTime` | `{meta: tiempo …}`                    | string                     | Tiempo litúrgico y/o fiestas (separados por ` \| `). |
+| `source`         | `{meta: fuente …}`                    | string                     | Origen del chordpro (ej. `doceacordes.es - Parroquia San Bruno`). |
+| `videoEmbed`     | `{meta: video URL}`                   | string                     | URL embebible del vídeo principal. |
+| `youtubeLinks`   | `{meta: youtube Label \| URL}` (repetible) | `[{label, url}, …]`   | Lista ordenada de enlaces YouTube (orden = prioridad). |
+| `audioLinks`     | `{meta: audio Label \| URL}` (repetible)   | `[{label, url}, …]`   | Lista ordenada de grabaciones internas (Drive, mp3…). |
+| `comment`        | `{meta: comentario …}`                | string                     | Comentario libre (no se renderiza en el chordpro). |
+| `tags`           | `{tag: a}` `{tag: b}`                   | `[slug, …]`                | Etiquetas libres y transversales. |
+| `subcategory`    | `{x_mcm_subcategoria: clasicos}`       | string (slug)              | Subcategoría dentro de su categoría (catálogo en `songs/indice.json`). |
+| `alsoIn`         | `{x_mcm_tambien_en: navidad/otras}`    | `[{category, subcategory}]`| Otras categorías donde se ve, sin duplicar el `.cho`. |
+| `duration`       | `{duration: 3:30}`               | string `m:ss`              | Duración aproximada (para los packs). |
 
 Detalle completo en `docs/CAMPOS_CANCIONES.md`. Todo lo de Navidad y los packs
 de los Villancicos Solidarios, en `docs/VILLANCICOS_SOLIDARIOS.md`.

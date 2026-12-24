@@ -415,7 +415,7 @@ def test_save_aplica_y_commitea_solo_ese_archivo():
                                 "unchanged": False, "committed": True, "pushed": True}
         text = read_song(repo)
         assert "{title: Ven a Cantar}" in text and "[G]Ven a can[D]tar" in text
-        assert "{ritmo: 4x4}" in text          # la multimedia que no se toca, se queda
+        assert "{meta: ritmo 4x4}" in text          # la multimedia que no se toca, se queda
         # copia del original, con el backup del admin
         backups = list((repo / "songs-backup-edits").glob(f"*/E. Ofertorio/{SONG}"))
         assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == CHO
@@ -435,7 +435,7 @@ def test_save_igual_que_el_sync():
         expected = server.sync.apply_edition(
             ed, repo / "songs", {"ofertorio": "E"}, dry_run=True).new_text
         assert client.post("/api/app/song/save", json=ed, headers=bearer()).status_code == 200
-        assert read_song(repo) == expected and "{ritmo: 3x4}" in expected
+        assert read_song(repo) == expected and "{meta: ritmo 3x4}" in expected
 
 
 def test_save_solo_metadatos_por_letra():
@@ -668,7 +668,7 @@ def test_new_cabecera_del_chordpro_si_no_viene_en_el_formulario():
         r = client.post("/api/app/song/new", headers=bearer(), json={
             "category": "entrada", "title": "Hola}\n{tags: x", "content": "[C]La\n"})
         text = (repo / r.get_json()["path"]).read_text(encoding="utf-8")
-        assert "{tags:" not in text.replace("{title: Hola) {tags: x}", "")
+        assert "{tag" not in text.replace("{title: Hola) {tags: x}", "")
 
 
 def test_new_409_si_el_archivo_ya_existe():

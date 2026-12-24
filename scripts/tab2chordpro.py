@@ -46,7 +46,7 @@ CHORD_RE = re.compile(r"^[A-G][#b]?(?:m|maj7|sus[24]?|dim|aug|add9|7|9|11|13)?$"
 
 # Marcador para revisar acordes en el admin visual (con espacio entre TO y DO
 # para no confundir con la palabra española "todo").
-TODO_COMMENT_LINE = "{comment: TO DO: PENDIENTE REVISIÓN ACORDES}"
+TODO_COMMENT_LINE = "{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}"
 
 # ───────── Helpers acordes ───────── #
 def clean_chord(tok: str) -> str:

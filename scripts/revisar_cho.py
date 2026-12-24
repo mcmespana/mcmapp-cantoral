@@ -76,7 +76,7 @@ def revisar(text):
             value = (d.group(2) or "").strip()
             if name in ("soc", "start_of_chorus", "chorus"):
                 has_chorus = True
-            if name in ("c", "comment", "ci", "comment_italic"):
+            if name in ("c", "comment", "ci", "comment_italic", "x_mcm_revisar"):
                 if REVIEW_RE.search(value):
                     found["revision"] += 1
                 elif re.match(r"\W*(estribillo|coro)\b", value, re.I):

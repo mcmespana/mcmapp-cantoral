@@ -146,7 +146,7 @@ def _add_trailing_space_after_chord(text: str) -> str:
 
 def render_latex_cho(parsed: dict) -> str:
     """Construye el contenido .cho con cabecera TO DO + metadatos."""
-    todo = "{comment: TO DO: PENDIENTE REVISIÓN ACORDES}"
+    todo = "{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}"
     header = [todo, f"{{title: {parsed['title']}}}"]
     if parsed.get("artist"):
         header.append(f"{{artist: {parsed['artist']}}}")

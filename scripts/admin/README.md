@@ -315,7 +315,7 @@ pregunta y se pasa sola; y si alguna ya está mal, la revisión lo dice.
 Etiquetas **libres y transversales** de las canciones: "viejunas", "domingo de
 ramos", "infantiles"… Cruzan las categorías a propósito.
 
-La **fuente de verdad son los `.cho`**, con `{tags: a, b, c}` en la cabecera.
+La **fuente de verdad son los `.cho`**, con `{tag: a}` `{tag: b}` en la cabecera.
 `songs/tags.json` es solo el **catálogo** de presentación (nombre bonito, emoji,
 alias) y es **opcional**: una etiqueta sin declarar funciona exactamente igual,
 se ve con el slug capitalizado. Se declara el día que se consolida, no antes.
@@ -377,7 +377,7 @@ tres pestañas:
 
 - **🎶 Canciones** — todo lo de Navidad agrupado por subcategoría (Villancicos
   clásicos / actuales / Versiones navideñas / Otras canciones, con sus siglas),
-  las propias y las **traídas** de otras categorías (`{tambien_en: navidad/…}`:
+  las propias y las **traídas** de otras categorías (`{x_mcm_tambien_en: navidad/…}`:
   no se copian ni se mueven). Cambiar la subcategoría en la fila o en bloque,
   **➕ Traer del cantoral normal**, «Quitar de Navidad» y «＋ también en…» para
   llevar una de Navidad a otra categoría.
@@ -393,14 +393,14 @@ tres pestañas:
   (himno y *Feliz Navidad*, las dos en el 0). Si una canción está en un número
   **apalabrado** que no es el suyo (1-18 = cantoral de 2008; 19-66 = cada
   canción del Word), sale un aviso naranja con **⤓ Llevar al final**
-  (`villancicos_api.misplaced`: vale si su `{fuente:}` es la del 2008 o el
+  (`villancicos_api.misplaced`: vale si su `{meta: fuente …}` es la del 2008 o el
   «(nº N)» del Word, o si se llama como la del Word).
   Tests: `python scripts/admin/test_villancicos_api.py`.
 - **📄 Importar → 📕 Cantoral 2008** — el PDF escaneado página a página: la
   página al lado de sus canciones (índice a mano en
   `scripts/villancicos/cantoral-2008.json`) y **✨ Leer con IA**, que manda solo
   esa página a ✨ Añadir canción y elige la canción pedida. Al crearla queda con
-  su página en `{fuente:}` y su subcategoría. Necesita `pypdf` (en
+  su página en `{meta: fuente …}` y su subcategoría. Necesita `pypdf` (en
   `requirements.txt`: hay que reconstruir la imagen de Docker).
   **✨ En lote**: marca varias (o ☑ Marcar las numeradas) y ✨ Leer las
   marcadas: las lee el servidor con la clave de la API, una página tras otra,
@@ -449,7 +449,7 @@ duración aproximada.
 
 ### Importar del cantoral (📥)
 Lista las canciones del `.docx` que aún no están en el repo. Checkboxes para
-seleccionar, batch import añade `{comment: TO DO: PENDIENTE REVISIÓN ACORDES}`
+seleccionar, batch import añade `{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}`
 al principio. Aparecen marcadas con 📝 en el catálogo.
 
 Cada fila tiene además:
@@ -889,7 +889,7 @@ El indicador del topbar muestra el estado: `Sin cambios` / `● Sin guardar` /
 ## TO DO marker
 
 Línea exacta añadida a las canciones recién importadas o creadas:
-`{comment: TO DO: PENDIENTE REVISIÓN ACORDES}`.
+`{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}`.
 
 La regex de detección es `\bTO\s+DO\b` (espacio entre TO y DO, así nunca
 confunde con la palabra española "todo"). Cuando termines de revisar una,

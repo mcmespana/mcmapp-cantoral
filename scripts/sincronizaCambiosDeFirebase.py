@@ -140,21 +140,17 @@ def build_media_lines(media: dict) -> list:
         val = media.get(field)
         val = val.strip() if isinstance(val, str) else val
         if val:
-            lines.append(f"{{{directive}: {val}}}")
+            lines += cp.meta_lines(directive, val)
     for field, directive in cp.LIST_FIELDS.items():
         for it in (media.get(field) or []):
             v = cp.format_label_url(it)
             if v:
-                lines.append(f"{{{directive}: {v}}}")
-    tags = cp.format_tags(media.get("tags") or [])
-    if tags:
-        lines.append(f"{{tags: {tags}}}")
-    also_in = cp.format_also_in(media.get("alsoIn") or [])
-    if also_in:
-        lines.append(f"{{tambien_en: {also_in}}}")
+                lines += cp.meta_lines(directive, v)
+    lines += cp.meta_lines("tags", media.get("tags") or [])
+    lines += cp.meta_lines("tambien_en", cp.format_also_in(media.get("alsoIn") or []))
     comment = media.get("comment")
     if isinstance(comment, str) and comment.strip():
-        lines.append(f"{{comentario: {comment.strip()}}}")
+        lines += cp.meta_lines("comentario", comment)
     return lines
 
 def inject_media(body: str, media: dict) -> str:
@@ -164,7 +160,7 @@ def inject_media(body: str, media: dict) -> str:
     if not media_lines:
         return body
     lines = body.split("\n")
-    anchor = re.compile(r"^\{\s*(?:title|artist|author|key|capo)\s*:\s*.*?\}\s*$", re.I)
+    anchor = re.compile(r"^\{\s*(?:title|artist|composer|author|key|capo)\s*:\s*.*?\}\s*$", re.I)
     insert_after = -1
     for i, ln in enumerate(lines):
         if anchor.match(ln.strip()):
@@ -185,7 +181,7 @@ def media_changed(edition: dict) -> bool:
 def _norm_body(text: str) -> str:
     """Normaliza para comparar cuerpos: sin multimedia, sin espacios al final
     de línea y sin líneas en blanco sobrantes al final."""
-    t = cp.strip_media(cp.nl(text))
+    t = cp.review_to_app(cp.strip_media(cp.nl(text)))
     if not cp.APP_MARKUP:
         # La app recibió el cuerpo sin <i>/<b>/<u>: comparar sin ellos, o
         # cualquier edición de una canción con marcado saldría como conflicto.
@@ -368,7 +364,9 @@ def apply_edition(ed: dict, songs_dir: Path, cat_letter_map: dict,
     #    luego (conservando las del .cho original si la edición no las toca).
     if content_changed or media_edit:
         base = _nl(ed["contentNew"]) if content_changed else original
-        base_body = cp.strip_media(base)
+        # La app manda la marca de revisión como {comment:}; al .cho va con su
+        # directiva propia (cp.REVIEW_DIRECTIVE).
+        base_body = cp.review_from_app(cp.strip_media(base))
         media = resolve_media(ed, original)
         new_text = inject_media(base_body, media)
 
