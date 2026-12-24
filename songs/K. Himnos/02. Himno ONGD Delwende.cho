@@ -1,10 +1,10 @@
 {title: Himno Delwende}
 {artist: Inma Vírseda}
 {key: D}
-{tags: consolacion}
+{tag: consolacion}
 {comment: Himno ONGD Delwende: Al servicio de la Vida}
-{video: https://www.youtube.com/embed/2cEIWbewd7I}
-{spotify: https://open.spotify.com/track/134gH7s9XjR8ilQixM52jr}
+{meta: video https://www.youtube.com/embed/2cEIWbewd7I}
+{meta: spotify https://open.spotify.com/track/134gH7s9XjR8ilQixM52jr}
 
 No te[G]nemos en nuestras [D]manos
 la res[A]puesta al dolor del mundo.

@@ -2,10 +2,10 @@
 {artist: Hakuna Group Music}
 {key: G}
 {capo: 0}
-{tags: hakuna}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/JhTBWuteq7g}
-{youtube: Video alternativo | https://www.youtube.com/embed/zwyL9SzskbU}
+{tag: hakuna}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/JhTBWuteq7g}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/zwyL9SzskbU}
 
 [G]Lo que todo el mundo ansía,
 encontrar [D]la felicidad,

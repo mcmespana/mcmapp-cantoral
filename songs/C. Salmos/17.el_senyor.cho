@@ -1,8 +1,9 @@
 {title: El Senyor}
 {artist: Taizé}
 {key: F}
-{tags: catala, taize}
-{comment: ♩ REVISAR ACORDES}
+{tag: catala}
+{tag: taize}
+{x_mcm_revisar: ♩ REVISAR ACORDES}
 
 {soc}
 E[Dm]l Se[C]ny[F]or és la meva f[Bb]orç[C]a,

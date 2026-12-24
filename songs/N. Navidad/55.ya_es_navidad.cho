@@ -2,11 +2,11 @@
 {artist: Nil Moliner}
 {key: C}
 {capo: 3}
-{fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 55)}
+{meta: fuente Cantoral Villancicos Solidarios · Canciones nuevas (nº 55)}
 
-{video: https://www.youtube.com/embed/XwZAayoqcVo}
-{spotify: https://open.spotify.com/intl-es/track/13RxA9tndLtc4VTTe8BSvb?si=a68a7efd819a45c5}
-{subcategoria: actuales}
+{meta: video https://www.youtube.com/embed/XwZAayoqcVo}
+{meta: spotify https://open.spotify.com/intl-es/track/13RxA9tndLtc4VTTe8BSvb?si=a68a7efd819a45c5}
+{x_mcm_subcategoria: actuales}
 {start_of_abc: Trompeta · Intro}
 X:1
 M:4/4

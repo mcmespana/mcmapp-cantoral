@@ -1,10 +1,10 @@
 {title: Salmo 150 - A ti te Alabo}
 {artist: Hakuna}
 {key: C}
-{tags: hakuna}
-{video: https://www.youtube.com/embed/c2VLbuu9eS8}
-{spotify: https://open.spotify.com/intl-es/album/3mSGV20IyaGArMPDbATllJ}
-{tambien_en: salmos}
+{tag: hakuna}
+{meta: video https://www.youtube.com/embed/c2VLbuu9eS8}
+{meta: spotify https://open.spotify.com/intl-es/album/3mSGV20IyaGArMPDbATllJ}
+{x_mcm_tambien_en: salmos}
 
 {soc}
 A ti te al[C]abo Señor en tu templo

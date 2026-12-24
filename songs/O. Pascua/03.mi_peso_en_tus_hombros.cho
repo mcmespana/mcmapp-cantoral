@@ -2,11 +2,12 @@
 {artist: Hakuna Group Music}
 {key: G}
 {capo: 0}
-{tags: hakuna, semana-santa}
+{tag: hakuna}
+{tag: semana-santa}
 {album: Pasión, 2018}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/cR12p7MeUlA}
-{youtube: Video alternativo | https://www.youtube.com/embed/LWGDpmYlf-E}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/cR12p7MeUlA}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/LWGDpmYlf-E}
 
 ¡Pero [G]qué hace ahí tirado
 de[D]jando que le aten un [Em]madero a las espal[D]das!

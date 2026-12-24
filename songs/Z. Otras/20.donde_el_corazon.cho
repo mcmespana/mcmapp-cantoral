@@ -3,9 +3,9 @@
 {key: A}
 {capo: 0}
 {album: Solfeando, 2012}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/U5iQF8DXalM}
-{youtube: Video alternativo | https://www.youtube.com/embed/GvaWut21_1w}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/U5iQF8DXalM}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/GvaWut21_1w}
 
 {c: Intro}
 [A] [D] [E] x4

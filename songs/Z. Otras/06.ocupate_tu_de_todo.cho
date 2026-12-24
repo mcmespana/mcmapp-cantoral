@@ -2,11 +2,11 @@
 {artist: Hakuna Group Music}
 {key: G}
 {capo: 0}
-{tags: hakuna}
+{tag: hakuna}
 {album: Sencillamente, 2020}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/du8zVtkHdyk}
-{youtube: Video alternativo | https://www.youtube.com/embed/QQeXjQh-sRM}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/du8zVtkHdyk}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/QQeXjQh-sRM}
 
 Si el su[G]dor me come [C]vivo
 y me cuesta sonre[F]ír;

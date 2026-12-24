@@ -2,13 +2,14 @@
 {artist: Juan Antonio Espinosa }
 {capo: 0}
 {key: A}
-{tags: grandes-clasicos, melodias-conocidas}
-{ritmo: 4x4}
+{tag: grandes-clasicos}
+{tag: melodias-conocidas}
+{meta: ritmo 4x4}
 {album: Lucha y esperanza}
-{tiempo: Ofertorio}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/P11l3L8DTn4}
-{youtube: Alternativo | https://www.youtube.com/embed/QYnJobnmUds}
+{meta: tiempo Ofertorio}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/P11l3L8DTn4}
+{meta: youtube Alternativo | https://www.youtube.com/embed/QYnJobnmUds}
 
 [G]En este [C]mundo que [G]Cristo nos [Em]da
 ha[G]cemos la o[C]frenda del [D7]pan.

@@ -1,15 +1,15 @@
-{comment: TO DO: PENDIENTE REVISIÓN ACORDES}
+{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}
 {title: María, mírame}
 {artist: Kairoi }
 {capo: 0}
 {key: C}
-{tags: maria}
-{ritmo: Estribillo:↓↑-↓↓.Estrofa:4x4}
+{tag: maria}
+{meta: ritmo Estribillo:↓↑-↓↓.Estrofa:4x4}
 {album: María, música de Dios, 1980 Versión-Betsaida Con María, ¡sí!, 2005}
-{tiempo: Canto a la Virgen}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/cAyTiC4Wgvc}
-{youtube: Alternativo | https://www.youtube.com/watch?v=WYrck488h8I}
+{meta: tiempo Canto a la Virgen}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/cAyTiC4Wgvc}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=WYrck488h8I}
 {soc}
 María, [C]mírame, [G]María, [Am]mírame,[F]
 si Tú me [C]miras, Él tam[F]bién me mira[G]rá. [G7]

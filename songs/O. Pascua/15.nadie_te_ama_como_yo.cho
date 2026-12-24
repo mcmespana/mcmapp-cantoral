@@ -2,12 +2,12 @@
 {artist: Martín Valverde}
 {capo: 4}
 {key: G}
-{ritmo: Estrofas:arpegio.Estribillo:4X4 o improvisado}
+{meta: ritmo Estrofas:arpegio.Estribillo:4X4 o improvisado}
 {album: Vive de tu fe}
-{tiempo: Semana Santa | Viernes Santo | Comunión}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/K7XwApnOF90}
-{youtube: Alternativo | https://www.youtube.com/watch?v=XG1lldeFCwY}
+{meta: tiempo Semana Santa | Viernes Santo | Comunión}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/K7XwApnOF90}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=XG1lldeFCwY}
 
 [G]Cuánto he espe[D]rado este mo[Em]mento,
 [C]cuánto he espe[Am]rado que estuvi[D]eras así[D7].

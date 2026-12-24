@@ -1,10 +1,11 @@
 {title: A Tu Modo}
 {artist: María Teresa Collado / Alejandro Balfagó}
 {key: C#m}
-{tags: consolacion, m-teresa-gonzalez-justo}
-{video: https://www.youtube.com/embed/G5NoqwCOIJ4}
-{audio: Original Alejandro | https://drive.google.com/file/d/1d2sr3Rqv7y0pSmIm2opKETZjjhjSBHxf/view?usp=drive_link}
-{spotify: https://open.spotify.com/intl-es/track/7hka6U03aOOy4pWHM4dq4d?si=0e4c5d27ac5f4629}
+{tag: consolacion}
+{tag: m-teresa-gonzalez-justo}
+{meta: video https://www.youtube.com/embed/G5NoqwCOIJ4}
+{meta: audio Original Alejandro | https://drive.google.com/file/d/1d2sr3Rqv7y0pSmIm2opKETZjjhjSBHxf/view?usp=drive_link}
+{meta: spotify https://open.spotify.com/intl-es/track/7hka6U03aOOy4pWHM4dq4d?si=0e4c5d27ac5f4629}
 
 {c: Bucle de dos acordes}
 [C#m] [G#m] 

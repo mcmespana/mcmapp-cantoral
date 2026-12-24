@@ -2,12 +2,12 @@
 {artist: Hakuna Group Music}
 {key: E}
 {capo: 0}
-{tags: hakuna}
-{comment: ♩ REVISAR ACORDES}
+{tag: hakuna}
+{x_mcm_revisar: ♩ REVISAR ACORDES}
 {album: Mi pobre loco, 2017}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/CiFC6AIKPjA}
-{youtube: Video alternativo | https://www.youtube.com/embed/DAEIoR40-rA}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/CiFC6AIKPjA}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/DAEIoR40-rA}
 
 Lo [E]que necesita la vida para ser muy [A]bella
 es un [C#m]loco que te quiera y que no te deje [B]ir.

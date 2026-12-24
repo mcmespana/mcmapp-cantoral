@@ -2,11 +2,11 @@
 {artist: Ain Karem }
 {capo: 4}
 {key: Em}
-{ritmo: 4x4}
+{meta: ritmo 4x4}
 {album: Busco mi rostro}
-{tiempo: Perdón}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/zdHZoRfx0fk}
+{meta: tiempo Perdón}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/zdHZoRfx0fk}
 
 {soc}
 [Em]¡Oh, Señor, ten piedad de [D]mí!

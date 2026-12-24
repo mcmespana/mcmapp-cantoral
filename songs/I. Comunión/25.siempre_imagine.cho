@@ -2,11 +2,11 @@
 {artist: Hakuna Group Music}
 {key: C}
 {capo: 0}
-{tags: hakuna}
+{tag: hakuna}
 {album: Mi pobre loco, 2017}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/y8RAZTfGk7Q}
-{youtube: Video alternativo | https://www.youtube.com/embed/pXD-UqbbEww}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/y8RAZTfGk7Q}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/pXD-UqbbEww}
 
 {c: Intro}
 [C] Arpegio, introducción, x4

@@ -2,12 +2,12 @@
 {artist: Luis Alfredo Díaz-Britos}
 {capo: 3}
 {key: C}
-{ritmo: 4x4}
+{meta: ritmo 4x4}
 {album: Solidaridad, 1990}
-{tiempo: Misa de familias | Ofertorio}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/8tmSk-QvO60}
-{youtube: Alternativo | https://www.youtube.com/watch?v=1xnnxh_Tnqs}
+{meta: tiempo Misa de familias | Ofertorio}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/8tmSk-QvO60}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=1xnnxh_Tnqs}
 
 ¿[C]Qué te puedo [G]dar que no me [F]hayas dado [C]Tú?
 ¿[C]Qué te puedo de[G]cir que no [F]me hayas dicho [G]Tú?

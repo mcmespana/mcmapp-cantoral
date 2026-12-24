@@ -2,11 +2,11 @@
 {artist: Nati Escudero, nsc}
 {key: Am}
 {capo: 3}
-{tags: consolacion}
+{tag: consolacion}
 {comment: I Ruta de la Madre · Tortosa a Reus}
-{comment: ♩ REVISAR ACORDES}
-{video: https://www.youtube.com/embed/OEurxCpkbro}
-{spotify: https://open.spotify.com/intl-es/track/0pwPbjxhhKNqsKbVZpONJd?si=7ea08091530745db}
+{x_mcm_revisar: ♩ REVISAR ACORDES}
+{meta: video https://www.youtube.com/embed/OEurxCpkbro}
+{meta: spotify https://open.spotify.com/intl-es/track/0pwPbjxhhKNqsKbVZpONJd?si=7ea08091530745db}
 
 [Am]Abriendo ca[Em]mino hacia [F]nuevos hori[G]zontes,
 [Am]deja que el Es[Em]píritu ca[F]mine conti[G]go

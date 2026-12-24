@@ -2,11 +2,11 @@
 {artist: Ain Karem}
 {key: C}
 {capo: 0}
-{tags: adviento}
+{tag: adviento}
 {album: ¡Alégrate!, 2004}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/4DVC0QVIqX4}
-{youtube: Video alternativo | https://www.youtube.com/embed/NFFzk7OaIZQ}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/4DVC0QVIqX4}
+{meta: youtube Video alternativo | https://www.youtube.com/embed/NFFzk7OaIZQ}
 
 {soc}
 [C]Poneos en [G]pie

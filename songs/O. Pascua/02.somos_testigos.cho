@@ -2,13 +2,13 @@
 {artist: Kairoi}
 {capo: 4}
 {key: C}
-{ritmo: 4x4. 1ª estrofa: arpegio. 2ª estrofa: 4x4 muy suave}
+{meta: ritmo 4x4. 1ª estrofa: arpegio. 2ª estrofa: 4x4 muy suave}
 {album: Vive, 1986}
-{tiempo: Pascua | Todas las misas | Comunión}
-{fuente: doceacordes.es - Parroquia San Bruno}
-{video: https://www.youtube.com/embed/PSNSOM3F7x0}
-{youtube: Alternativo | https://www.youtube.com/watch?v=EGRCadYUp1o}
-{youtube: Alternativo | https://www.youtube.com/watch?v=wsjxGLxTHnM}
+{meta: tiempo Pascua | Todas las misas | Comunión}
+{meta: fuente doceacordes.es - Parroquia San Bruno}
+{meta: video https://www.youtube.com/embed/PSNSOM3F7x0}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=EGRCadYUp1o}
+{meta: youtube Alternativo | https://www.youtube.com/watch?v=wsjxGLxTHnM}
 
 [C]El Señor resuci[G]tó
 venci[Am]endo la muerte en la [F]cruz,
