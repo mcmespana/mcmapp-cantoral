@@ -564,7 +564,7 @@ def _parse_plain(lines: List[str], fmt: str, notes: List[Note],
 _MARK_RX = re.compile(r"^\s*\{\s*" + cp.DEDUCED_DIRECTIVE + r"\s*(?::\s*([^}]*))?\}\s*$", re.I)
 _SOC_RX = re.compile(r"^\s*\{\s*(?:soc|start_of_chorus)\s*(?::[^}]*)?\}\s*$", re.I)
 _EOC_RX = re.compile(r"^\s*\{\s*(?:eoc|end_of_chorus)\s*\}\s*$", re.I)
-_META_DIR_RX = re.compile(r"^\s*\{\s*(title|t|artist|author|key|capo)\s*:\s*(.*?)\s*\}\s*$", re.I)
+_META_DIR_RX = re.compile(r"^\s*\{\s*(title|t|artist|composer|author|key|capo)\s*:\s*(.*?)\s*\}\s*$", re.I)
 
 
 def _parse_chordpro(lines: List[str], notes: List[Note], meta: Dict[str, object],
@@ -596,7 +596,7 @@ def _parse_chordpro(lines: List[str], notes: List[Note], meta: Dict[str, object]
         m = _META_DIR_RX.match(s)
         if m:
             k, v = m.group(1).lower(), m.group(2)
-            k = {"t": "title", "author": "artist"}.get(k, k)
+            k = {"t": "title", "author": "artist", "composer": "artist"}.get(k, k)
             if k == "capo":
                 meta["capo"] = int(v) if v.isdigit() else meta.get("capo", 0)
             elif k == "key":

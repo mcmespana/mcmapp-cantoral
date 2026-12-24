@@ -125,10 +125,10 @@ def test_build_media_lines_order():
              "otherLinks": [{"label": "", "url": "o1"}],
              "comment": "c"}
     lines = sync.build_media_lines(media)
-    assert lines == ["{ritmo: 4x4}", "{album: X}", "{tiempo: T}", "{fuente: S}",
-                     "{video: V}", "{youtube: A | u1}", "{audio: a1}",
-                     "{spotify: s1}", "{drive: Partitura | d1}", "{otro: o1}",
-                     "{comentario: c}"]
+    assert lines == ["{meta: ritmo 4x4}", "{album: X}", "{meta: tiempo T}", "{meta: fuente S}",
+                     "{meta: video V}", "{meta: youtube A | u1}", "{meta: audio a1}",
+                     "{meta: spotify s1}", "{meta: drive Partitura | d1}", "{meta: otro o1}",
+                     "{meta: comentario c}"]
 
 def test_resolve_media_spotify_drive_otro():
     ed = {"spotifyLinksNew": [{"label": "Oficial", "url": "https://open.spotify.com/track/x"}]}
@@ -276,9 +276,9 @@ def test_resolve_media_tags():
 
 def test_build_media_lines_tags():
     lines = sync.build_media_lines({"tags": ["viejunas", "Envío"], "comment": "hola"})
-    assert "{tags: viejunas, envio}" in lines
+    assert lines[:2] == ["{tag: viejunas}", "{tag: envio}"]
     # el comentario sigue yendo el último
-    assert lines[-1] == "{comentario: hola}"
+    assert lines[-1] == "{meta: comentario hola}"
 
 def test_media_changed_tags():
     assert sync.media_changed({"tagsOld": ["a"], "tagsNew": ["a", "b"]}) is True
@@ -386,8 +386,8 @@ def test_sync_subcategoria_y_tambien_en():
     assert media["subcategory"] == "clasicos" and media["alsoIn"] == []
     lines = sync.build_media_lines({"subcategory": "clasicos", "duration": "3:30",
                                     "alsoIn": [{"category": "navidad", "subcategory": "otras"}]})
-    assert "{subcategoria: clasicos}" in lines and "{duracion: 3:30}" in lines
-    assert "{tambien_en: navidad/otras}" in lines
+    assert "{x_mcm_subcategoria: clasicos}" in lines and "{duration: 3:30}" in lines
+    assert "{x_mcm_tambien_en: navidad/otras}" in lines
     assert sync.media_changed({"alsoInOld": [], "alsoInNew": [{"category": "navidad"}]}) is True
 
 
@@ -423,7 +423,7 @@ def test_apply_edition_titulo_y_contenido():
         assert text == res.new_text and res.original == CHO
         assert "{title: Ven a Cantar}" in text and "[G]Ven a can[D]tar" in text
         # la multimedia que la edición no toca se conserva
-        assert "{ritmo: 4x4}" in text and "{youtube: Oficial | https://yt/abc}" in text
+        assert "{meta: ritmo 4x4}" in text and "{meta: youtube Oficial | https://yt/abc}" in text
 
 def test_apply_edition_backup_espejo():
     import tempfile
@@ -485,6 +485,51 @@ def test_apply_edition_categoria_por_letra():
         # sin clave en el mapa se toma la primera letra, como siempre hizo el sync
         res = sync.apply_edition(_edition(category="E", capoOld=2, capoNew=3), songs, {})
         assert res.status == "ok" and "{capo: 3}" in cho.read_text(encoding="utf-8")
+
+
+# ── directivas oficiales (24/12/2026): se leen las viejas y las nuevas ──────────
+VIEJA = ("{title: X}\n{author: Ana}\n{comment: ♩ REVISAR ACORDES}\n{ritmo: 4x4}\n"
+         "{tags: viejunas, envio}\n{duracion: 3:30}\n{subcategoria: clasicos}\n"
+         "{tambien_en: navidad/otras}\n{fuente: Libro}\n{youtube: Oficial | https://yt/a}\n"
+         "{comentario: ojo}\n\n{arr: Intro trompeta}\n{comment: Suave}\n[C]La\n")
+NUEVA = ("{title: X}\n{composer: Ana}\n{x_mcm_revisar: ♩ REVISAR ACORDES}\n{meta: ritmo 4x4}\n"
+         "{tag: viejunas}\n{tag: envio}\n{duration: 3:30}\n{x_mcm_subcategoria: clasicos}\n"
+         "{x_mcm_tambien_en: navidad/otras}\n{meta: fuente Libro}\n"
+         "{meta: youtube Oficial | https://yt/a}\n{meta: comentario ojo}\n\n"
+         "{arr: Intro trompeta}\n{comment: Suave}\n[C]La\n")
+
+def test_directivas_oficiales_mismo_catalogo():
+    assert cp.parse_media(VIEJA) == cp.parse_media(NUEVA)
+    assert cp.parse_media(NUEVA)["tags"] == ["viejunas", "envio"]
+    assert cp.parse_basic_meta(VIEJA) == cp.parse_basic_meta(NUEVA)
+    contenido = cp.content_for_app(NUEVA)
+    assert contenido == cp.content_for_app(VIEJA).replace("{author:", "{composer:")
+    # la app sigue recibiendo el aviso de revisión y los arreglos como siempre
+    assert "{comment: ♩ REVISAR ACORDES}" in contenido
+    assert "{arr: Intro trompeta}" in contenido and "x_mcm" not in contenido
+
+def test_directivas_oficiales_conversion():
+    from directivas_oficiales import convertir
+    assert convertir(VIEJA) == NUEVA
+    assert convertir(NUEVA) == NUEVA        # se puede repetir
+
+def test_apply_edition_no_pierde_directivas_nuevas():
+    import tempfile
+    for original in (VIEJA, NUEVA):
+        with tempfile.TemporaryDirectory() as d:
+            songs, cho = _songs_tmp(d)
+            cho.write_text(original, encoding="utf-8")
+            old = cp.content_for_app(original)
+            res = sync.apply_edition(
+                _edition(contentOld=old, contentNew=old.replace("[C]La", "[C]Lo")),
+                songs, CAT_MAP)
+            assert res.status == "ok"
+            text = cho.read_text(encoding="utf-8")
+            assert cp.parse_media(text) == cp.parse_media(original)
+            assert "[C]Lo" in text and "{arr: Intro trompeta}" in text
+            # la marca de revisión vuelve al .cho con su nombre, no como comentario
+            assert "{x_mcm_revisar: ♩ REVISAR ACORDES}" in text
+            assert "{comment: ♩" not in text and "{comment: Suave}" in text
 
 
 # ── runner sin pytest ───────────────────────────────────────────────────────────

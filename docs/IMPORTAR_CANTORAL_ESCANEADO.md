@@ -18,8 +18,8 @@ próximo.
 | Lo leído → `.cho` (acordes en español → inglés, estribillos, versos sin acordes deducidos 👁) | `song_import.import_text` | ✅ |
 | Crear el `.cho` en borrador (TO DO), con número y subcategoría | `server._create_song` | ✅ |
 | Emparejar lo que lee la IA con lo pedido (título, o primer verso entre paréntesis) | `villancicos_api.pair_read_songs` / `title_score` | ✅ |
-| Saber si una canción del índice ya está en el repo: por su `{fuente:}` con la página (aunque la IA cambiara el título) y si no por título, estricto | `villancicos_api.pair_page_songs` + `match_2008` | ✅ (el nombre es histórico) |
-| **El lote**: página a página, un reintento, estado por canción, crear y poner `{fuente:}` | `villancicos_api.read_2008_batch(..., category_key, source, file_label)` | ✅ con parámetros |
+| Saber si una canción del índice ya está en el repo: por su `{meta: fuente …}` con la página (aunque la IA cambiara el título) y si no por título, estricto | `villancicos_api.pair_page_songs` + `match_2008` | ✅ (el nombre es histórico) |
+| **El lote**: página a página, un reintento, estado por canción, crear y poner `{meta: fuente …}` | `villancicos_api.read_2008_batch(..., category_key, source, file_label)` | ✅ con parámetros |
 | Índice a mano del PDF (qué canciones hay en cada página) | `scripts/villancicos/cantoral-2008.json` | 📄 formato reutilizable, contenido del 2008 |
 | Rutas del admin `/api/villancicos/pdf/index`, `/page/<n>`, `/bulk` | `villancicos_api.register` | ❌ fijas al 2008 y a Navidad |
 | Pantalla 📕 con casillas, «✨ Leer las marcadas» y progreso | `static/villancicos.js` + `index.html` | ❌ dentro de 🎄 Villancicos |
@@ -106,7 +106,7 @@ Para no copiar y pegar la pantalla 📕, el siguiente paso natural es:
   no lo estaban. Ahora: igual, o parecido **solo si los dos títulos tienen 3
   palabras o más**; un primer verso entre paréntesis vale si sale en la letra.
 - **Todo en borrador**: nada llega a la app hasta que una persona lo revisa
-  (TO DO + `{fuente:}` con la página).
+  (TO DO + `{meta: fuente …}` con la página).
 - **El número del papel**, si está libre; si no, al final y con aviso (nunca
   pisa otra).
 - **El estado del lote vive en memoria** del admin: si se reinicia a mitad, lo

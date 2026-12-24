@@ -24,7 +24,7 @@ Adaptación a nuestras convenciones:
     su web (`SOl7`, `[[la]`) y acordes ingleses en minúscula (`[c]`, `[b7]`)
   - {key} deducido de `toneFrom` + el modo del primer acorde (su propia descarga
     no incluye el tono)
-  - Prepend {comment: TO DO: PENDIENTE REVISIÓN ACORDES}
+  - Prepend {x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}
   - Limpia espacios sobrantes dentro de los corchetes ([F ] → [F])
 
 Usa el JSON local scripts/canciones_doce_acordes.json como índice
@@ -51,7 +51,7 @@ REPO_DIR = SCRIPTS_DIR.parent
 DOCE_INDEX_JSON = SCRIPTS_DIR / "canciones_doce_acordes.json"
 CACHE_DIR = SCRIPTS_DIR / "cache_doceacordes"
 
-TODO_COMMENT_LINE = "{comment: TO DO: PENDIENTE REVISIÓN ACORDES}"
+TODO_COMMENT_LINE = "{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}"
 BASE_URL = "https://doceacordes.es"
 
 # Módulo común: mapeo campo↔directiva y normalización de URLs de YouTube.
@@ -559,9 +559,9 @@ def render_meta_directives(extra: Dict[str, object]) -> List[str]:
     """Convierte el dict de metadatos extra en líneas de directives ChordPro."""
     lines: List[str] = []
     if extra.get("ritmo"):
-        lines.append(f"{{ritmo: {extra['ritmo']}}}")
+        lines += cp.meta_lines("ritmo", extra["ritmo"])
     if extra.get("album"):
-        lines.append(f"{{album: {extra['album']}}}")
+        lines += cp.meta_lines("album", extra["album"])
     # tiempo litúrgico + fiestas fusionados con " | "
     tiempos = []
     if extra.get("tiempo_liturgico"):
@@ -570,30 +570,26 @@ def render_meta_directives(extra: Dict[str, object]) -> List[str]:
     for f in fiestas:
         if f not in tiempos:
             tiempos.append(f)
-    if tiempos:
-        lines.append(f"{{tiempo: {' | '.join(tiempos)}}}")
     if extra.get("momento"):
         # momento va como otro tiempo, separado: lo unimos al campo tiempo
         # (se podría sacar a campo propio, pero lo mantenemos en tiempo)
-        if not any("tiempo:" in ln for ln in lines):
-            lines.append(f"{{tiempo: {extra['momento']}}}")
-        else:
-            lines[-1] = lines[-1][:-1] + f" | {extra['momento']}" + "}"
+        tiempos.append(extra["momento"])
+    lines += cp.meta_lines("tiempo", " | ".join(tiempos))
     fuente_parts = ["doceacordes.es"]
     if extra.get("parroquia"):
         fuente_parts.append(f"Parroquia {extra['parroquia']}")
-    lines.append(f"{{fuente: {' - '.join(fuente_parts)}}}")
+    lines += cp.meta_lines("fuente", " - ".join(fuente_parts))
     # Normalizamos a embed igual que el editor: doceacordes da el iframe ya en
     # /embed/ pero los links de la ficha vienen como /watch?v=.
     if extra.get("video_embed"):
-        lines.append(f"{{video: {cp.to_youtube_embed(extra['video_embed'])}}}")
+        lines += cp.meta_lines("video", cp.to_youtube_embed(extra["video_embed"]))
     for yt in (extra.get("youtube_links") or []):
         label = yt.get("label") or "YouTube"
         url = cp.to_youtube_embed(yt.get("url") or "")
         if url:
-            lines.append(f"{{youtube: {label} | {url}}}")
+            lines += cp.meta_lines("youtube", f"{label} | {url}")
     if extra.get("comentario"):
-        lines.append(f"{{comentario: {extra['comentario']}}}")
+        lines += cp.meta_lines("comentario", extra["comentario"])
     return lines
 
 
@@ -785,14 +781,10 @@ def inject_meta_lines(content: str, meta_lines: List[str]) -> str:
     # cada directive del header. Compactamos el header antes de insertar.
     lines = content.split("\n")
     # 1) Filtrar repeticiones de meta-directives previas (idempotente)
-    meta_keys_new = {ln.split(":", 1)[0].strip("{ ").lower() for ln in meta_lines}
-    repeatable = {"youtube", "audio"}
+    meta_keys_new = {cp.meta_name(ln) for ln in meta_lines} - {""}
     filtered: List[str] = []
     for ln in lines:
-        m = re.match(r"\s*\{\s*([a-zA-Z_]+)\s*:", ln)
-        if m and m.group(1).lower() in meta_keys_new:
-            if m.group(1).lower() in repeatable:
-                continue
+        if cp.meta_name(ln) in meta_keys_new:
             continue
         filtered.append(ln)
     # 2) Encontrar el final del bloque "header": secuencia inicial de directives

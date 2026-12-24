@@ -8,7 +8,7 @@ cómo se preparan los bloques («packs») del evento. El contrato de datos está
 ## 1. El modelo en dos frases
 
 - Todo lo de Navidad vive en la categoría **N. Navidad**, partida en
-  **subcategorías** (`{subcategoria: …}` en el `.cho`, catálogo en
+  **subcategorías** (`{x_mcm_subcategoria: …}` en el `.cho`, catálogo en
   `songs/indice.json`):
 
   | slug | título | siglas | para qué |
@@ -20,8 +20,8 @@ cómo se preparan los bloques («packs») del evento. El contrato de datos está
 
   Títulos, siglas, emoji y orden se cambian en `indice.json` sin tocar ningún `.cho`.
 - Una canción que ya está en el cantoral normal **no se copia**: se marca con
-  `{tambien_en: navidad/otras}` y sale también en Navidad (y al revés: una de
-  Navidad puede salir también en Himnos con `{tambien_en: himnos}`). Así nunca
+  `{x_mcm_tambien_en: navidad/otras}` y sale también en Navidad (y al revés: una de
+  Navidad puede salir también en Himnos con `{x_mcm_tambien_en: himnos}`). Así nunca
   hay dos versiones que se desincronizan.
 
 Todo se hace desde el admin: **🎄 Villancicos** en el menú.
@@ -54,8 +54,8 @@ para las manías de ESE documento:
 | `ESTRIBILLO` suelto / «… ESTRIBILLO» al final | `{chorus}` |
 | `la-`, `si-7` · `Sol+`, `LA+` · `SOL +7` · `SIB` · `FA(rem)` · `RE/FA#` | Am, Bm7 · G, A (aquí «+» es mayor) · G G7 · Bb · F (Dm) · D/F# |
 
-Cada canción se crea con su `{comment: TO DO: PENDIENTE REVISIÓN ACORDES}`, su
-`{fuente: Cantoral Villancicos Solidarios · Canciones nuevas (nº 19)}` (así se
+Cada canción se crea con su `{x_mcm_revisar: TO DO: PENDIENTE REVISIÓN ACORDES}`, su
+`{meta: fuente Cantoral Villancicos Solidarios · Canciones nuevas (nº 19)}` (así se
 sabe que ya está aunque se le cambie el título) y la pestaña **📄 Original**
 del editor enseña la canción tal y como está en el Word.
 
@@ -69,7 +69,7 @@ del editor enseña la canción tal y como está en el Word.
 4. Las cursivas: ¿2ª voz, eco o simplemente un pre-estribillo? Si es un
    pre-estribillo, mejor `{c: Pre-estribillo}` que cursiva.
 5. Notas de broma o de ensayo («Repetimos la primera estrofa porque…»): fuera
-   o a `{comentario:}`.
+   o a `{meta: comentario …}`.
 6. La subcategoría.
 
 **Las que ya están en el cantoral normal** (salen como «↪ Ya en Comunión»…):
@@ -95,7 +95,7 @@ margen y notación antigua. No hace falta hacer capturas:
   página a ✨ Añadir canción, que la lee con Claude, elige sola la canción
   pedida (una página trae 2-5) y pone la categoría Navidad y el número. Se
   revisa como siempre (las 🔎 dudas de la lectura primero) y al crear queda con
-  `{fuente: Cantoral Villancicos Solidarios 2008 (p. 6)}` y su subcategoría.
+  `{meta: fuente Cantoral Villancicos Solidarios 2008 (p. 6)}` y su subcategoría.
   Solo le pide a Claude ESA canción de la página (no las vecinas): tarda
   menos y no confunde una con otra.
 - **✨ En lote**: marca varias (casilla junto a cada una, o **☑ Marcar las
@@ -104,7 +104,7 @@ margen y notación antigua. No hace falta hacer capturas:
   (`ANTHROPIC_API_KEY`) y el modelo de ⚙️ Ajustes, una página tras otra (una
   petición por página aunque traiga dos marcadas) y las crea **en borrador**
   (con el TO DO), con su número del papel (si está ocupado, al final y lo
-  avisa), subcategoría y `{fuente: … (p. N)}`. Debajo sale cómo va cada una
+  avisa), subcategoría y `{meta: fuente … (p. N)}`. Debajo sale cómo va cada una
   (✅ con su enlace y sus ❓ dudas · ⚠️ con el motivo); se puede cerrar el
   navegador: el lote sigue. El 📄 Original del editor lleva lo leído y las
   dudas. Lo mismo desde la terminal:
@@ -115,7 +115,7 @@ margen y notación antigua. No hace falta hacer capturas:
   la receta está en `docs/IMPORTAR_CANTORAL_ESCANEADO.md`.
 - Las que ya están en el cantoral normal (Alma misionera, Gratis, Himno del
   COM, Surgirá un mundo nuevo… unas 12) ofrecen **↪ Traer a Navidad**.
-- Si ya está se sabe por su `{fuente:}` con la página o por el título: igual,
+- Si ya está se sabe por su `{meta: fuente …}` con la página o por el título: igual,
   o parecido solo si los dos tienen 3 palabras o más
   (`villancicos_api.match_2008`). Así «Navidad (Mientras haya en la tierra un
   niño feliz)» ya no sale como *Mi Navidad*, ni «Es Navidad» como *Ya es
@@ -203,7 +203,7 @@ Pestaña **🎼 Packs** del admin:
   «＋ Nueva edición…»), lugar, **orden**, fecha, hora de inicio, objetivo en minutos y duración por defecto
   (2:30 si no se dice: caben ~24 por hora). Canciones con **la hora a la que
   empieza cada una**, tono y cejilla **de ese día** (no cambian la canción),
-  duración (si la canción no tiene `{duracion:}`) y notas (🎺🎻 instrumentos…).
+  duración (si la canción no tiene `{duration:}`) y notas (🎺🎻 instrumentos…).
 - Ordenar arrastrando (⠿) o con ▲▼; **⏸ Pausa** para presentaciones de la hucha;
   **⭐ Himno + Feliz Navidad** pone los cuatro de los extremos.
 - **Montar el pack** (al abrir uno, la lista de packs se esconde: **☰ Packs** la

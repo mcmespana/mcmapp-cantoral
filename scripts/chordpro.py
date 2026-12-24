@@ -16,7 +16,13 @@ import re
 import unicodedata
 from pathlib import Path
 
-# Campo JSON (lo que viaja a la app) → directiva ChordPro (lo que va en el .cho)
+# Campo JSON (lo que viaja a la app) → nombre propio del dato en el .cho.
+#
+# OJO: es el NOMBRE del dato, no la línea que se escribe. Desde diciembre de
+# 2026 los .cho usan la forma oficial de ChordPro (`{meta: ritmo 4x4}`,
+# `{tag: hakuna}`, `{duration: 3:30}`…) para que sirvan en otros lectores.
+# Para escribir una línea, siempre `meta_lines(nombre, valor)`. Al leer se
+# aceptan las dos formas: la oficial y la antigua (`{ritmo: 4x4}`).
 SCALAR_FIELDS = {
     "rhythm":         "ritmo",
     "album":          "album",
@@ -47,7 +53,7 @@ LIST_FIELDS = {
     "driveLinks":   "drive",
     "otherLinks":   "otro",
 }
-# Etiquetas: una sola directiva {tags: a, b, c} → lista de slugs.
+# Etiquetas: {tag: a} repetida (o {tags: a, b, c}, la antigua) → lista de slugs.
 # Es su propia familia porque no es ni escalar ni «label | url»: es una lista
 # separada por comas que además se normaliza a slug.
 TAG_FIELDS = {
@@ -67,11 +73,52 @@ MEDIA_DIRECTIVES = (list(SCALAR_FIELDS.values()) + list(LIST_FIELDS.values())
 _DIRECTIVE_TO_SCALAR = {v: k for k, v in SCALAR_FIELDS.items()}
 _DIRECTIVE_TO_LIST = {v: k for k, v in LIST_FIELDS.items()}
 
+# Nombre propio → directiva oficial con su propio nombre. Lo que no está aquí
+# se escribe como `{meta: nombre valor}`, la vía oficial para datos libres
+# (https://www.chordpro.org/chordpro/directives-meta/). Lo que solo ordena
+# nuestras apps va con `x_mcm_`: los demás programas deben ignorarlo.
+_OWN_DIRECTIVE = {
+    "album":        "album",
+    "duracion":     "duration",
+    "tags":         "tag",
+    "subcategoria": "x_mcm_subcategoria",
+    "tambien_en":   "x_mcm_tambien_en",
+}
+_CANONICAL = {v: k for k, v in _OWN_DIRECTIVE.items()}
+
+_META_NAMES = "|".join(MEDIA_DIRECTIVES + ["duration", "tag"])
+_DIRECT_NAMES = "|".join(MEDIA_DIRECTIVES + [d for d in _CANONICAL if d != "album"])
 _MEDIA_RX = re.compile(
-    r"\{\s*(" + "|".join(MEDIA_DIRECTIVES) + r")\s*:\s*(.*?)\s*\}", re.IGNORECASE)
-_STRIP_RX = re.compile(
-    r"^[ \t]*\{\s*(?:" + "|".join(MEDIA_DIRECTIVES) + r")\s*:[^}]*\}[ \t]*\r?\n?",
-    re.IGNORECASE | re.MULTILINE)
+    r"\{\s*(?:meta\s*:\s*(" + _META_NAMES + r")\s+|(" + _DIRECT_NAMES + r")\s*:\s*)(.*?)\s*\}",
+    re.IGNORECASE)
+# También vale tal cual en JavaScript: la usa la vista previa del admin.
+STRIP_PATTERN = (r"^[ \t]*\{\s*(?:meta\s*:\s*(?:" + _META_NAMES + r")(?:\s[^}]*)?"
+                 r"|(?:" + _DIRECT_NAMES + r")\s*:[^}]*)\}[ \t]*\r?\n?")
+_STRIP_RX = re.compile(STRIP_PATTERN, re.IGNORECASE | re.MULTILINE)
+
+
+def meta_lines(name: str, value) -> list:
+    """Líneas ChordPro de un dato: ('ritmo', '4x4') → ['{meta: ritmo 4x4}'].
+
+    Las etiquetas dan una línea por etiqueta ({tag: a}, {tag: b}). [] si no
+    hay valor. `name` es el nombre propio (los de MEDIA_DIRECTIVES)."""
+    if name == "tags":
+        return [f"{{tag: {t}}}" for t in normalize_tags(value)]
+    value = str(value or "").strip()
+    if not value:
+        return []
+    own = _OWN_DIRECTIVE.get(name)
+    return [f"{{{own}: {value}}}" if own else f"{{meta: {name} {value}}}"]
+
+
+def meta_name(line: str) -> str:
+    """Nombre propio del dato de una línea, en cualquiera de sus formas
+    ('{tag: x}' → 'tags'), o '' si no es una de nuestras directivas."""
+    m = _MEDIA_RX.match(line.strip())
+    if not m:
+        return ""
+    name = (m.group(1) or m.group(2)).lower()
+    return _CANONICAL.get(name, name)
 
 
 def nl(s) -> str:
@@ -186,7 +233,8 @@ def parse_basic_meta(text: str) -> dict:
     capo_raw = get_directive(text, "capo")
     return {
         "title":  get_directive(text, "title"),
-        "author": get_directive(text, "artist") or get_directive(text, "author"),
+        "author": (get_directive(text, "artist") or get_directive(text, "composer")
+                   or get_directive(text, "author")),
         "key":    get_directive(text, "key"),
         "capo":   int(capo_raw) if capo_raw.isdigit() else 0,
     }
@@ -208,14 +256,16 @@ def parse_media(text: str) -> dict:
     """Extrae las directivas multimedia/meta de un .cho → dict de campos JSON."""
     media = empty_media()
     for m in _MEDIA_RX.finditer(text):
-        directive = m.group(1).lower()
-        val = m.group(2).strip()
+        directive = (m.group(1) or m.group(2)).lower()
+        directive = _CANONICAL.get(directive, directive)
+        val = m.group(3).strip()
         if not val:
             continue
         if directive in _DIRECTIVE_TO_LIST:
             media[_DIRECTIVE_TO_LIST[directive]].append(parse_label_url(val))
         elif directive == "tags":
-            # Repetible por comodidad: dos {tags:} se acumulan sin duplicar.
+            # Repetible: {tag: a} y {tag: b} (o el {tags: a, b} antiguo) se
+            # acumulan sin duplicar.
             media["tags"] = normalize_tags(media["tags"] + [val])
         elif directive == "tambien_en":
             media["alsoIn"] = normalize_also_in(media["alsoIn"] + parse_also_in(val))
@@ -408,9 +458,32 @@ def has_abc(text: str) -> bool:
     return bool(ABC_BLOCK_RX.search(text or ""))
 
 
+# ─────────── Marca de revisión: {x_mcm_revisar: …} ─────────── #
+#
+# «♩ REVISAR ACORDES» y «TO DO: PENDIENTE…» son notas de trabajo nuestras. Como
+# {comment:} se imprimían en cualquier otro lector, así que en el .cho van con
+# `x_mcm_revisar`. Las apps siguen recibiendo el {comment:} de siempre, que es
+# lo que saben convertir en su aviso «Acordes sin revisar».
+
+REVIEW_DIRECTIVE = "x_mcm_revisar"
+_REVIEW_RX = re.compile(r"\{\s*" + REVIEW_DIRECTIVE + r"\s*:\s*([^}]*?)\s*\}", re.IGNORECASE)
+_REVIEW_COMMENT_RX = re.compile(
+    r"\{\s*comment\s*:\s*([^}]*?(?:\bTO\s+DO\b|♩\s*REVISAR\s*ACORDES)[^}]*?)\s*\}", re.IGNORECASE)
+
+
+def review_to_app(text: str) -> str:
+    """{x_mcm_revisar: X} → {comment: X} (lo que entienden las apps)."""
+    return _REVIEW_RX.sub(r"{comment: \1}", text)
+
+
+def review_from_app(text: str) -> str:
+    """El camino de vuelta, para lo que llega de la app al .cho."""
+    return _REVIEW_COMMENT_RX.sub(r"{" + REVIEW_DIRECTIVE + r": \1}", text)
+
+
 def content_for_app(text: str) -> str:
     """El cuerpo tal y como viaja a la app (songs/data → `content`)."""
-    body = strip_media(text)
+    body = review_to_app(strip_media(text))
     if not APP_ABC:
         body = strip_abc(body)
     return body if APP_MARKUP else strip_markup(body)
@@ -425,7 +498,7 @@ def content_markup(text: str) -> str:
     `contentMarkup`, que solo lee MCM Cantoral (que sí los pinta). Así el fork
     ve la 2ª voz y las partituras sin esperar a MCM App.
     """
-    body = strip_media(text)
+    body = review_to_app(strip_media(text))
     need = (not APP_MARKUP and _MARKUP_RX.search(body)) or (
         not APP_ABC and has_abc(body))
     return body if need else ""
