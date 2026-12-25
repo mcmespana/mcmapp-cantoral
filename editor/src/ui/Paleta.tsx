@@ -1,10 +1,12 @@
 /** Ctrl+K: cualquier canción, repertorio o cosa que se pueda hacer. */
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, ListMusic, Search } from 'lucide-react';
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useAlmacen } from '../almacen';
+import { colorEvento, tinte } from '../colores';
 import { llano } from '../motor/titulos';
 import { repertorios } from '../motor/repertorios';
 import { abrirCancion, ir } from '../navegar';
+import { LetraColor } from './Categorias';
 
 export interface Accion {
   titulo: string;
@@ -33,10 +35,10 @@ export function Paleta({ acciones, cerrar }: { acciones: Accion[]; cerrar: () =>
       .filter((y) => y.n).sort((p, r) => r.n - p.n).slice(0, 30)
       .map(({ x: { f, letra }, n }) => {
         const at = n === 1 ? letra.indexOf(k) : -1;
-        return { clave: f.path, titulo: f.titulo, nota: at >= 0 ? `…${letra.slice(Math.max(0, at - 18), at + k.length + 30)}…` : [`${f.categoria.nombre} ${f.numero ?? ''}`.trim(), f.autor].filter(Boolean).join(', '), icono: undefined as ReactNode, hacer: () => abrirCancion(f.path) };
+        return { clave: f.path, titulo: f.titulo, nota: at >= 0 ? `…${letra.slice(Math.max(0, at - 18), at + k.length + 30)}…` : [`${f.categoria.nombre} ${f.numero ?? ''}`.trim(), f.autor].filter(Boolean).join(', '), icono: <LetraColor letra={f.letra} titulo={f.categoria.nombre} />, hacer: () => abrirCancion(f.path) };
       });
     const packs = repertorios(a.actual).filter((p) => casa(llano(`${p.title} ${p.event ?? ''}`))).slice(0, 6)
-      .map((p) => ({ clave: `p:${p.slug}`, titulo: p.title, nota: `Repertorio${p.event ? ` de ${p.event}` : ''}`, icono: undefined as ReactNode, hacer: () => ir('repertorio', p.slug) }));
+      .map((p) => ({ clave: `p:${p.slug}`, titulo: p.title, nota: `Repertorio${p.event ? ` de ${p.event}` : ''}`, icono: <span className="letra-color tinte" style={tinte(colorEvento(a.actual, p.eventId))}><ListMusic size={15} /></span>, hacer: () => ir('repertorio', p.slug) }));
     const accs = acc.slice(0, 6).map((x) => ({ clave: x.titulo, titulo: x.titulo, nota: '', icono: x.icono, hacer: x.hacer }));
     return [...canciones.slice(0, 8), ...accs, ...packs, ...canciones.slice(8)];
   }, [k, indice, acciones, a.actual]);
@@ -62,7 +64,7 @@ export function Paleta({ acciones, cerrar }: { acciones: Accion[]; cerrar: () =>
       <ul id="paleta-lista" ref={lista} role="listbox">
         {salen.map((x, n) => (
           <li key={x.clave}><button type="button" role="option" aria-selected={n === ya} tabIndex={-1} onPointerMove={() => n !== ya && setI(n)} onClick={() => elegir(n)}>
-            {x.icono}<span className="tit">{x.titulo}{x.nota && <small>{x.nota}</small>}</span>{n === ya && <CornerDownLeft size={16} className="tenue" />}
+            <span className="dibujo">{x.icono}</span><span className="tit">{x.titulo}{x.nota && <small>{x.nota}</small>}</span>{n === ya && <CornerDownLeft size={16} className="tenue" />}
           </button></li>
         ))}
       </ul>

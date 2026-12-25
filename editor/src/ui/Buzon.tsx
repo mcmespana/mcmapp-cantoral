@@ -133,7 +133,7 @@ export function Buzon({ parte }: { parte: string }) {
           ['cantoral', 'Por mirar'],
         ]} />
         <span className="hueco-flex" />
-        {(cual === 'gente' || cual === 'correo') && modo === 'servidor' && <button type="button" aria-label="Mirar otra vez" disabled={va} onClick={cual === 'gente' ? mirar : mirarCorreo}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
+        {(cual === 'gente' || cual === 'correo') && modo === 'servidor' && <button type="button" className="refresca" aria-label="Mirar otra vez" disabled={va} onClick={cual === 'gente' ? mirar : mirarCorreo}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
       </Cabecera>
       {cual === 'propuestas' ? <div className="rollo con-margen"><Propuestas /></div> : cual === 'correo' ? (
         <div className="rollo con-margen">
@@ -145,7 +145,7 @@ export function Buzon({ parte }: { parte: string }) {
           {modo === 'prueba' ? <Vacio titulo="En la prueba no se ven"><p>Aquí salen las canciones que pide la gente y los fallos que avisan desde las apps.</p></Vacio>
             : !b ? <p className="nota">{fallo || 'Mirando qué hay…'}</p> : (
               <>
-                {fallo && <p className="malo-texto">{fallo}</p>}
+                {fallo && <p className="malo-texto aviso-arriba">{fallo}</p>}
                 <div className="de-gente">
                 <section><h2>Fallos en canciones</h2>
                 {abiertos(b.fallitos).length ? <ul>{abiertos(b.fallitos).map(una('fallitos'))}</ul> : <p className="nota">Ninguno pendiente.</p>}</section>

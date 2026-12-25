@@ -59,7 +59,7 @@ export function Traer({ lista }: { lista: string }) {
   }, [fuentes, cotejo, letraDoce]);
 
   const faltan = (cs: Candidata[]) => cs.filter((c) => c.situacion.como === 'falta').length;
-  const con = (n: string, k: number) => (fuentes ? <>{n} <small>{k}</small></> : n);
+  const con = (n: string, k: number) => <>{n} <small style={{ minWidth: `${n === 'doceacordes' ? 4 : 2}ch` }}>{fuentes ? k : ''}</small></>;
   const cuenta = (n: string, cs: Candidata[]) => con(n, faltan(cs));
   const navidad = cotejo ? [...cotejo.villancicos.values(), ...cotejo.c2008.values()].filter((s) => s.como === 'falta').length : 0;
   return (

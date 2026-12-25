@@ -79,7 +79,7 @@ export function Publicaciones() {
     <div className="pagina">
       <Cabecera seccion="publicaciones">
         <span className="hueco-flex" />
-        <button type="button" className="principal" onClick={publicarSe}><CloudUpload size={18} />{pendientes ? `Publicar ${cuantas(pendientes, 'cambio', 'cambios')}` : 'Todo publicado'}</button>
+        <button type="button" className={pendientes ? 'principal' : undefined} onClick={publicarSe}><CloudUpload size={18} />{pendientes ? `Publicar ${cuantas(pendientes, 'cambio', 'cambios')}` : 'Todo publicado'}</button>
       </Cabecera>
       <div className="rollo envios">
         {!a.comparte ? <Vacio titulo="Aquí se publica directamente"><p>Lo que publicas sale en el momento, sin pasos por medio.</p></Vacio> : fallo ? <p className="dice-mal">{fallo}</p> : !d ? <p className="nota">Mirando…</p> : (
