@@ -134,7 +134,7 @@ export function Grabaciones() {
         <div className="sin-grabaciones">
           <div className="rollo" ref={caja} role="listbox" tabIndex={0} aria-label="Canciones sin grabación" aria-activedescendant={una && `g-${una.f.path}`}>
             {grupo('g-seguras', 'Seguras', 'De quien la canta y con el mismo título.', seguras,
-              <button type="button" className="principal" onClick={() => poner(seguras)}><Check size={18} />{seguras.length === 1 ? 'Ponerla' : `Poner las ${seguras.length}`}</button>)}
+              <button type="button" onClick={() => poner(seguras)}><Check size={18} />{seguras.length === 1 ? 'Ponerla' : `Poner las ${seguras.length}`}</button>)}
             {grupo('g-dudosas', 'Por escuchar', 'Escúchala y di si es.', dudosas)}
             {grupo('g-nada', 'Sin encontrar', g.va ? `Buscando, van ${g.va.hechas} de ${g.va.de}.` : g.agotada ? 'Por hoy no quedan búsquedas en YouTube. Mañana, más.' : g.clave || !manda || modo === 'prueba' ? 'Búscala tú y pega el enlace.' : 'Con una clave gratuita de Google se buscan solas.', nada,
               g.va ? <button type="button" onClick={pararBusqueda}>Parar</button>
@@ -150,7 +150,7 @@ export function Grabaciones() {
                 {video ? <Proponer texto={una.f.texto} video={video} hallada={una.h} esEsta={esEsta} noEs={quitar} ver={(v) => { setOtra(v.id); setOir(true); }} teclas={!movil} />
                   : busca && <p className="nota">Buscándola en YouTube…</p>}
                 <div className={video ? 'a-mano' : 'a-mano sola'}>
-                  <input key={una.f.path} placeholder={video ? 'Pega el enlace de otra' : 'Pega aquí el enlace'} aria-label="Pegar un enlace" inputMode="url"
+                  <input key={una.f.path} placeholder={video ? 'Pega otro enlace' : 'Pega el enlace'} aria-label="Pegar un enlace" inputMode="url"
                     onPaste={(e) => { if (pegar(e.clipboardData.getData('text/plain'))) e.preventDefault(); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !pegar(e.currentTarget.value)) avisar('Ese enlace no se puede escuchar aquí.'); }} />
                   <a className={video ? 'boton' : 'boton principal'} href={enYoutube(una.f.texto, una.f.titulo, una.h.letras)} target="_blank" rel="noreferrer"><Search size={17} />Buscar en YouTube</a>

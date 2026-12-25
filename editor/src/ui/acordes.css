@@ -20,3 +20,9 @@
   .fila-mandos > button[aria-haspopup].con-texto span { display: none; }
   .fila-mandos:has(.otro-acorde.ancho:focus-within) > :not(form) { display: none; }
 }
+/* Con tres paneles en un portátil, «Añadir» se queda en su icono antes que gastar otra línea. */
+.mandos { container: mandos / inline-size; }
+@container mandos (max-width: 450px) {
+  .fila-mandos > button[aria-haspopup].con-texto { width: 40px; padding: 0; justify-content: center; }
+  .fila-mandos > button[aria-haspopup].con-texto span { display: none; }
+}

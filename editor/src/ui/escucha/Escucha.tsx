@@ -226,7 +226,7 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
         <label className="ajuste"><span>Oír cada acorde al ponerlo</span><input type="checkbox" checked={oir} onChange={(e) => setOir(e.target.checked)} /></label>
 
         <div className="mas-fuentes">
-          <input placeholder={fuentes.length ? 'Pega otro enlace' : 'Pega aquí el enlace'} aria-label="Añadir una grabación" inputMode="url"
+          <input placeholder={fuentes.length ? 'Pega otro enlace' : 'Pega el enlace'} aria-label="Añadir una grabación" inputMode="url"
             onPaste={(e) => { if (pegar(e.clipboardData.getData('text/plain'))) e.preventDefault(); }}
             onKeyDown={(e) => { if (e.key !== 'Enter') return; if (pegar(e.currentTarget.value)) e.currentTarget.value = ''; else avisar('Ese enlace no se puede escuchar aquí.'); }} />
           <button type="button" onClick={() => archivo.current?.click()}><FolderOpen size={17} />Un audio de este aparato</button>
