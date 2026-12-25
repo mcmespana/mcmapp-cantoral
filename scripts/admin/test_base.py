@@ -30,17 +30,8 @@ CHO = "{title: Hola}\n[G]Hola\n"
 
 
 @pytest.fixture(autouse=True)
-def limpia(monkeypatch):
-    import psycopg
-    with psycopg.connect(URL, autocommit=True) as c:
-        c.execute("drop schema public cascade")
-        c.execute("create schema public")
-    monkeypatch.setenv("DATABASE_URL", URL)
-    base._pozo = None
-    yield
-    if base._pozo:
-        base._pozo.close()
-        base._pozo = None
+def limpia(base_limpia):
+    """Cada test empieza de cero (ver conftest.py)."""
 
 
 def pon(k, cambios, quien="Ana", mensaje="x"):

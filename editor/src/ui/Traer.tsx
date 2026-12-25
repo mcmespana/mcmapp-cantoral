@@ -11,7 +11,7 @@ import { aplicarCorrecciones, type RespuestaIa } from '../motor/ia';
 import { claveTitulo } from '../motor/titulos';
 import { type Candidata, conCabecera, conTags, type Original, type Version, yaHay } from '../motor/traer';
 import { avisar, avisarFallo, enlace, ir, useAjuste, useAncho } from '../navegar';
-import { type Donde, ElegirDonde, ListaCandidatas, meter } from './Importar';
+import { cambiar, type Donde, ElegirDonde, ListaCandidatas, meter } from './Importar';
 import { Hoja } from './Hoja';
 import { VerOriginal } from './Originales';
 import { Cabecera, cuantas, Pestanas, Vacio } from './piezas';
@@ -20,7 +20,8 @@ const FuentesNavidad = lazy(() => import('./Villancicos').then((m) => ({ default
 
 export const versionDoce = (d: DeDoce, mayor = false): Version => ({
   nombre: mayor ? 'doceacordes' : `doceacordes: ${d.titulo}`,
-  pedir: () => pedir<{ content: string }>(`/api/doce/preview?id=${encodeURIComponent(d.id)}&meta=1`).then((r) => ({ texto: r.content })),
+  url: d.url, repetir: 'Bajarla otra vez',
+  pedir: (otraVez) => pedir<{ content: string }>(`/api/doce/preview?id=${encodeURIComponent(d.id)}&meta=1${otraVez ? '&force=1' : ''}`).then((r) => ({ texto: r.content })),
 });
 
 export function Traer({ lista }: { lista: string }) {
@@ -293,7 +294,9 @@ function Pegar({ letra }: { letra: string }) {
     let t = cho || conCabecera('', { title: titulo, artist: autor });
     if (tags.size) t = conTags(t, tags);
     const paths = meter([{ ...d, texto: t, empuja: d.numero !== null, original: p.texto ? original : undefined }], abrir);
-    if (!paths.length) return;
+    if (paths.length) acaba(abrir);
+  };
+  const acaba = (abrir: boolean) => {
     const quedan = varias.filter((_, k) => k !== i);
     // De un correo con varias canciones, cuando esté la última.
     const c = p.correo;
@@ -341,7 +344,7 @@ function Pegar({ letra }: { letra: string }) {
           <label><span>Título</span><input value={titulo} placeholder="Cómo se llama" onChange={(e) => setCab({ ...cab, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && listo) anade(true); }} /></label>
           <label><span>Autor</span><input value={autor} onChange={(e) => setCab({ ...cab, artist: e.target.value })} /></label>
         </div>
-        {repe && <p className="aviso-linea">Ya hay una «{repe.titulo}» en {repe.categoria.nombre}.<a className="boton" href={enlace('cancion', repe.path.replace(/^songs\//, ''))}>Verla</a></p>}
+        {repe && <p className="aviso-linea">Ya hay una «{repe.titulo}» en {repe.categoria.nombre}.<a className="boton" href={enlace('cancion', repe.path.replace(/^songs\//, ''))}>Verla</a>{p.texto.trim() && <button type="button" disabled={!!leyendo || !cho.trim()} title="Conserva su número, sus etiquetas, sus enlaces y sus repertorios" onClick={() => { if (cambiar(repe, cho, d.estado, original)) acaba(false); }}>Cambiarla por esta</button>}</p>}
         {candidatas.length > 0 && p.texto && (
           <div className="pildoras" role="group" aria-label="Versión">
             <button type="button" className="pildora" aria-pressed={!doce} onClick={() => setDoce(null)}>La pegada</button>

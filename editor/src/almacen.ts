@@ -50,7 +50,7 @@ export class ErrorServidor extends Error {
   }
 }
 /** Llama al servidor. Los errores llegan con un texto que se puede enseñar. `tope`, en segundos. */
-export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, tope?: number): Promise<T> {
+export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, tope?: number, sigue = false): Promise<T> {
   let r: Response;
   try {
     const signal = tope ? AbortSignal.timeout(tope * 1000) : undefined;
@@ -58,7 +58,7 @@ export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, 
       ? { method: metodo ?? 'GET', signal }
       : cuerpo instanceof FormData
         ? { method: metodo ?? 'POST', body: cuerpo, signal }
-        : { method: metodo ?? 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal });
+        : { method: metodo ?? 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal, keepalive: sigue });
   } catch {
     throw new ErrorServidor('No llego al servidor. Mira la conexión y prueba otra vez.', 0, {});
   }

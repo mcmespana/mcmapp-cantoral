@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { leerCatalogo, SIN_RESERVAS } from './catalogo';
-import { anadir, conCabecera, conTags, entreTonos, enTono } from './traer';
+import { leerDatos } from './cancion';
+import { anadir, conCabecera, conTags, entreTonos, enTono, reemplazar } from './traer';
 
 const cat = leerCatalogo(new Map([
   ['songs/indice.json', JSON.stringify({ entrada: { categoryTitle: 'A. Entrada', order: 1 }, navidad: { categoryTitle: 'N. Navidad', order: 2 } })],
@@ -32,4 +33,22 @@ test('una versión en otro tono se pasa al de la fuente', () => {
   expect(entreTonos('', 'G')).toBe(0);
   expect(enTono('{key: A}\n[A]Hola [F#m]tú', 'G')).toBe('{key: G}\n[G]Hola [Em]tú');
   expect(conTags('{title: Uno}\n{tag: maria}\nHola', ['maria', 'taize']).match(/\{tag: \w+\}/g)).toEqual(['{tag: maria}', '{tag: taize}']);
+});
+
+test('cambiar una que ya está: la letra es la nueva y lo suyo se queda', () => {
+  const path = 'songs/A. Entrada/07.ven.cho';
+  const cat = leerCatalogo(new Map([[path, '{title: Ven a celebrar}\n{artist: Ana}\n{key: G}\n{capo: 2}\n{tag: fiesta}\n{tag: niños}\n{meta: youtube https://youtu.be/aaaaaaaaaaa}\n{x_mcm_revisar: acordes}\n\n[G]Vieja\n']]));
+  const l = reemplazar(cat, path, '{title: VEN A CELEBRAR (Word)}\r\n{key: A}\r\n{tag: otra}\r\n\r\n[A]Nueva\r\n', 'revisar');
+  expect([...l.pon.keys()]).toEqual([path]);
+  expect(l.mueve).toEqual([]);
+  const t = l.pon.get(path) as string;
+  expect(leerDatos(t)).toMatchObject({ title: ['Ven a celebrar'], artist: ['Ana'], key: ['A'], tag: ['fiesta', 'niños'], youtube: ['https://youtu.be/aaaaaaaaaaa'] });
+  expect(leerCatalogo(new Map([[path, t]])).filas[0].estado).toBe('revisar');
+  expect(leerDatos(t).capo).toBeUndefined();
+  expect(t).toContain('[A]Nueva');
+  expect(t).not.toMatch(/Vieja|\r/);
+  // La que está en blanco no borra la que hay.
+  expect(reemplazar(cat, path, '{title: Ven}\n{meta: fuente X}\n', 'revisar').pon.size).toBe(0);
+  // Con la misma otra vez, no hay nada que cambiar.
+  expect(reemplazar(leerCatalogo(new Map([[path, t]])), path, t, 'revisar').pon.size).toBe(0);
 });
