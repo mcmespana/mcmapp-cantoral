@@ -68,5 +68,11 @@
   },
   "aclamacion": {
     "label": "Aclamación"
+  },
+  "cuaresma": {
+    "label": "Cuaresma"
+  },
+  "resurreccion": {
+    "label": "Vigilia y Domingo de Resurrección"
   }
 }
