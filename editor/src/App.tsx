@@ -1,14 +1,16 @@
 import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
-import { acompanar, deCamino, soyLaUnica, useCompaneros, usarAqui } from './companeros';
+import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
 import { tinte } from './colores';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
+import { etiquetas } from './motor/catalogo';
+import { eventos, repertorios } from './motor/repertorios';
 import { cargarFuentes } from './fuentes';
-import { abrirCancion, abrirDeFuera, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
+import { abrirCancion, abrirDeFuera, alCatalogo, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
 import { type Seccion, SECCIONES } from './secciones';
-import { mirarSesion, useSesion } from './sesion';
+import { comparteAqui, FALLOS_GOOGLE, mirarSesion, seLeOfrece, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
 import { Laminas } from './ui/Escalera';
 import { Caras } from './ui/Gente';
@@ -79,19 +81,44 @@ export function App() {
   const [fallo, setFallo] = useState('');
   const [paleta, setPaleta] = useState(false);
   const [publica, setPublica] = useState(false);
+  const [portada, setPortada] = useState(false);
 
   const { gente, propuestas, envio, otra } = useCompaneros();
   const propone = sesion.yo?.rol === 'colaborador';
 
   const abrir = async () => {
     setFallo('');
-    if (!(await soyLaUnica())) return;
+    if (!(await tomarSitio(comparteAqui(sesion)))) return;
     almacen.abrir().then((r) => {
       if (r) contar(r, null);
       // Lo que se puede traer tarda más: se va cargando mientras se trabaja.
       setTimeout(() => void cargarFuentes(), 400);
     }, (e: Error) => setFallo(e.message));
   };
+  // Al volver de vincular la cuenta de Google.
+  useEffect(() => {
+    if (sesion.estado !== 'dentro' || !location.search) return;
+    const q = new URLSearchParams(location.search);
+    const porque = FALLOS_GOOGLE[q.get('fallo') ?? ''];
+    if (q.get('hecho') === 'google') avisar('Hecho. Ya puedes entrar con tu cuenta de Google.');
+    else if (porque) avisar(porque, undefined, true);
+    else return;
+    history.replaceState(null, '', location.pathname + location.hash);
+  }, [sesion.estado]);
+  // Se trabaja en la pestaña que se mira.
+  useEffect(() => {
+    if (!otra) return;
+    let va = false;
+    const aqui = () => { if (!va && !document.hidden) { va = true; void usarAqui().then(abrir); } };
+    window.addEventListener('focus', aqui);
+    window.addEventListener('pointerdown', aqui);
+    document.addEventListener('visibilitychange', aqui);
+    return () => {
+      window.removeEventListener('focus', aqui);
+      window.removeEventListener('pointerdown', aqui);
+      document.removeEventListener('visibilitychange', aqui);
+    };
+  }, [otra]);
   const mirar = () => {
     setFallo('');
     mirarSesion().catch((e: Error) => setFallo(e.message));
@@ -191,6 +218,21 @@ export function App() {
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion, a.comparte]);
 
+  // Lo que se ve en la pestaña y en el historial del navegador.
+  useEffect(() => {
+    const nombre = !a.cargado || otra ? '' : sitio === 'cancion' ? a.cat.porPath.get(`songs/${resto}`)?.titulo
+      : sitio === 'repertorio' ? repertorios(a.cat.archivos).find((p) => p.slug === resto)?.title
+        : sitio === 'eventos' && resto.includes('/') ? `${eventos(a.cat.archivos)[resto.split('/')[0]]?.title ?? 'Evento'} ${resto.split('/')[1]}`
+          : sitio === 'etiquetas' && resto ? etiquetas(a.cat).find((e) => e.slug === resto)?.label
+            : SECCIONES[sitio as Seccion]?.nombre;
+    document.title = nombre ? `${nombre} - Cantoral` : 'Editor del cantoral';
+  }, [a.cargado, a.cat, otra, sitio, resto]);
+  useEffect(() => {
+    const f = () => { setPaleta(false); setPublica(false); };
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+
   // Las demás pantallas se traen sin prisa: la primera vez que se abren, ya están.
   useEffect(() => {
     if (!a.cargado) return;
@@ -199,10 +241,14 @@ export function App() {
   }, [a.cargado]);
 
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
-  if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
-  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
-  if (otra) return <main className="cargando"><p>Tienes el editor abierto en otra pestaña. Lo que tengas a medias está allí.</p><button type="button" className="principal" onClick={() => void usarAqui().then(abrir)}>Traerlo aquí</button></main>;
-  if (!a.cargado) return <main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>;
+  const pide = sesion.estado === 'fuera' ? 'entrar' : sesion.estado === 'dentro' && seLeOfrece(sesion.yo) ? 'mio' : '';
+  if (pide && !portada) setPortada(true);
+  // La portada se queda encima mientras el editor se abre, y se va ella sola.
+  const con = (x: ReactNode) => <>{portada && <Suspense fallback={null}><Portada sesion={sesion} pide={pide} listo={a.cargado || !!fallo || otra} cerrar={() => setPortada(false)} /></Suspense>}{x}</>;
+  if (pide) return con(null);
+  if (fallo) return con(<main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>);
+  if (otra) return con(<main className="cargando"><p>Estás en el editor en otra pestaña.</p><button type="button" className="principal">Seguir aquí</button></main>);
+  if (!a.cargado) return con(<main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>);
 
   const activo = DE[sitio] ?? sitio;
   const pantalla = (() => {
@@ -225,14 +271,14 @@ export function App() {
   const boton = (s: Seccion) => {
     const { nombre, Icono, color } = SECCIONES[s];
     return (
-      <a key={s} className="tinte" style={tinte(color)} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}>
+      <a key={s} className="tinte" style={tinte(color)} href={s === 'canciones' && sitio !== s ? alCatalogo() : enlace(s)} aria-current={activo === s ? 'page' : undefined}>
         <Icono size={21} /><span>{nombre}</span>{s === 'buzon' && propuestas > 0 && <b className="cuantos" title="Propuestas por mirar">{propuestas}</b>}
       </a>
     );
   };
   const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
   const salud = envio && <span className="con-punto"><Rocket size={21} />{(vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span>;
-  return (
+  return con(
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
         {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><Laminas /></a>}

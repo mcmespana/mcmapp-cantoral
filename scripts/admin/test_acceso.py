@@ -264,6 +264,100 @@ def test_google_con_invitacion_se_queda_el_correo():
         assert vuelve(nuevo(), "otro@example.org", ir).headers["Location"] == "/nuevo/?fallo=sin-cuenta"
 
 
+COMUN = {"nombre": "Cantoral", "usuario": "cantoral", "clave": "la de todos", "comun": True}
+
+
+def test_el_usuario_comun_solo_propone_y_lo_cuida_un_administrador():
+    with puerta() as nuevo:
+        admin = con_admin(nuevo)
+        assert admin.post("/api/acceso/usuarios", json={**COMUN, "clave": ""}).status_code == 400
+        u = admin.post("/api/acceso/usuarios", json={**COMUN, "rol": "admin", "correo": "x@example.org"}).get_json()["usuario"]
+        assert (u["rol"], u["correo"], u["comun"]) == ("colaborador", "", True)
+        assert admin.post("/api/acceso/usuarios", json={**COMUN, "usuario": "otro"}).status_code == 409  # uno solo
+        assert admin.put("/api/acceso/usuarios/cantoral", json={"rol": "editor"}).status_code == 409
+        assert admin.put("/api/acceso/usuarios/cantoral", json={"correo": "x@example.org"}).status_code == 409
+        assert admin.post("/api/acceso/usuarios/cantoral/invitacion").status_code == 409
+        c = nuevo()
+        assert entra(c, "cantoral", "la de todos").status_code == 200
+        assert c.post("/api/acceso/clave", json={"actual": "la de todos", "nueva": "ahora es mía"}).status_code == 403
+        assert c.get("/api/acceso/usuarios").status_code == 403
+        assert c.post("/api/acceso/usuarios", json={"nombre": "Yo", "clave": CLAVE}).status_code == 403
+        # al cambiarle la contraseña salen todos los que estaban con ella
+        assert admin.put("/api/acceso/usuarios/cantoral", json={"clave": "otra de todos"}).status_code == 200
+        assert c.get("/api/acceso").get_json()["yo"] is None
+
+
+def test_del_comun_a_uno_propio():
+    with puerta() as nuevo:
+        admin = con_admin(nuevo)
+        admin.post("/api/acceso/usuarios", json=COMUN)
+        assert nuevo().post("/api/acceso/mio", json={"nombre": "Leo", "clave": CLAVE}).status_code == 401
+        assert admin.post("/api/acceso/mio", json={"nombre": "Leo", "clave": CLAVE}).status_code == 403
+        c = nuevo()
+        entra(c, "cantoral", "la de todos")
+        assert c.post("/api/acceso/mio", json={"nombre": "Leo", "clave": "corta"}).status_code == 400
+        assert c.post("/api/acceso/mio", json={"nombre": "Ana Ruiz", "clave": CLAVE}).status_code == 409
+        yo = c.post("/api/acceso/mio", json={"nombre": "Leo", "clave": CLAVE, "rol": "admin"}).get_json()["yo"]
+        assert (yo["usuario"], yo["rol"], yo["comun"], yo["nueva"]) == ("leo", "colaborador", False, True)
+        assert c.get("/api/acceso").get_json()["yo"]["usuario"] == "leo"
+        assert c.post("/api/acceso/mio", json={"nombre": "Otra", "clave": CLAVE}).status_code == 403
+        assert entra(nuevo(), "leo").status_code == 200
+        # al darle permiso para editar deja de ser nueva
+        assert admin.put("/api/acceso/usuarios/leo", json={"rol": "editor"}).get_json()["usuario"]["nueva"] is False
+
+
+def test_las_cuentas_propias_tienen_tope():
+    antes, acceso.PROPIAS_AL_DIA = acceso.PROPIAS_AL_DIA, 2
+    try:
+        with puerta() as nuevo:
+            con_admin(nuevo).post("/api/acceso/usuarios", json=COMUN)
+            for nombre, codigo in (("Uno", 200), ("Dos", 200), ("Tres", 429)):
+                c = nuevo()
+                entra(c, "cantoral", "la de todos")
+                assert c.post("/api/acceso/mio", json={"nombre": nombre, "clave": CLAVE}).status_code == codigo
+    finally:
+        acceso.PROPIAS_AL_DIA = antes
+
+
+def test_del_comun_a_google():
+    with puerta() as nuevo:
+        admin = con_admin(nuevo)
+        con_google(admin)
+        admin.post("/api/acceso/usuarios", json=COMUN)
+
+        def con(correo, nombre=""):
+            c = nuevo()
+            entra(c, "cantoral", "la de todos")
+            assert vuelve(c, correo, "/api/acceso/google/ir?" + urllib.parse.urlencode({"nombre": nombre})).headers["Location"] == "/nuevo/"
+            return c.get("/api/acceso").get_json()["yo"]
+
+        yo = con("leo.gil@example.org", "Leo")
+        assert (yo["usuario"], yo["nombre"], yo["correo"], yo["rol"]) == ("leo", "Leo", "leo.gil@example.org", "colaborador")
+        assert con("otro@example.org", "Leo")["usuario"] == "leo2"
+        assert con("mar.sol@example.org")["usuario"] == "mar.sol"
+        assert con("ana@example.org", "Leo")["usuario"] == "ana.ruiz"  # ya tenía cuenta: la suya
+
+
+def test_vincular_google_a_mi_cuenta():
+    with puerta() as nuevo:
+        admin = con_admin(nuevo)
+        con_google(admin)
+        admin.post("/api/acceso/usuarios", json=COMUN)
+        admin.post("/api/acceso/usuarios", json={"nombre": "Luis", "clave": CLAVE})
+        ir = "/api/acceso/google/ir?enlaza=1"
+        c = nuevo()
+        entra(c, "luis")
+        assert vuelve(c, "ana@example.org", ir).headers["Location"] == "/nuevo/?fallo=otra-cuenta"
+        assert vuelve(c, "luis@example.org", ir).headers["Location"] == "/nuevo/?hecho=google"
+        assert c.get("/api/acceso").get_json()["yo"]["correo"] == "luis@example.org"
+        d = nuevo()
+        vuelve(d, "luis@example.org")
+        assert d.get("/api/acceso").get_json()["yo"]["usuario"] == "luis"
+        comun = nuevo()
+        entra(comun, "cantoral", "la de todos")
+        assert vuelve(comun, "x@example.org", ir).headers["Location"] == "/nuevo/?fallo=google"
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

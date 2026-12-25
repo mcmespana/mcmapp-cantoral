@@ -93,33 +93,3 @@ export function abrirVideo(caja: HTMLElement, id: string, desde: number, al: { l
     caja.replaceChildren();
   };
 }
-
-// ── Oír un acorde ──
-
-let ctx: AudioContext | null = null;
-export function sonar(midi: number[]) {
-  if (!midi.length) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume();
-  const t = ctx.currentTime + 0.01;
-  const salida = ctx.createGain();
-  salida.gain.value = 0.5 / Math.sqrt(midi.length);
-  const filtro = ctx.createBiquadFilter();
-  filtro.type = 'lowpass';
-  filtro.frequency.value = 2200;
-  salida.connect(filtro).connect(ctx.destination);
-  midi.forEach((n, i) => {
-    const c = ctx as AudioContext;
-    const o = c.createOscillator();
-    const g = c.createGain();
-    const en = t + i * 0.022;
-    o.type = 'triangle';
-    o.frequency.value = 440 * 2 ** ((n - 69) / 12);
-    g.gain.setValueAtTime(0, en);
-    g.gain.linearRampToValueAtTime(0.6, en + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, en + 1.5);
-    o.connect(g).connect(salida);
-    o.start(en);
-    o.stop(en + 1.6);
-  });
-}

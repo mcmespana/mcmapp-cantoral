@@ -40,6 +40,18 @@ export function buscable(f: Fila) {
   return b;
 }
 
+// ── En la dirección ──
+const VALE = {
+  estado: ['cualquiera', 'lista', 'revisar', 'acordes'], medio: ['sin-video', 'sin-audio', 'sin-nada', 'con-algo', 'partitura'], orden: ['numeros', 'titulo', 'autor'], solo: ['cambios', 'mano'],
+} as const;
+export function filtroDe(con: Record<string, string | undefined>): Filtro {
+  const uno = <K extends keyof typeof VALE>(k: K, v?: string) => ((VALE[k] as readonly string[]).includes(v ?? '') ? v : SIN_FILTRO[k]) as Filtro[K];
+  return { busca: con.busca ?? '', letra: con.categoria ?? '', estado: uno('estado', con.estado), medio: uno('medio', con.enlaces), tag: con.etiqueta ?? '', orden: uno('orden', con.orden), baja: con.reves === 'si', solo: uno('solo', con.solo) };
+}
+export const conDe = (f: Filtro): Record<string, string | undefined> => ({
+  busca: f.busca || undefined, categoria: f.letra || undefined, estado: f.estado || undefined, enlaces: f.medio || undefined, etiqueta: f.tag || undefined, orden: f.orden === 'numero' ? undefined : f.orden, reves: f.baja ? 'si' : undefined, solo: f.solo || undefined,
+});
+
 const video = (f: Fila) => f.medios.video || f.medios.youtube > 0;
 const algo = (f: Fila) => video(f) || f.medios.audio + f.medios.spotify + f.medios.drive + f.medios.otro > 0 || buscable(f).partitura;
 export const MEDIOS: Record<Exclude<Medio, ''>, [string, (f: Fila) => boolean]> = {

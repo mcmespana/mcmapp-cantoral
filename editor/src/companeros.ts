@@ -5,7 +5,7 @@
  * escondida o sin tocar nada, se calla.
  */
 import { useSyncExternalStore } from 'react';
-import { almacen, type Envio, type Novedades, pedir, type Ultima } from './almacen';
+import { almacen, type Envio, huecosConAlgo, type Novedades, pedir, type Ultima } from './almacen';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
 
@@ -24,7 +24,7 @@ interface Estado {
   propuestas: number;
   /** Lo último publicado, de camino a las apps. */
   envio: Envio | null;
-  /** El editor está abierto en otra pestaña, y es ella la que guarda. */
+  /** Lo está usando otra pestaña, y es ella la que guarda. */
   otra: boolean;
 }
 
@@ -129,11 +129,41 @@ export function acompanar(f: typeof alLlegar): () => void {
   };
 }
 
-// ── Una sola pestaña guarda: dos con lo mismo a medias se pisarían ──
+// ── Varias pestañas ──
+// Si se comparte, cada una es como otra persona: tiene su sitio para lo que aún
+// no ha llegado al servidor. Si no, guarda una sola, la que se está mirando:
+// dos con lo mismo a medias se pisarían.
 
 const CERROJO = 'cantoral-mesa';
 const canal = 'BroadcastChannel' in globalThis ? new BroadcastChannel(CERROJO) : null;
 let soltar: (() => void) | null = null;
+
+let conHueco = false;
+/** Se queda con un sitio mientras la pestaña siga abierta. */
+const pillar = (hueco: string, espera: number) => new Promise<boolean>((listo) => {
+  navigator.locks.request(`cantoral-trabajo:${hueco}`, espera ? { signal: AbortSignal.timeout(espera) } : { ifAvailable: true }, (c) => {
+    listo(!!c);
+    return c ? new Promise<void>(() => {}) : undefined;
+  }).catch(() => listo(false));
+});
+async function cogerHueco() {
+  if (conHueco) return;
+  conHueco = true;
+  // Al recargar sigue con el suyo. Una pestaña duplicada llega con el de la otra, que está cogido.
+  const mio = sessionStorage.getItem('pestana');
+  const llenos = huecosConAlgo();
+  const posibles = [...(mio !== null && llenos.includes(mio) ? [mio] : []), ...llenos.filter((h) => h !== mio), ...(mio !== null && !llenos.includes(mio) ? [mio] : [])];
+  let hueco = YO;
+  for (const h of posibles) {
+    // La página de antes puede tardar un momento en soltarlo.
+    if (await pillar(h, h === mio ? 300 : 0)) { hueco = h; break; }
+  }
+  if (hueco === YO) await pillar(YO, 0);
+  sessionStorage.setItem('pestana', hueco);
+  almacen.hueco = hueco;
+}
+// Lo que se guarda en una se ve en las demás sin esperar.
+almacen.alGuardar = () => canal?.postMessage('guardado');
 
 function coger(quitar: boolean): Promise<boolean> {
   return new Promise((listo) => {
@@ -152,28 +182,33 @@ function ceder() {
   pon({ otra: true, gente: [] });
 }
 canal?.addEventListener('message', (e) => {
+  if (e.data === 'guardado' && almacen.comparte) void latir();
   if (e.data === 'cede' && soltar) {
     ceder();
     canal.postMessage('cedido');
   }
 });
 
-/** ¿Es esta la pestaña que guarda? Sin cerrojos en el navegador, se da por buena. */
-export async function soyLaUnica(): Promise<boolean> {
-  if (!navigator.locks || soltar) return true;
-  const mia = await coger(false);
-  pon({ otra: !mia });
-  return mia;
+/** ¿Se puede trabajar en esta pestaña? Sin cerrojos en el navegador, se da por bueno. */
+export async function tomarSitio(comparte: boolean): Promise<boolean> {
+  if (!navigator.locks) return true;
+  if (comparte) {
+    await cogerHueco();
+    return true;
+  }
+  if (soltar || await coger(false)) pon({ otra: false });
+  // Abierta por detrás no le quita el sitio a la que se está usando.
+  else if (document.hidden) pon({ otra: true });
+  else await usarAqui();
+  return !estado.otra;
 }
 /** Trae aquí lo que hubiera a medias en la otra. */
 export async function usarAqui(): Promise<void> {
   await new Promise<void>((r) => {
-    const t = setTimeout(r, 1200);
-    canal?.addEventListener('message', (e) => {
-      if (e.data !== 'cedido') return;
-      clearTimeout(t);
-      r();
-    });
+    const fin = () => { clearTimeout(t); canal?.removeEventListener('message', oye); r(); };
+    const oye = (e: MessageEvent) => { if (e.data === 'cedido') fin(); };
+    const t = setTimeout(fin, 1200);
+    canal?.addEventListener('message', oye);
     canal?.postMessage('cede');
   });
   await coger(true);

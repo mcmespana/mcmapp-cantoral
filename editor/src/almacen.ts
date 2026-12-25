@@ -104,15 +104,27 @@ export interface Novedades {
   propuestas?: string[];
 }
 
+/** Dónde guarda cada pestaña lo que aún no está en el servidor. */
+export const claveTrabajo = (hueco: string) => (hueco ? `trabajo:${hueco}` : 'trabajo');
+/** Los sitios que tienen algo dentro. */
+export function huecosConAlgo(): string[] {
+  try {
+    return Object.keys(localStorage).flatMap((k) => (k === `${CLAVE}trabajo` ? [''] : k.startsWith(`${CLAVE}trabajo:`) ? [k.slice(CLAVE.length + 8)] : []));
+  } catch {
+    return [];
+  }
+}
 interface Guardado {
   pend: Cambio[];
   choques: [string, Choque][];
   propuestas: string[];
+  /** Lo que iba de camino al servidor: puede que llegara y no se supiera. */
+  enviado?: [string, string][];
 }
 /** Lo que había a medias en este navegador, también como se guardaba antes. */
-function aMedias(): Guardado {
-  const g = JSON.parse(leer('trabajo') ?? 'null') as (Guardado & { cambios?: Record<string, [string | null, string | null]>; movidas?: [string, string][] }) | null;
-  if (!g?.cambios) return { pend: g?.pend ?? [], choques: g?.choques ?? [], propuestas: g?.propuestas ?? [] };
+function aMedias(k: string): Guardado {
+  const g = JSON.parse(leer(k) ?? 'null') as (Guardado & { cambios?: Record<string, [string | null, string | null]>; movidas?: [string, string][] }) | null;
+  if (!g?.cambios) return { pend: g?.pend ?? [], choques: g?.choques ?? [], propuestas: g?.propuestas ?? [], enviado: g?.enviado };
   const de = new Map(g.movidas);
   const origenes = new Set(de.values());
   const pend: Cambio[] = [];
@@ -176,6 +188,8 @@ export class Almacen {
   /** La versión publicada de la que se parte. */
   foto = '';
   cargado = false;
+  /** El sitio de esta pestaña en el navegador. */
+  hueco = '';
   sinSitio = false;
   publicando = false;
   /** Para no hacer caso a una respuesta más vieja que lo último que se sabe. */
@@ -272,8 +286,11 @@ export class Almacen {
 
   /** Pone otra base debajo de lo mío. */
   private asentar(base: Map<string, string>, vivas: Movidas = new Map()): Replantado {
-    const g: Guardado = this.cargado ? this.aGuardar() : aMedias();
-    const r = replantar(base, g.pend, new Map(g.choques), this.cargado ? this.base : undefined);
+    const g: Guardado = this.cargado ? this.aGuardar() : aMedias(claveTrabajo(this.hueco));
+    // Si llegó, lo mío parte de ahí: no es que otra persona haya cambiado lo mismo.
+    const enviado = new Map(g.enviado);
+    const pend = g.pend.map((c): Cambio => (enviado.has(c.path) && base.get(c.path) === enviado.get(c.path) ? { path: c.path, antes: enviado.get(c.path) as string, despues: c.despues } : c));
+    const r = replantar(base, pend, new Map(g.choques), this.cargado ? this.base : undefined);
     const antes = this.actual;
     this.base = base;
     this.vivas = vivas;
@@ -316,6 +333,7 @@ export class Almacen {
         return c ? [[path, c]] : [];
       }),
       propuestas: pend.length || this.comparte ? [...this.propuestas] : [],
+      ...(v && { enviado: pend.flatMap(({ path }): [string, string][] => { const t = this.base.get(path); return t === undefined ? [] : [[path, t]]; }) }),
     };
   }
   persistir = () => {
@@ -323,7 +341,7 @@ export class Almacen {
     // Sin abrir no hay nada que guardar, y se borraría lo que hubiera.
     if (!this.cargado) return;
     const g = this.aGuardar();
-    const sinSitio = !guardar('trabajo', g.pend.length ? JSON.stringify(g) : null);
+    const sinSitio = !guardar(claveTrabajo(this.hueco), g.pend.length ? JSON.stringify(g) : null);
     if (sinSitio !== this.sinSitio) {
       this.sinSitio = sinSitio;
       this.repinta();
@@ -658,6 +676,7 @@ export class Almacen {
         for (const c of g.pon) this.borradores.set(claveDe(c), { ...c, quienes: r.quienes[claveDe(c)] ?? [] });
         this.propuestasAlli = propuestas;
         this.guardado = this.algoMio() ? 'guardando' : 'si';
+        this.alGuardar();
         this.porque = '';
         this.avisa();
         if (!todo && !g.decide.size) return;
@@ -678,6 +697,7 @@ export class Almacen {
       }
     }
   }
+  alGuardar: () => void = () => {};
   /** Ha llegado algo de otra persona al ir a guardar. */
   alJuntar: (r: Replantado) => void = () => {};
 

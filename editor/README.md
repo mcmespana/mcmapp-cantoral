@@ -24,6 +24,12 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 ⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
 
+## Direcciones y pestañas
+
+Todo lo que se ve tiene su dirección: `#/sitio/lo-que-sea?filtro=esto` (`navegar.ts`). Lo que una pantalla enseña según se elige (filtros, búsqueda, qué está abierto) va en la dirección con `useEnRuta` o `ponerCon`, no en un `useState`: elegir deja un paso atrás, teclear no. `#/abrir/<categoría>/<fichero>` es el enlace fijo de las apps y no se cambia.
+
+Con base de datos se puede tener el editor en varias pestañas: cada una guarda lo suyo aparte (`companeros.ts`, `trabajo:<pestaña>`) y se ven los cambios unas a otras. Sin ella, o proponiendo, trabaja solo la que se está mirando.
+
 ## Dónde está cada cosa
 
 | Qué | Dónde |
@@ -36,7 +42,7 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | El color de cada categoría y de cada evento | `src/colores.ts` |
 | Quién más está, juntar lo de dos personas y las propuestas | `src/companeros.ts`, `src/motor/juntar.ts`, `src/propuestas.ts` |
 | El correo del Buzón | `src/ui/Correos.tsx`; en el servidor, `scripts/admin/correo.py` |
-| La portada de entrada | `src/ui/portada/` |
+| La portada de entrada: el sonido del xilófono en `sonido.ts` y cómo se mueve en `baile.ts` | `src/ui/portada/` |
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
 | Oír lo escrito con guitarra | Qué suena y cuándo, `src/motor/guitarra.ts`; el sonido, `src/ui/escucha/guitarra.ts` |
 | Poner una progresión clic a clic | `src/motor/fila.ts` y `src/ui/VistaAcordes.tsx` |

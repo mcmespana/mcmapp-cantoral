@@ -17,6 +17,10 @@ export interface Usuario {
   ultimo: number | null;
   /** Está en la configuración del servidor: desde aquí no se toca. */
   deServidor: boolean;
+  /** El que se reparte: es de todos, y a quien entra con él se le ofrece crearse el suyo. */
+  comun: boolean;
+  /** Se ha creado su cuenta hace poco, y solo propone. */
+  nueva: boolean;
 }
 export interface Sesion {
   estado: 'mirando' | 'fuera' | 'dentro';
@@ -24,10 +28,12 @@ export interface Sesion {
   abierto: boolean;
   prueba: boolean;
   google: boolean;
+  /** Guarda en una base de datos. */
+  base: boolean;
   yo: Usuario | null;
 }
 
-let sesion: Sesion = { estado: 'mirando', abierto: false, prueba: false, google: false, yo: null };
+let sesion: Sesion = { estado: 'mirando', abierto: false, prueba: false, google: false, base: false, yo: null };
 const oyentes = new Set<() => void>();
 function pon(x: Partial<Sesion>) {
   sesion = { ...sesion, ...x };
@@ -39,11 +45,22 @@ export const useSesion = () => useSyncExternalStore((f) => {
 }, () => sesion);
 export const mandaAqui = (s: Sesion) => s.abierto || s.yo?.rol === 'admin';
 
+/** Lo que toca se guarda solo en el servidor, y lo ven los demás: caben varias pestañas. */
+export const comparteAqui = (s: Sesion) => s.base && !s.prueba && s.yo?.rol !== 'colaborador';
+
+/** Con lo que vuelve el servidor en `?fallo=`. */
+export const FALLOS_GOOGLE: Record<string, string> = {
+  'sin-cuenta': 'Ese correo no tiene acceso. Pídeselo a quien lleve el cantoral.',
+  'otra-cuenta': 'Con esa cuenta de Google ya entra otra persona.',
+  google: 'Google no ha contestado bien. Prueba otra vez.',
+  cancelado: 'Has cerrado la ventana de Google.',
+};
+
 const VISTA = 'portada-vista';
 
 export async function mirarSesion(): Promise<void> {
   const r = await pedir<Omit<Sesion, 'estado'>>('/api/acceso').catch((e: ErrorServidor) => {
-    if (e.codigo === 404) return { abierto: true, prueba: false, google: false, yo: null };
+    if (e.codigo === 404) return { abierto: true, prueba: false, google: false, base: false, yo: null };
     throw e;
   });
   const pasa = r.prueba ? !new URLSearchParams(location.search).has('portada') && sessionStorage.getItem(VISTA) : r.abierto || r.yo;
@@ -60,22 +77,30 @@ export const pasar = (yo: Usuario | null) => {
 };
 export const entrar = (usuario: string, clave: string) => pedir<{ yo: Usuario }>('/api/acceso/entrar', { usuario, clave }).then((r) => r.yo);
 export const estrenar = (codigo: string, clave: string) => pedir<{ yo: Usuario }>('/api/acceso/estrenar', { codigo, clave }).then((r) => r.yo);
+/** Del usuario de todos a uno propio. Lo que hubiera a medias se queda en este navegador. */
+export const crearElMio = (nombre: string, clave: string) => pedir<{ yo: Usuario }>('/api/acceso/mio', { nombre, clave }).then((r) => r.yo);
+const LUEGO = 'el-mio-luego';
+/** Se le ofrece una vez cada vez que entra. */
+export const seLeOfrece = (yo: Usuario | null) => !!yo?.comun && !sessionStorage.getItem(LUEGO);
+export const ahoraNo = () => { sessionStorage.setItem(LUEGO, '1'); pon({}); };
+export const ofrecer = () => { sessionStorage.removeItem(LUEGO); pon({}); };
 export async function salir() {
   if (sesion.prueba) sessionStorage.removeItem(VISTA);
   else await pedir('/api/acceso/salir', {});
+  sessionStorage.removeItem(LUEGO);
   pon({ estado: 'fuera', yo: null });
 }
 
 // ── El gestor ──
 
-export interface Alta { nombre: string; usuario: string; correo: string; rol: Rol; clave?: string }
+export interface Alta { nombre: string; usuario: string; correo: string; rol: Rol; clave?: string; comun?: boolean }
 export const enlaceInvitacion = (codigo: string) => `${location.origin}${location.pathname}#/invitacion/${encodeURIComponent(codigo)}`;
 export const vueltaDeGoogle = () => `${location.origin}/api/acceso/google/vuelta`;
 
 /** En la prueba pública no hay dónde guardar: los usuarios son de este rato. */
 const deMentira: Usuario[] = [
-  { id: 'ana', usuario: 'ana', nombre: 'Ana', correo: 'ana@example.org', rol: 'admin', clave: true, activo: true, ultimo: Date.now() / 1000 - 7200, deServidor: false },
-  { id: 'coro', usuario: 'coro', nombre: 'Coro de los domingos', correo: '', rol: 'editor', clave: false, activo: true, ultimo: null, deServidor: false },
+  { id: 'ana', usuario: 'ana', nombre: 'Ana', correo: 'ana@example.org', rol: 'admin', clave: true, activo: true, ultimo: Date.now() / 1000 - 7200, deServidor: false, comun: false, nueva: false },
+  { id: 'coro', usuario: 'coro', nombre: 'Coro de los domingos', correo: '', rol: 'editor', clave: false, activo: true, ultimo: null, deServidor: false, comun: false, nueva: false },
 ];
 let googleDeMentira = '';
 
@@ -90,7 +115,7 @@ export async function darAcceso(x: Alta): Promise<{ usuario: Usuario; codigo: st
     return r;
   }
   if (deMentira.some((u) => u.id === x.usuario)) throw new ErrorServidor(`Ya hay alguien con el usuario «${x.usuario}».`, 409, {});
-  const usuario: Usuario = { ...x, id: x.usuario, clave: !!x.clave, activo: true, ultimo: null, deServidor: false };
+  const usuario: Usuario = { ...x, id: x.usuario, clave: !!x.clave, activo: true, ultimo: null, deServidor: false, comun: !!x.comun, nueva: false };
   deMentira.push(usuario);
   return { usuario, codigo: x.clave ? '' : 'de-prueba' };
 }
