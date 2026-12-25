@@ -5,7 +5,7 @@
  * escondida o sin tocar nada, se calla.
  */
 import { useSyncExternalStore } from 'react';
-import { almacen, type Envio, huecosConAlgo, type Novedades, pedir, type Ultima } from './almacen';
+import { almacen, type Envio, huecosConAlgo, type Novedades, pedir, red, type Ultima } from './almacen';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
 
@@ -115,6 +115,10 @@ export function acompanar(f: typeof alLlegar): () => void {
   const adios = () => { if (almacen.modo === 'servidor') navigator.sendBeacon('/api/editor/adios', YO); };
   addEventListener('pointerdown', toca);
   addEventListener('keydown', toca);
+  const vuelveRed = () => { almacen.guardarYa(); void latir(); };
+  const cortan = () => red.pon(true);
+  addEventListener('online', vuelveRed);
+  addEventListener('offline', cortan);
   addEventListener('hashchange', latir);
   addEventListener('pagehide', adios);
   document.addEventListener('visibilitychange', vuelve);
@@ -123,6 +127,8 @@ export function acompanar(f: typeof alLlegar): () => void {
     clearTimeout(reloj);
     removeEventListener('pointerdown', toca);
     removeEventListener('keydown', toca);
+    removeEventListener('online', vuelveRed);
+    removeEventListener('offline', cortan);
     removeEventListener('hashchange', latir);
     removeEventListener('pagehide', adios);
     document.removeEventListener('visibilitychange', vuelve);

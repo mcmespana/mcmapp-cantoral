@@ -770,7 +770,8 @@ button, .boton { border-radius: 22px; padding-inline: 15px; } select, input, tex
 }
 
 /* Lo que se guarda solo, y lo publicado de camino a las apps */
-.guardado { color: var(--tenue); font-size: 14px; padding: 0 6px; white-space: nowrap; min-width: 88px; text-align: right; } .guardado.no { color: var(--malo); font-weight: 600; }
+.guardado { color: var(--tenue); font-size: 14px; padding: 0 6px; white-space: nowrap; min-width: 88px; text-align: right; } .guardado.no { color: var(--malo); font-weight: 600; } .guardado.sin-red { color: var(--texto2); font-weight: 600; }
+.carril .version-nueva { background: var(--acento-suave); color: var(--acento-hondo); }
 .con-punto i.mal { background: var(--malo); } .con-punto i.va { background: var(--bueno); animation: late 1.4s ease-in-out infinite; } @keyframes late { 50% { opacity: .25; } }
 .va { flex: none; display: grid; place-items: center; width: 40px; min-height: 44px; cursor: pointer; } 
 .como-va { margin-bottom: 10px; font-size: 15px; } .como-va span { color: var(--texto2); margin-left: 6px; } .como-va .dice-mal { color: var(--malo); }

@@ -1,6 +1,7 @@
 /** Quién ha entrado, y todo lo que se le pide al servidor sobre usuarios. */
 import { useSyncExternalStore } from 'react';
-import { ErrorServidor, pedir, recordar } from './almacen';
+import { almacen, ErrorServidor, pedir, recordar } from './almacen';
+import { borrarCopia, guardarQuien, leerQuien } from './copia';
 
 /** Quien colabora propone cambios, y los publica quien edita. */
 export type Rol = 'admin' | 'editor' | 'colaborador';
@@ -59,21 +60,37 @@ export const FALLOS_GOOGLE: Record<string, string> = {
 const VISTA = 'portada-vista';
 
 export async function mirarSesion(): Promise<void> {
-  const r = await pedir<Omit<Sesion, 'estado'>>('/api/acceso').catch((e: ErrorServidor) => {
+  const r = await pedir<Omit<Sesion, 'estado'>>('/api/acceso', undefined, undefined, 30).catch(async (e: ErrorServidor) => {
+    // Sin conexión, quien estaba dentro sigue dentro: al volver, el servidor dirá si aún vale.
+    const antes = e.codigo === 0 ? await leerQuien<Omit<Sesion, 'estado'>>() : undefined;
+    if (antes) return antes;
     if (e.codigo === 404) return { abierto: true, prueba: false, google: false, base: false, yo: null };
     throw e;
   });
   const pasa = r.prueba ? !new URLSearchParams(location.search).has('portada') && sessionStorage.getItem(VISTA) : r.abierto || r.yo;
+  if (pasa) void guardarQuien(r);
+  else olvidar();
   pon({ ...r, estado: pasa ? 'dentro' : 'fuera' });
 }
+/** Lo guardado para trabajar sin conexión es de quien está dentro. */
+function olvidar() {
+  almacen.sinCopia();
+  void borrarCopia();
+}
 /** El servidor ha dicho que la sesión ya no vale. */
-export const quedarseFuera = () => { if (sesion.estado === 'dentro') pon({ estado: 'fuera', yo: null }); };
+export const quedarseFuera = () => {
+  if (sesion.estado !== 'dentro') return;
+  olvidar();
+  pon({ estado: 'fuera', yo: null });
+};
 window.addEventListener('sin-sesion', quedarseFuera);
 
 /** Cierra la portada. Se llama cuando su animación ha acabado. */
 export const pasar = (yo: Usuario | null) => {
   if (sesion.prueba) sessionStorage.setItem(VISTA, '1');
   pon({ estado: 'dentro', yo });
+  const { estado: _, ...r } = sesion;
+  void guardarQuien(r);
 };
 export const entrar = (usuario: string, clave: string) => pedir<{ yo: Usuario }>('/api/acceso/entrar', { usuario, clave }).then((r) => r.yo);
 export const estrenar = (codigo: string, clave: string) => pedir<{ yo: Usuario }>('/api/acceso/estrenar', { codigo, clave }).then((r) => r.yo);
@@ -88,6 +105,7 @@ export async function salir() {
   if (sesion.prueba) sessionStorage.removeItem(VISTA);
   else await pedir('/api/acceso/salir', {});
   sessionStorage.removeItem(LUEGO);
+  olvidar();
   pon({ estado: 'fuera', yo: null });
 }
 

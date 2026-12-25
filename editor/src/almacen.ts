@@ -15,6 +15,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { type Catalogo, leerCatalogo, type Lote, lote, slugDe } from './motor/catalogo';
+import { type Copia, guardarCopia, leerCopia } from './copia';
 import { type Cambio, type Choque, type Eleccion, elegir, juntar, type Replantado, replantar, trozos } from './motor/juntar';
 
 const CLAVE = 'cantoral:';
@@ -49,6 +50,16 @@ export class ErrorServidor extends Error {
     super(mensaje);
   }
 }
+/** Si la última vez que se llamó al servidor no se llegó a él. */
+export const red = {
+  cortada: false,
+  alCambiar: () => {},
+  pon(cortada: boolean) {
+    if (cortada === red.cortada) return;
+    red.cortada = cortada;
+    red.alCambiar();
+  },
+};
 /** Llama al servidor. Los errores llegan con un texto que se puede enseñar. `tope`, en segundos. */
 export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, tope?: number, sigue = false): Promise<T> {
   let r: Response;
@@ -59,9 +70,12 @@ export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, 
       : cuerpo instanceof FormData
         ? { method: metodo ?? 'POST', body: cuerpo, signal }
         : { method: metodo ?? 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal, keepalive: sigue });
-  } catch {
+  } catch (e) {
+    // Que algo tarde demasiado no quiere decir que no haya conexión.
+    if ((e as Error).name !== 'TimeoutError' || !navigator.onLine) red.pon(true);
     throw new ErrorServidor('No llego al servidor. Mira la conexión y prueba otra vez.', 0, {});
   }
+  red.pon(false);
   const j = await r.json().catch(() => null);
   if (r.status === 401 && j?.entrar) window.dispatchEvent(new Event('sin-sesion'));
   if (!r.ok || !j) throw new ErrorServidor((j?.error as string) || `El servidor ha fallado (${r.status}).`, r.status, j ?? {});
@@ -210,6 +224,9 @@ export class Almacen {
   private vuelo: { base: Map<string, string>; vivas: Movidas; movidas: Movidas } | null = null;
   private fila: Promise<unknown> = Promise.resolve();
   private relojGuardar: ReturnType<typeof setTimeout> | undefined;
+  private relojCopia: ReturnType<typeof setTimeout> | undefined;
+  /** Se ha abierto sin conexión, con la copia de este día. En milisegundos. */
+  deCopia: number | null = null;
   /** Desde cuándo hay algo sin guardar. */
   private espera = 0;
   choques = new Map<string, Choque>();
@@ -250,7 +267,7 @@ export class Almacen {
     for (const [p, t] of this.actual) if (this.base.get(p) !== t) return true;
     return false;
   }
-  private repinta() {
+  repinta() {
     this.vuelta++;
     for (const f of this.oyentes) f();
   }
@@ -542,7 +559,17 @@ export class Almacen {
   }
   private async leerTodo(): Promise<Replantado | null> {
     const vez = ++this.vez;
-    const r = await pedir<{ modo: 'servidor' | 'prueba'; nube?: boolean; ia: boolean; comparte?: boolean; foto: string; archivos: Record<string, string> }>('/api/editor/estado');
+    let r: { modo: 'servidor' | 'prueba'; nube?: boolean; ia: boolean; comparte?: boolean; foto: string; archivos: Record<string, string> };
+    try {
+      r = await pedir('/api/editor/estado');
+    } catch (e) {
+      // Con el cantoral ya abierto, se sigue con lo que hay.
+      const c = !this.cargado && e instanceof ErrorServidor && e.codigo === 0 ? await leerCopia() : undefined;
+      if (!c) throw e;
+      if (vez !== this.vez) return null;
+      this.deCopia = c.cuando;
+      r = { ...c, ...c.todo } as typeof r;
+    }
     if (vez !== this.vez) return null;
     this.modo = r.modo;
     this.nube = !!r.nube;
@@ -550,9 +577,38 @@ export class Almacen {
     this.comparte = !!r.comparte;
     if (!this.comparte) {
       this.foto = r.foto;
-      return this.cargar(r.archivos);
+      const j = this.cargar(r.archivos);
+      this.copiarPronto();
+      return j;
     }
     return this.recibir(r as unknown as Novedades, true);
+  }
+
+  // ── La copia para abrir sin conexión (`copia.ts`) ──
+
+  /** Lo que se sabe del servidor, como lo mandaría él entero. */
+  retrato(): Novedades {
+    return {
+      foto: this.foto, rev: this.rev, archivos: Object.fromEntries(this.publicado), propuestas: [...this.propuestasAlli],
+      borradores: [...this.borradores].map(([clave, b]) => ({ clave, path: b.path, de: b.de ?? null, antes: b.antes, texto: b.despues, quienes: b.quienes })),
+    };
+  }
+  private copiarPronto() {
+    // La copia que se acaba de abrir no es noticia, ni se le cambia la fecha.
+    if (red.cortada) return;
+    clearTimeout(this.relojCopia);
+    this.relojCopia = setTimeout(this.copiar, 3000);
+  }
+  copiar = () => {
+    if (this.relojCopia === undefined || !this.cargado) return;
+    clearTimeout(this.relojCopia);
+    this.relojCopia = undefined;
+    void guardarCopia({ cuando: Date.now(), modo: this.modo, nube: this.nube, ia: this.ia, comparte: this.comparte, todo: this.retrato() } satisfies Copia);
+  };
+  /** Al salir de la cuenta no se queda nada por copiar. */
+  sinCopia() {
+    clearTimeout(this.relojCopia);
+    this.relojCopia = undefined;
   }
 
   /** Una detrás de otra, para que `foto` y `rev` sean siempre las de verdad. */
@@ -598,6 +654,7 @@ export class Almacen {
       this.propuestas = new Set([...n.propuestas.filter((p) => !quitadas.includes(p)), ...mias]);
       this.propuestasAlli = n.propuestas;
     }
+    this.copiarPronto();
     return r;
   }
 
@@ -678,6 +735,7 @@ export class Almacen {
         this.guardado = this.algoMio() ? 'guardando' : 'si';
         this.alGuardar();
         this.porque = '';
+        this.copiarPronto();
         this.avisa();
         if (!todo && !g.decide.size) return;
       } catch (e) {
@@ -774,6 +832,7 @@ export class Almacen {
 }
 
 export const almacen = new Almacen();
+red.alCambiar = () => almacen.repinta();
 
 export function useAlmacen() {
   useSyncExternalStore(almacen.suscribir, almacen.version);

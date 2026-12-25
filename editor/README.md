@@ -24,6 +24,16 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 ⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
 
+## Instalado y sin conexión
+
+Se instala como aplicación (`public/app.webmanifest`), y sin conexión se abre y se sigue editando.
+
+- `sw/sw.js` guarda la página y sus trozos. La página se pide **siempre** a la red y la copia solo sale si no contesta: nadie se queda con un editor viejo. `/api/` no pasa por ahí. `vite.config.ts` le pone la lista de archivos y la versión, que sale de lo que hay dentro: un despliegue que solo cambia canciones no es una versión nueva.
+- Las canciones para abrir sin conexión están en `src/copia.ts` (IndexedDB): lo último que se supo del servidor. Al volver la conexión se sigue desde ahí y se junta como siempre. Al salir de la cuenta, o si el servidor dice que la sesión no vale, se borran.
+- Con una versión nueva sale un botón para actualizar; nunca se recarga solo. Lo lleva `src/instalada.ts`, igual que instalar, lo que se comparte desde el móvil (`compartir`) y los archivos `.cho` que se abren con la app.
+- Los iconos salen de `scripts/iconos.mjs`. Al cambiar de verdad cómo se ve el editor, rehacer también `captura-ancha.jpg` y `captura-movil.jpg`, que salen al instalar.
+- Con `npm run dev` no hay nada de esto: se prueba con `npm run build` y `npm run preview`.
+
 ## Direcciones y pestañas
 
 Todo lo que se ve tiene su dirección: `#/sitio/lo-que-sea?filtro=esto` (`navegar.ts`). Lo que una pantalla enseña según se elige (filtros, búsqueda, qué está abierto) va en la dirección con `useEnRuta` o `ponerCon`, no en un `useState`: elegir deja un paso atrás, teclear no. `#/abrir/<categoría>/<fichero>` es el enlace fijo de las apps y no se cambia.
@@ -37,6 +47,8 @@ Con base de datos se puede tener el editor en varias pestañas: cada una guarda 
 | ChordPro, catálogo, repertorios, importar, imprimir (sin interfaz, con tests) | `src/motor/` |
 | La canción abierta: un documento y un historial de deshacer para todas las vistas | `src/estado.ts` |
 | Pantallas | `src/ui/`; el menú y las rutas en `src/App.tsx` y `src/navegar.ts` |
+| Instalar, versiones y lo que llega de fuera | `src/instalada.ts`, `src/ui/Instalada.tsx`, `sw/sw.js` |
+| La copia para abrir sin conexión | `src/copia.ts`; quién la usa, `src/almacen.ts` y `src/sesion.ts` |
 | Colores, medidas y todas las clases | `src/estilos.css` |
 | Las secciones: nombre, dibujo y color | `src/secciones.ts` |
 | El color de cada categoría y de cada evento | `src/colores.ts` |

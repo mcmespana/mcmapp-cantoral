@@ -1,6 +1,6 @@
-import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, MonitorDown, Moon, MoreHorizontal, Plus, Redo2, RefreshCw, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
+import { almacen, COMO_VA, recordar, red, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
 import { tinte } from './colores';
 import { mesa } from './estado';
@@ -9,11 +9,13 @@ import { etiquetas } from './motor/catalogo';
 import { eventos, repertorios } from './motor/repertorios';
 import { cargarFuentes } from './fuentes';
 import { abrirCancion, abrirDeFuera, alCatalogo, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
+import { actualizar, useInstalada } from './instalada';
 import { type Seccion, SECCIONES } from './secciones';
 import { comparteAqui, FALLOS_GOOGLE, mirarSesion, seLeOfrece, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
 import { Laminas } from './ui/Escalera';
 import { Caras } from './ui/Gente';
+import { cuandoFue, pedirInstalar } from './ui/Instalada';
 import { type Accion, Paleta } from './ui/Paleta';
 import { Menu, Opcion } from './ui/piezas';
 import { Publicar } from './ui/Publicar';
@@ -85,6 +87,8 @@ export function App() {
 
   const { gente, propuestas, envio, otra } = useCompaneros();
   const propone = sesion.yo?.rol === 'colaborador';
+  const app = useInstalada();
+  const sinRed = red.cortada;
 
   const abrir = async () => {
     setFallo('');
@@ -142,7 +146,23 @@ export function App() {
     if (iba.current && (envio.estado === 'fallo' || envio.estado === 'parado')) avisar('Lo último publicado no ha llegado a las apps.', ver, true);
     iba.current = deCamino(envio);
   }, [envio]);
-  useEffect(() => { if (a.guardado === 'no' && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
+  // Un corte de un segundo no se cuenta.
+  const cortado = useRef(false);
+  useEffect(() => {
+    if (!a.cargado) return;
+    if (!sinRed) {
+      if (cortado.current) avisar('Ya hay conexión otra vez.');
+      cortado.current = false;
+      return;
+    }
+    const t = setTimeout(() => {
+      cortado.current = true;
+      avisar(`Sin conexión${a.deCopia ? `: estas son las canciones de ${cuandoFue(a.deCopia)}` : ''}. Puedes seguir: lo que cambies se queda aquí y se junta con lo demás al volver.`);
+    }, a.deCopia ? 0 : 2500);
+    return () => clearTimeout(t);
+  }, [a, a.cargado, a.deCopia, sinRed]);
+  useEffect(() => { if (app.nueva) avisar('Hay una versión nueva del editor.', { titulo: 'Actualizar', hacer: actualizar }); }, [app.nueva]);
+  useEffect(() => { if (a.guardado === 'no' && !red.cortada && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
   useEffect(() => {
     const raiz = document.documentElement;
     raiz.dataset.tema = oscuro ? 'oscuro' : 'claro';
@@ -186,7 +206,7 @@ export function App() {
 
   const pendientes = a.cargado ? a.pendientes().length : 0;
   useEffect(() => {
-    const f = () => { almacen.persistir(); almacen.guardarYa(); };
+    const f = () => { almacen.persistir(); almacen.guardarYa(); almacen.copiar(); };
     const v = () => setPublica(true);
     window.addEventListener('pagehide', f);
     document.addEventListener('visibilitychange', f);
@@ -212,11 +232,13 @@ export function App() {
     { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
     { titulo: 'Buscar las grabaciones que faltan', icono: <Headphones size={18} />, mas: 'video youtube audio sin', hacer: () => ir('grabaciones') },
     { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'menu cuenta tema', hacer: () => ir('ajustes') },
+    ...(app.sePuede && !app.instalada ? [{ titulo: 'Instalar el editor como aplicación', icono: <MonitorDown size={18} />, mas: 'app icono escritorio pwa', hacer: pedirInstalar }] : []),
+    ...(app.nueva ? [{ titulo: 'Actualizar el editor', icono: <RefreshCw size={18} />, mas: 'version nueva recargar', hacer: actualizar }] : []),
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
     ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
-  ], [oscuro, notacion, a.comparte]);
+  ], [oscuro, notacion, a.comparte, app]);
 
   // Lo que se ve en la pestaña y en el historial del navegador.
   useEffect(() => {
@@ -286,12 +308,14 @@ export function App() {
         {movil ? (
           <>
             <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>
-            <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{(pendientes > 0 || propuestas > 0 || vaMal) && <i />}</span><span>Más</span></>} etiqueta="Más">
+            <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{(pendientes > 0 || propuestas > 0 || vaMal || app.nueva || sinRed) && <i />}</span><span>Más</span></>} etiqueta="Más">
               {(cerrar) => (
                 <>
-                  <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
+                  {app.nueva && <Opcion icono={<RefreshCw size={18} />} nota="Hay una versión nueva" onClick={actualizar}>Actualizar</Opcion>}
+                  <Opcion icono={<CloudUpload size={18} />} nota={sinRed ? 'Sin conexión' : undefined} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
                   {a.comparte && <Opcion icono={<span className="de-seccion tinte" style={tinte(SECCIONES.publicaciones.color)}><Rocket size={18} /></span>} nota={envio ? COMO_VA[envio.estado] : undefined} onClick={() => { cerrar(); ir('publicaciones'); }}>Publicaciones</Opcion>}
                   {(['etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
+                  {app.sePuede && !app.instalada && <Opcion icono={<MonitorDown size={18} />} onClick={() => { cerrar(); pedirInstalar(); }}>Instalar como aplicación</Opcion>}
                   <hr />
                   <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
                   <Opcion icono={<Redo2 size={18} />} disabled={!a.siguiente} onClick={() => { cerrar(); rehacer(); }}>Rehacer</Opcion>
@@ -303,7 +327,8 @@ export function App() {
         ) : (
           <>
             <span className="hueco-flex" />
-            {a.comparte && <span className={`guardado ${a.guardado}`} role="status" title={a.porque || undefined}>{a.guardado === 'si' ? 'Guardado' : a.guardado === 'no' ? 'Sin guardar' : 'Guardando…'}</span>}
+            {app.nueva && <button type="button" className="icono version-nueva" onClick={actualizar} aria-label="Actualizar el editor" title="Hay una versión nueva: actualizar"><RefreshCw size={21} /></button>}
+            {sinRed ? <span className="guardado sin-red" role="status" title="Lo que cambies se queda en este aparato y se guarda solo al volver la conexión">Sin conexión</span> : a.comparte && <span className={`guardado ${a.guardado}`} role="status" title={a.porque || undefined}>{a.guardado === 'si' ? 'Guardado' : a.guardado === 'no' ? 'Sin guardar' : 'Guardando…'}</span>}
             <Caras gente={gente} />
             <button type="button" className="icono" onClick={() => setPaleta(true)} aria-label="Buscar cualquier cosa" title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /></button>
             <button type="button" className="icono" onClick={() => ponerOscuro(!oscuro)} aria-label={oscuro ? 'Tema claro' : 'Tema oscuro'} title={oscuro ? 'Tema claro' : 'Tema oscuro'}>{oscuro ? <Sun size={21} /> : <Moon size={21} />}</button>
