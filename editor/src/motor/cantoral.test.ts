@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { paraLaApp } from './app';
 import { clasificar, ponerDato, leerDatos } from './cancion';
+import { aEscrito, correrAcordes, deEscrito, juntarVersos, partirVerso, ponerBienTexto, sinAcordes } from './escribir';
 import { cambiarLetra, leerLinea, moverAcorde, ponerAcorde, quitarAcorde, textoDe } from './linea';
 import { aplicar } from './util';
 
@@ -66,6 +67,38 @@ describe('el cantoral entero', () => {
       const r = leerLinea(aplicar(raw, cambiarLetra(raw, nueva)));
       expect(textoDe(r), ruta).toBe(nueva);
       expect(r.acordes.map((a) => a.nombre), ruta).toEqual(l.acordes.map((a) => a.nombre));
+    }
+  });
+
+  it('escribirla con corchetes y no cambiar nada la deja igual', () => {
+    for (const { ruta, texto } of canciones) {
+      const l = texto.split('\n').map((x) => x.trimEnd());
+      for (const n of ['ES', 'EN'] as const) expect(deEscrito(aEscrito(l, n), l, n), ruta).toBe(l.join('\n'));
+    }
+  });
+
+  it('poner bien los acordes no toca los que ya lo están', () => {
+    // Las que cambian son erratas de verdad, no acordes que ya se entendían.
+    const tocadas = canciones.filter(({ texto }) => ponerBienTexto(texto) !== texto).map(({ ruta }) => ruta.split('/').at(-1));
+    expect(tocadas.length, tocadas.join(', ')).toBeLessThanOrEqual(3);
+  });
+
+  it('partir, juntar y correr los acordes no pierden letra ni acordes', () => {
+    const nombres = (raw: string) => leerLinea(raw).acordes.map((a) => a.nombre);
+    const letra = (raw: string) => textoDe(leerLinea(raw)).replace(/\s+/g, '');
+    for (const { ruta, raw } of versos) {
+      const l = leerLinea(raw);
+      const medio = Math.floor(l.letras.length / 2);
+      const [a, b] = partirVerso(raw, medio);
+      expect(letra(a) + letra(b), ruta).toBe(letra(raw));
+      expect([...nombres(a), ...nombres(b)], ruta).toEqual(nombres(raw));
+      expect(letra(juntarVersos(a, b)), ruta).toBe(letra(raw));
+      for (const d of [-1, 1] as const) {
+        const c = correrAcordes(raw, d);
+        expect(textoDe(leerLinea(c)), ruta).toBe(textoDe(l));
+        expect(nombres(c), ruta).toEqual(nombres(raw));
+      }
+      expect(textoDe(leerLinea(sinAcordes(raw))), ruta).toBe(textoDe(l));
     }
   });
 

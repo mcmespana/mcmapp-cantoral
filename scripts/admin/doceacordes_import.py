@@ -85,6 +85,10 @@ def translate_chord_token(tok: str) -> str:
     tok = tok.strip().strip("[]").strip()
     if not tok:
         return tok
+    # «(lam)», de paso: se traduce lo de dentro.
+    paso = re.match(r"^\((.+)\)$", tok)
+    if paso:
+        return "(" + translate_chord_token(paso.group(1)) + ")"
     # Procesa "Do/Mi" → "C/E"
     if "/" in tok:
         parts = tok.split("/")

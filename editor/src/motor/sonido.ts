@@ -1,4 +1,6 @@
 /** Un acorde escrito → las notas que suenan, para compararlo con la grabación. */
+import { dePaso } from './acordes';
+
 const NATURAL: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 const altura = (s: string) => ((NATURAL[s[0] ?? ''] ?? 0) + (s[1] === '#' ? 1 : s[1] === 'b' ? 11 : 0)) % 12;
@@ -36,7 +38,7 @@ function intervalos(resto: string): number[] {
 
 /** Notas MIDI: el bajo abajo y el acorde en el centro. Con cejilla, como suena de verdad. */
 export function notasDe(acorde: string, cejilla = 0): number[] {
-  const [arriba = '', bajo] = acorde.trim().split('/');
+  const [arriba = '', bajo] = (dePaso(acorde) ?? acorde.trim()).split('/');
   const m = /^([A-G][#b]?)(.*)$/.exec(arriba);
   if (!m) return [];
   const raiz = altura(m[1]!) + cejilla;

@@ -47,6 +47,10 @@ class Mesa {
   get puedeDeshacer() {
     return undoDepth(this.state) > 0;
   }
+  /** Cuántos pasos se pueden deshacer: apuntarlo sirve para volver justo a un momento. */
+  get pasos() {
+    return undoDepth(this.state);
+  }
   get puedeRehacer() {
     return redoDepth(this.state) > 0;
   }
@@ -120,6 +124,11 @@ class Mesa {
   }
   deshacer = () => this.comando(undo);
   rehacer = () => this.comando(redo);
+
+  /** Deshace hasta quedarse como cuando había `n` pasos. */
+  volverA(n: number) {
+    for (let k = this.pasos; k > n; k--) this.deshacer();
+  }
 
   /** Pone otro texto entero, cambiando solo lo distinto. */
   reemplazar(texto: string) {

@@ -288,6 +288,60 @@ export function moverLineas(texto: string, r: Rango, dir: -1 | 1): { cambios: Ca
   };
 }
 
+/** ¿Es una estrofa, un estribillo… entero? */
+export function esBloqueEntero(tipos: TipoLinea[], rango: Rango): boolean {
+  const r = quitaBlancos(tipos, rango);
+  return bloqueDe(tipos, r.desde).desde === r.desde && bloqueDe(tipos, r.hasta).hasta === r.hasta;
+}
+
+/** Un bloque entero salta por encima del de al lado, sin meterse dentro. */
+export function moverBloque(texto: string, rango: Rango, dir: -1 | 1): { cambios: Cambio[]; rango: Rango } | null {
+  const lineas = texto.split('\n');
+  const tipos = clasificar(lineas);
+  if (!esBloqueEntero(tipos, rango)) return moverLineas(texto, rango, dir);
+  const r = quitaBlancos(tipos, rango);
+  let j = dir < 0 ? r.desde - 1 : r.hasta + 1;
+  while (tipos[j]?.tipo === 'blanco') j += dir;
+  if (!tipos[j] || tipos[j].tipo === 'dato') return null;
+  const otro = bloqueDe(tipos, j);
+  const [a, b] = dir < 0 ? [otro, r] : [r, otro];
+  const trozo = (x: Rango) => lineas.slice(x.desde, x.hasta + 1);
+  const medio = lineas.slice(a.hasta + 1, b.desde);
+  const desde = dir < 0 ? a.desde : a.desde + (b.hasta - b.desde + 1) + medio.length;
+  return {
+    cambios: sustituir(lineas, { desde: a.desde, hasta: b.hasta }, [...trozo(b), ...medio, ...trozo(a)]),
+    rango: { desde, hasta: desde + r.hasta - r.desde },
+  };
+}
+
+/** Quitar un bloque entero se lleva también uno de los blancos que lo separaban. */
+export function borrarBloque(texto: string, r: Rango): Cambio[] {
+  const tipos = clasificar(texto.split('\n'));
+  const blanco = (i: number) => tipos[i]?.tipo === 'blanco';
+  if (blanco(r.desde - 1) && (blanco(r.hasta + 1) || r.hasta === tipos.length - 1)) return borrarLineas(texto, { desde: r.desde - 1, hasta: r.hasta });
+  return borrarLineas(texto, r);
+}
+
+/**
+ * Dónde y cómo cae lo que se pega. Unos versos, detrás de la línea en la que se
+ * está; una sección o una estrofa entera, detrás de la que se está, nunca dentro.
+ */
+export function pegarTras(texto: string, tras: number, pegadas: string[], entero = false): { cambios: Cambio[]; rango: Rango } {
+  const lineas = texto.split('\n');
+  const tipos = clasificar(lineas);
+  const suyos = clasificar(pegadas);
+  // Los datos de otra canción (título, tono…) no pintan nada aquí.
+  const nuevas = pegadas.filter((_, i) => suyos[i].tipo !== 'dato');
+  while (nuevas.length > 1 && !nuevas[0].trim()) nuevas.shift();
+  const seccion = entero || nuevas.some((l) => !l.trim()) || suyos.some((t) => t.tipo === 'abre');
+  if (!seccion) return { cambios: insertarTras(texto, tras, nuevas), rango: { desde: tras + 1, hasta: tras + nuevas.length } };
+  const fin = tipos[tras].tipo === 'blanco' ? tras : bloqueDe(tipos, tras).hasta;
+  const antes = tipos[fin].tipo === 'blanco' ? [] : [''];
+  const despues = tipos[fin + 1] && tipos[fin + 1].tipo !== 'blanco' ? [''] : [];
+  const desde = fin + 1 + antes.length;
+  return { cambios: insertarTras(texto, fin, [...antes, ...nuevas, ...despues]), rango: { desde, hasta: desde + nuevas.length - 1 } };
+}
+
 /** Pone los acordes de un bloque en otro, verso a verso. */
 export function armonizar(texto: string, origen: Rango, destino: Rango): { cambios: Cambio[]; dudosas: number[] } {
   const lineas = texto.split('\n');
