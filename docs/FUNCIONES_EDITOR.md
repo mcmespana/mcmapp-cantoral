@@ -64,6 +64,8 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 
 ## Lo que antes no había
 
+- Se instala como aplicación, en el ordenador y en el móvil: Ajustes, Aplicación, o Ctrl+K «Instalar». En Android, una foto, un PDF o una letra se le mandan con «Compartir», y en el ordenador los `.cho` se abren con él.
+- Sin conexión se abre y se sigue corrigiendo. Lo cambiado se guarda solo al volver y se junta con lo de los demás. Publicar, leer fotos y las grabaciones necesitan conexión.
 - Varios a la vez: se ve quién está y en qué canción, y lo de los dos se junta solo.
 - Todo tiene su dirección: cada canción, búsqueda, filtro, repertorio o candidata. Vale para volver con atrás y adelante, tener varias pestañas y mandársela a otro editor («Copiar el enlace», en Más). Si aún no ha entrado, al entrar llega ahí.
 - Un usuario para repartir: quien entra con él propone cambios, y el editor le ofrece crearse el suyo con un nombre corto y una contraseña, o con Google. Se pone en Ajustes, Quién entra.

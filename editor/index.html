@@ -5,8 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#ffffff" />
+    <meta name="version" content="%VERSION%" />
     <title>Editor del cantoral</title>
+    <script>
+      // El tema, antes de pintar nada: si no, al abrir de noche hay un fogonazo blanco. Lo demás, en App.tsx.
+      try {
+        var t = JSON.parse(localStorage.getItem('cantoral:ajuste:tema'));
+        if (t === 'oscuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.dataset.tema = 'oscuro';
+          document.querySelector('meta[name=theme-color]').content = '#17151f';
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" href="%BASE_URL%icono.svg" type="image/svg+xml" />
+    <link rel="icon" href="%BASE_URL%iconos/icono-48.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="%BASE_URL%iconos/apple-180.png" />
+    <link rel="manifest" href="%BASE_URL%app.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Editor cantoral" />
   </head>
   <body>
     <div id="root"></div>

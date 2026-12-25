@@ -7,6 +7,7 @@ import '@fontsource/rubik/latin-700.css';
 import { createRoot } from 'react-dom/client';
 import { almacen } from './almacen';
 import { App } from './App';
+import { ponerEnMarcha, recogerCompartido } from './instalada';
 import { volverAlDestino } from './navegar';
 import './estilos.css';
 
@@ -25,4 +26,5 @@ for (const f of ['700 16px "Gabarito Variable"', '500 16px Rubik', '600 16px Rub
 
 volverAlDestino();
 const raiz = document.getElementById('root');
-if (raiz) createRoot(raiz).render(<App />);
+void recogerCompartido().then(() => { if (raiz) createRoot(raiz).render(<App />); });
+void ponerEnMarcha();

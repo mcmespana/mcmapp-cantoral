@@ -1,5 +1,5 @@
 /** Los ajustes, cada cosa en su sitio: `#/ajustes/<parte>`. */
-import { Archive, ArrowLeft, CloudUpload, Download, Headphones, Keyboard, type LucideIcon, Mail, Palette, RefreshCw, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
+import { Archive, ArrowLeft, CloudUpload, Download, Headphones, Keyboard, type LucideIcon, Mail, MonitorDown, Palette, RefreshCw, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { almacen, pedir, useAlmacen } from '../almacen';
 import { cargarFuentes, ignoradas, useFuentes } from '../fuentes';
@@ -10,6 +10,7 @@ import { avisar, avisarFallo, enlace, ir, type Tema, useAjuste, useAncho } from 
 import { SECCIONES } from '../secciones';
 import { archivar } from './Importar';
 import { mandaAqui, useSesion } from '../sesion';
+import { Aplicacion } from './Instalada';
 import { Cabecera, cuantas, Pestanas } from './piezas';
 import { MiCuenta, Usuarios } from './Usuarios';
 
@@ -38,10 +39,11 @@ interface Git {
 const mb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', high: 'A fondo', xhigh: 'Muy a fondo', max: 'Todo lo que pueda' };
 
-type Parte = 'cuenta' | 'aspecto' | 'gente' | 'ia' | 'grabaciones' | 'correo' | 'publicar' | 'copias' | 'atajos';
+type Parte = 'cuenta' | 'aspecto' | 'aplicacion' | 'gente' | 'ia' | 'grabaciones' | 'correo' | 'publicar' | 'copias' | 'atajos';
 const PARTES: Record<Parte, { nombre: string; de: string; Icono: LucideIcon }> = {
   cuenta: { nombre: 'Tu cuenta', de: 'Contraseña y salir', Icono: UserRound },
   aspecto: { nombre: 'Aspecto', de: 'Tema, acordes y tamaño', Icono: Palette },
+  aplicacion: { nombre: 'Aplicación', de: 'Instalar y sin conexión', Icono: MonitorDown },
   gente: { nombre: 'Quién entra', de: 'Usuarios, permisos y Google', Icono: Users },
   ia: { nombre: 'Inteligencia artificial', de: 'Clave de Claude y modelo', Icono: Sparkles },
   grabaciones: { nombre: 'Grabaciones', de: 'Clave de YouTube', Icono: Headphones },
@@ -71,7 +73,7 @@ export function Ajustes({ parte }: { parte: string }) {
         )}
         {cual && (
           <div className="rollo ajustes" key={cual}>
-            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} /> : cual === 'grabaciones' ? <Youtube prueba={sesion.prueba} />
+            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'aplicacion' ? <Aplicacion /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} /> : cual === 'grabaciones' ? <Youtube prueba={sesion.prueba} />
               : cual === 'correo' ? <Correo prueba={sesion.prueba} /> : cual === 'publicar' ? <AlPublicar propone={propone} /> : cual === 'copias' ? <LasCopias propone={propone} /> : <Atajos />}
           </div>
         )}

@@ -227,14 +227,11 @@ function Pegar({ letra }: { letra: string }) {
       setLeyendo('');
     }
   };
-  // Un correo del Buzón: su texto, y si trae fotos, archivos o un enlace, lo que digan.
-  const traido = useRef(false);
-  useEffect(() => {
-    if (traido.current) return;
-    traido.current = true;
+  // Un correo del Buzón, o algo compartido: su texto, y si trae fotos, archivos o un enlace, lo que digan.
+  const traer = () => {
     const e = recoger();
     if (!e) return;
-    const quedan = varias.filter((v) => v.texto.trim());
+    const quedan = vivas.current.varias.filter((v) => v.texto.trim());
     // Con un archivo que se puede leer, dos líneas de saludo no son la canción.
     const deTexto = e.archivos.some((f) => f.type === 'text/plain');
     const texto = e.archivos.length && (almacen.ia || deTexto) && e.texto.split('\n').length < 6 ? '' : e.texto;
@@ -244,8 +241,15 @@ function Pegar({ letra }: { letra: string }) {
     const url = /^\s*(https?:\/\/\S+)\s*$/.exec(texto)?.[1];
     if (e.archivos.length) void conArchivos(e.archivos, e.correo);
     else if (url) void conEnlace(url);
-    // Solo al llegar.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  };
+  // Al llegar, y si ya se estaba aquí cuando se abre un archivo con la app.
+  const alTraer = useRef(traer);
+  alTraer.current = traer;
+  useEffect(() => {
+    const f = () => alTraer.current();
+    f();
+    addEventListener('entrega', f);
+    return () => removeEventListener('entrega', f);
   }, []);
   const escribe = (t: string) => {
     cambia({ texto: t });
