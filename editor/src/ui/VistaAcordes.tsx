@@ -2,7 +2,7 @@
  * Los acordes sobre la letra. Se arrastran, se tocan o se llevan con el
  * teclado; todo acaba siendo un cambio mínimo en el ChordPro.
  */
-import { AlignLeft, ArrowDown, ArrowUp, Captions, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, Music, Pencil, Plus, Repeat, StretchHorizontal, Trash2, WandSparkles, X } from 'lucide-react';
+import { AlignLeft, ArrowDown, ArrowUp, Captions, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, ListMusic, Music, Pencil, Play, Plus, Repeat, Square, StretchHorizontal, Trash2, WandSparkles, X } from 'lucide-react';
 import { lazy, memo, Suspense, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { mesa, useMesa } from '../estado';
@@ -11,12 +11,15 @@ import {
   acordesUsados, armonizar, bloqueDe, bloques, borrarLineas, cambiarValor, clasificar, dato, duplicar, estribillos, inicios, insertarTras, marcarSeccion, modeloDe, moverLineas,
   type Rango, seccionDe, type TipoLinea,
 } from '../motor/cancion';
+import { avanzar, type Fila, leerFila, saltarA, sonVarios, tocaAhora } from '../motor/fila';
 import { leerPapel, MUSICOS, PAPELES, ponerMusico, ponerPapel } from '../motor/arreglos';
 import { cambiarAcorde, cambiarLetra, type Letra, leerLinea, type Linea, moverAcorde, paradas, ponerAcorde, quitarAcorde, textoDe } from '../motor/linea';
-import { notasDe } from '../motor/sonido';
-import { avisar } from '../navegar';
-import { sonar } from './escucha/reproductor';
-import { Menu, Opcion } from './piezas';
+import { desdeAqui, guion } from '../motor/guitarra';
+import { avisar, useAjuste } from '../navegar';
+import { sonarAcorde, type Tocando, tocarGuion } from './escucha/guitarra';
+import { grabacion } from './escucha/turno';
+import { Menu, Opcion, Pestanas } from './piezas';
+import './acordes.css';
 
 const Partitura = lazy(() => import('./Partitura').then((m) => ({ default: m.Partitura })));
 
@@ -64,8 +67,10 @@ function palabras(l: Linea): Trozo[][] {
   return out;
 }
 
-const Verso = memo(function Verso({ raw, n, notacion, elegido, cursor, destino, levantado }: {
+const Verso = memo(function Verso({ raw, n, notacion, elegido, cursor, destino, levantado, asoma }: {
   raw: string; n: number; notacion: Notacion; elegido: number | null; cursor: number | null; destino: number | null; levantado: number | null;
+  /** El acorde de la fila que caería en `destino`. */
+  asoma?: string;
 }) {
   const l = useMemo(() => leerLinea(raw), [raw]);
   const fin = l.letras.length;
@@ -90,7 +95,7 @@ const Verso = memo(function Verso({ raw, n, notacion, elegido, cursor, destino, 
               <span className="arriba">{t.acordes.map(pastilla)}</span>
               <span className="abajo">
                 {t.letras.map(({ l: x, p }) => (
-                  <span key={p} data-p={p} data-linea={n} className={[x.estilo && `m-${x.estilo}`, cursor === p && 'cursor', destino === p && 'destino'].filter(Boolean).join(' ') || undefined}>{x.ch}</span>
+                  <span key={p} data-p={p} data-linea={n} data-asoma={destino === p ? asoma : undefined} className={[x.estilo && `m-${x.estilo}`, cursor === p && 'cursor', destino === p && 'destino'].filter(Boolean).join(' ') || undefined}>{x.ch}</span>
                 ))}
               </span>
             </span>
@@ -99,7 +104,7 @@ const Verso = memo(function Verso({ raw, n, notacion, elegido, cursor, destino, 
       ))}
       <span className="trozo final">
         <span className="arriba">{l.acordes.map((a, i) => (a.pos === fin ? pastilla(i) : null))}</span>
-        <span className="abajo"><span data-p={fin} data-linea={n} className={cursor === fin ? 'cursor' : destino === fin ? 'destino' : undefined}>{'\u00a0'}</span></span>
+        <span className="abajo"><span data-p={fin} data-linea={n} data-asoma={destino === fin ? asoma : undefined} className={cursor === fin ? 'cursor' : destino === fin ? 'destino' : undefined}>{'\u00a0'}</span></span>
       </span>
     </span>
   );
@@ -159,6 +164,7 @@ function CampoArreglo({ valor, alSalir }: { valor: string; alSalir: (v: string |
 /** Los acordes copiados: valen también al pasar a otra canción. */
 let guardados: { texto: string; lineas: string[] } | null = null;
 
+const VELOCIDADES: [string, string][] = [['0.75', 'Lento'], ['1', 'Normal'], ['1.3', 'Rápido']];
 const ROTULO: Record<string, string> = { estribillo: 'Estribillo', estrofa: 'Estrofa', puente: 'Puente' };
 
 export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion; suenan?: boolean }) {
@@ -174,7 +180,18 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
   const [partitura, setPartitura] = useState<{ cual: number | null; linea: number } | null>(null);
   const [dudosas, setDudosas] = useState<Set<string>>(new Set());
   const [otro, setOtro] = useState('');
+  /** «Sol Re Mim Do»: cada clic pone el siguiente. */
+  const [fila, setFila] = useState<Fila | null>(null);
+  const [pideFila, setPideFila] = useState(false);
+  const [apunta, setApunta] = useState<{ linea: number; pos: number } | null>(null);
+  /** Por qué acorde se iba con cada texto: así deshacer también vuelve atrás en la fila. */
+  const huellas = useRef(new Map<string, number>());
+  const tira = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLDivElement>(null);
+  /** La guitarra, si está tocando lo escrito. */
+  const [toca, setToca] = useState<Tocando | null>(null);
+  const [velocidad, setVelocidad] = useAjuste('guitarra-ritmo', '1');
+  const cejilla = Number(dato(texto, 'capo')) || 0;
   const campoOtro = useRef<HTMLInputElement>(null);
   const pulsado = useRef<{ x: number; y: number; nombre: string; de: Arrastre['de']; id: number } | null>(null);
   const movido = useRef(false);
@@ -184,7 +201,17 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     setRango(null);
     setEditando(null);
     setDudosas(new Set());
+    setFila(null);
   }, [apertura]);
+  useEffect(() => {
+    const i = huellas.current.get(texto);
+    if (i !== undefined) setFila((f) => (f && f.i !== i ? saltarA(f, i) : f));
+  }, [texto]);
+  useEffect(() => {
+    if (!fila) return setApunta(null);
+    huellas.current.set(mesa.texto, fila.i);
+    tira.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [fila]);
 
   // El texto puede haber cambiado por otro lado: lo elegido se ajusta o se suelta.
   const elegido = useMemo((): Sitio | null => {
@@ -206,11 +233,41 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     caja.current?.querySelector(`[data-fila="${activa}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [activa, quien]);
 
+  // ── La guitarra ──
+
+  const callar = () => tocaRef.current?.parar();
+  const tocaRef = useRef(toca);
+  tocaRef.current = toca;
+  // Si cambia la canción, lo que sonaba ya no es lo que hay escrito.
+  useEffect(() => () => tocaRef.current?.parar(), [texto, apertura]);
+
+  const oir = () => {
+    if (toca) return callar();
+    const g = guion(texto, bloque);
+    if (!g) return avisar(bloque ? 'Ahí todavía no hay acordes.' : 'Todavía no hay acordes que tocar.');
+    const alCambiar = (k: number) => {
+      const { linea, i } = g.golpes[k];
+      setSitio({ linea, pos: 0, acorde: i });
+      mesa.irA(linea, 'acordes');
+      const c = caja.current;
+      const f = c?.querySelector(`[data-fila="${linea}"]`);
+      if (!c || !f) return;
+      const [a, b] = [f.getBoundingClientRect(), c.getBoundingClientRect()];
+      if (a.top < b.top + 20 || a.bottom > b.bottom - 70) f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    const enSu = elegido && !bloque ? leerLinea(lineas[elegido.linea]).acordes.findIndex((a) => a.pos >= elegido.pos) : 0;
+    setToca(tocarGuion(g, {
+      desde: elegido && !bloque ? desdeAqui(g, elegido.linea, enSu < 0 ? Infinity : enSu) : 0,
+      ritmo: Number(velocidad), cejilla, alCambiar, alAcabar: () => setToca(null),
+    }));
+    caja.current?.focus({ preventScroll: true });
+  };
+
   // ── Acordes ──
 
   const poner = (nombre: string, donde = elegido) => {
     if (!nombre || !donde) return;
-    if (suenan) sonar(notasDe(nombre, Number(dato(texto, 'capo')) || 0));
+    if (suenan) sonarAcorde(nombre, cejilla);
     const raw = lineas[donde.linea];
     if (donde.acorde !== null) {
       mesa.cambiarLinea(donde.linea, cambiarAcorde(raw, donde.acorde, nombre));
@@ -220,6 +277,23 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     mesa.cambiarLinea(donde.linea, cambios);
     const l = leerLinea(raw.slice(0, cambios[0].from) + cambios[0].insert + raw.slice(cambios[0].from));
     elegir({ ...donde, acorde: l.acordes.findIndex((a) => a.from === cambios[0].from) });
+  };
+
+  const empezarFila = (acordes: string[]) => {
+    huellas.current.clear();
+    setFila({ acordes, i: 0 });
+    setPideFila(false);
+    setOtro('');
+    caja.current?.focus({ preventScroll: true });
+  };
+  /** Pone en ese sitio el que toca de la fila, y pasa al siguiente. */
+  const ponerDeFila = (donde: Sitio, i = fila?.i ?? 0) => {
+    if (!fila) return;
+    const f = saltarA(fila, i);
+    const sigue = avanzar(f);
+    poner(tocaAhora(f), donde);
+    huellas.current.set(mesa.texto, sigue.i);
+    setFila(sigue);
   };
 
   const quitar = () => {
@@ -370,29 +444,55 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
 
   // ── Tocar ──
 
+  /** La sílaba que hay bajo el ratón. Con Alt, la letra justa. */
+  const sitioDe = (e: { target: EventTarget; clientX: number; clientY: number; altKey: boolean }): Sitio | null => {
+    const t = e.target as Element;
+    const verso = t.closest<HTMLElement>('[data-verso]');
+    if (!verso) return null;
+    const linea = Number(verso.dataset.verso);
+    const l = leerLinea(lineas[linea]);
+    const letra = t.closest<HTMLElement>('[data-p]');
+    let pos = l.letras.length;
+    if (letra) pos = Number(letra.dataset.p);
+    else {
+      // Encima de la letra, donde van los acordes, también vale.
+      const cerca = buscarDestino(e.clientX, e.clientY, false, true);
+      if (cerca?.linea === linea) pos = cerca.pos;
+    }
+    if (!e.altKey) pos = paradas(l).findLast((p) => p <= pos) ?? 0;
+    const i = l.acordes.findIndex((a) => a.pos === pos);
+    return { linea, pos, acorde: i < 0 ? null : i };
+  };
+
   const tocar = (e: React.MouseEvent) => {
     if (movido.current) return;
+    callar();
     const t = e.target as Element;
     const pas = t.closest<HTMLElement>('[data-acorde]');
     if (pas) {
       const n = Number(pas.dataset.linea);
       const i = Number(pas.dataset.acorde);
       const a = leerLinea(lineas[n]).acordes[i];
-      if (suenan) sonar(notasDe(a.nombre, Number(dato(texto, 'capo')) || 0));
+      if (suenan) sonarAcorde(a.nombre, cejilla);
       elegir({ linea: n, pos: a.pos, acorde: i });
       return;
     }
-    const letra = t.closest<HTMLElement>('[data-p]');
-    const fila = t.closest<HTMLElement>('[data-verso]');
-    if (!fila) return;
-    const n = Number(fila.dataset.verso);
-    const l = leerLinea(lineas[n]);
-    let pos = letra ? Number(letra.dataset.p) : l.letras.length;
-    if (!e.altKey) pos = paradas(l).findLast((p) => p <= pos) ?? 0;
     // Si la sílaba ya tiene acorde, se elige: ponerle otro es cambiarlo.
-    const i = l.acordes.findIndex((a) => a.pos === pos);
-    elegir({ linea: n, pos, acorde: i < 0 ? null : i });
-    if (e.detail === 2 && letra) setEditando(n);
+    const s = sitioDe(e);
+    if (!s) return;
+    if (fila) {
+      if (e.detail < 2) ponerDeFila(s);
+      return;
+    }
+    elegir(s);
+    if (e.detail === 2 && t.closest('[data-p]')) setEditando(s.linea);
+  };
+
+  /** Con la fila puesta, el acorde que viene se asoma donde caería. */
+  const apuntar = (e: PointerEvent) => {
+    if (!fila || arrastre || e.pointerType !== 'mouse') return;
+    const s = (e.target as Element).closest('[data-acorde]') ? null : sitioDe(e);
+    if (s?.linea !== apunta?.linea || s?.pos !== apunta?.pos) setApunta(s && { linea: s.linea, pos: s.pos });
   };
 
   // ── Teclado ──
@@ -404,6 +504,16 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     const s = elegido ?? { linea: letras[0], pos: 0, acorde: null };
     const mod = e.metaKey || e.ctrlKey;
     const hecho = () => e.preventDefault();
+    // Con la grabación abierta al lado, el espacio es suyo.
+    if (e.key === ' ' && !mod && (toca || !grabacion.lista)) {
+      hecho();
+      oir();
+      return;
+    }
+    if (toca && e.key.length > 0 && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+      callar();
+      if (e.key === 'Escape') return;
+    }
     const r = bloque ?? (elegido ? { desde: elegido.linea, hasta: elegido.linea } : null);
     if (mod) {
       if (r && e.key.toLowerCase() === 'd') {
@@ -459,19 +569,22 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
       if (bloque) borrarBloque();
       else quitar();
     } else if (e.key === 'Escape') {
-      elegir(null);
+      if (fila) setFila(null);
+      else elegir(null);
     } else if (e.key === 'Enter' && elegido) {
       hecho();
-      if (elegido.acorde !== null) {
+      if (fila) ponerDeFila(elegido);
+      else if (elegido.acorde !== null) {
         const nombre = mostrar(leerLinea(lineas[elegido.linea]).acordes[elegido.acorde].nombre, notacion);
         flushSync(() => setOtro(nombre));
         campoOtro.current?.select();
       } else setEditando(elegido.linea);
     } else if (/^[1-9]$/.test(e.key) && elegido) {
-      const a = paleta[Number(e.key) - 1];
-      if (!a) return;
+      const k = Number(e.key) - 1;
+      if (!(fila?.acordes ?? paleta)[k]) return;
       hecho();
-      poner(a);
+      if (fila) ponerDeFila(elegido, k);
+      else poner(paleta[k]);
     } else if (/^[a-gA-GlmrsLMRS]$/.test(e.key) && elegido) {
       // Empezar a escribir un acorde: C, G7… o Do, Sol7…
       hecho();
@@ -485,6 +598,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
   // ── Líneas ──
 
   const marcarLinea = (i: number) => {
+    callar();
     setSitio(null);
     mesa.irA(i, 'acordes');
     setRango((r) => {
@@ -587,7 +701,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     } else caja.current?.focus({ preventScroll: true });
   };
 
-  const fila = (t: TipoLinea, i: number) => {
+  const pintar = (t: TipoLinea, i: number) => {
     const enEdicion = editando === i;
     switch (t.tipo) {
       case 'letra':
@@ -601,7 +715,8 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
             <Verso raw={lineas[i]} n={i} notacion={notacion}
               elegido={elegido?.linea === i ? elegido.acorde : null}
               cursor={elegido?.linea === i && elegido.acorde === null ? elegido.pos : null}
-              destino={arrastre?.destino?.linea === i ? arrastre.destino.pos : null}
+              destino={arrastre?.destino?.linea === i ? arrastre.destino.pos : apunta?.linea === i ? apunta.pos : null}
+              asoma={fila && !arrastre && apunta?.linea === i ? mostrar(tocaAhora(fila), notacion) : undefined}
               levantado={arrastre?.de?.linea === i ? arrastre.de.i : null} />
           </div>
         );
@@ -647,6 +762,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     <div className="acordes" onPointerDown={bajar}>
       {/* biome-ignore lint: el contenedor recibe el teclado de toda la vista */}
       <div className="letra" ref={caja} tabIndex={0} role="application" aria-label="Acordes sobre la letra" onKeyDown={teclas} onClick={tocar}
+        onPointerMove={fila ? apuntar : undefined} onPointerLeave={fila ? () => setApunta(null) : undefined}
         onPaste={(e) => {
           if ((e.target as Element).closest('input')) return;
           e.preventDefault();
@@ -660,7 +776,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
         }}>
         {tipos.map((t, i) => {
           if (t.tipo === 'abre') enSeccion = t.seccion;
-          const contenido = fila(t, i);
+          const contenido = pintar(t, i);
           const clase = ['fila', enSeccion && `en-${enSeccion}`, bloque && i >= bloque.desde && i <= bloque.hasta && 'marcada', i === activa && quien !== '' && 'activa', t.tipo === 'letra' && dudosas.has(lineas[i]) && 'dudosa'];
           if (t.tipo === 'cierra') enSeccion = '';
           if (contenido === null || i < primera) return null;
@@ -680,9 +796,15 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
           setRango(null);
           caja.current?.focus({ preventScroll: true });
         }}>
-        {bloque ? (
+        {toca ? (
+          <div className="fila-mandos">
+            <button type="button" className="icono principal" aria-label="Parar" title="Parar (espacio)" onClick={callar}><Square size={15} fill="currentColor" /></button>
+            <Pestanas nombre="Velocidad" valor={velocidad} opciones={VELOCIDADES} cambiar={(v) => { setVelocidad(v); toca.ritmo(Number(v)); caja.current?.focus({ preventScroll: true }); }} />
+          </div>
+        ) : bloque ? (
           <div className="fila-mandos">
             <button type="button" className="icono" aria-label="Quitar la marca" onClick={() => setRango(null)}><X size={18} /></button>
+            <button type="button" className="icono" aria-label="Oír lo marcado con guitarra" title="Oír lo marcado con guitarra (espacio)" onClick={oir}><Play size={18} /></button>
             <button type="button" onClick={() => setRango(bloqueDe(tipos, bloque.desde))}>Bloque entero</button>
             <button type="button" aria-pressed={queSeccion === 'estribillo'} onClick={() => seccionar('estribillo')}>Estribillo</button>
             <button type="button" aria-pressed={queSeccion === 'puente'} onClick={() => seccionar('puente')}>Puente</button>
@@ -706,13 +828,20 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
           </div>
         ) : (
           <div className="fila-mandos">
+            <button type="button" className="icono" aria-label="Oír los acordes con guitarra" title="Oír los acordes con guitarra, desde aquí (espacio)" onClick={oir}><Play size={18} /></button>
+            <span className="corte" />
             <button type="button" className="icono" aria-label="Llevar a la sílaba anterior" disabled={!elegido} onClick={() => empujar(-1, false)}><ChevronLeft size={20} /></button>
             <button type="button" className="icono" aria-label="Llevar a la sílaba siguiente" disabled={!elegido} onClick={() => empujar(1, false)}><ChevronRight size={20} /></button>
             <button type="button" className="icono" aria-label="Editar la letra" disabled={!elegido} onClick={() => elegido && setEditando(elegido.linea)}><Pencil size={17} /></button>
             <button type="button" className="icono peligro" aria-label="Quitar el acorde" disabled={!nombreElegido} onClick={quitar}><Trash2 size={17} /></button>
             <span className="corte" />
-            <form onSubmit={(e) => {
+            <form className={pideFila || sonVarios(otro) ? 'otro-acorde ancho' : 'otro-acorde'} onSubmit={(e) => {
               e.preventDefault();
+              if (sonVarios(otro)) {
+                const { acordes, raros } = leerFila(otro);
+                if (raros.length) return avisar(`«${raros[0]}» no parece un acorde.`);
+                return empezarFila(acordes);
+              }
               const a = aIngles(otro);
               if (!esAcorde(a) && !esNota(a)) return avisar(`«${otro}» no parece un acorde.`);
               if (!elegido) return avisar('Toca antes la sílaba donde va.');
@@ -720,7 +849,8 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
               setOtro('');
               caja.current?.focus({ preventScroll: true });
             }}>
-              <input ref={campoOtro} value={otro} onChange={(e) => setOtro(e.target.value)} placeholder="Otro acorde" aria-label="Escribir un acorde" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              <input ref={campoOtro} value={otro} onChange={(e) => setOtro(e.target.value)} placeholder={pideFila ? 'Sol Re Mim Do' : 'Otro acorde'} aria-label="Escribir un acorde, o varios seguidos" title="Un acorde, o varios: «Sol Re Mim Do»"
+                autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" onBlur={() => setPideFila(false)}
                 onKeyDown={(e) => { if (e.key === 'Escape') { setOtro(''); caja.current?.focus({ preventScroll: true }); } }} />
             </form>
             <Menu clase="con-texto" etiqueta="Añadir debajo" boton={<><Plus size={17} /><span>Añadir</span></>}>
@@ -731,6 +861,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
                   <>
                     <Opcion icono={<Repeat size={17} />} disabled={!es.length} onClick={y(() => anadir('repetir'))}>Repetir el estribillo</Opcion>
                     {es.map((x, k) => <Opcion key={k} icono={<CopyPlus size={17} />} nota={x.empieza} onClick={y(() => { meter(['', ...lineas.slice(x.rango.desde, x.rango.hasta + 1)]); })}>{es.length > 1 ? `Estribillo ${k + 1} entero` : 'El estribillo entero otra vez'}</Opcion>)}
+                    <Opcion icono={<ListMusic size={17} />} nota="Escríbelos una vez y cada clic pone el siguiente" onClick={y(() => { flushSync(() => setPideFila(true)); campoOtro.current?.focus(); })}>Acordes en fila</Opcion>
                     <hr />
                     <Opcion icono={<AlignLeft size={17} />} onClick={y(() => anadir('verso'))}>Verso</Opcion>
                     <Opcion icono={<ClipboardPaste size={17} />} nota="Letra sola o con acordes" onClick={y(leerPortapapeles)}>Pegar lo copiado</Opcion>
@@ -745,7 +876,17 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
             </Menu>
           </div>
         )}
-        {!bloque && (
+        {!bloque && fila && (
+          <div className="paleta en-fila" ref={tira} role="group" aria-label="Acordes en fila: cada clic en la letra pone el siguiente">
+            <button type="button" className="icono" aria-label="Dejar la fila" title="Dejar la fila (Esc)" onClick={() => { setFila(null); caja.current?.focus({ preventScroll: true }); }}><X size={18} /></button>
+            {fila.acordes.map((a, k) => (
+              <button type="button" key={k} aria-pressed={k === fila.i} title="Seguir por este" onClick={() => { setFila(saltarA(fila, k)); caja.current?.focus({ preventScroll: true }); }}>
+                {suenan && k < 9 && <kbd aria-hidden="true">{k + 1}</kbd>}{mostrar(a, notacion)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!bloque && !fila && (
           <div className="paleta" role="group" aria-label="Acordes de esta canción">
             {paleta.map((a, k) => (
               <button type="button" key={a} data-paleta={a} aria-pressed={a === nombreElegido}

@@ -8,6 +8,7 @@ import { type Fila, ponerEstado } from '../../motor/catalogo';
 import { adivinar, type Enlace, escuchable, incrustar, leerEnlaces, TIPOS, valorEnlace } from '../../motor/enlaces';
 import { avisar, hacer, useAjuste, useAncho } from '../../navegar';
 import { abrirVideo, deAudio, type Reproductor } from './reproductor';
+import { dejarTurno, grabacion, tomarTurno } from './turno';
 
 const RITMOS: [number, string][] = [[0.5, 'Mitad'], [0.75, 'Lento'], [1, 'Normal']];
 const reloj = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -65,6 +66,17 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
     // `clave` dice todo lo que importa de `que`.
   }, [clave]);
   useEffect(() => { if (listo) r.current?.ritmo(ritmo); }, [ritmo, listo, suena]);
+  useEffect(() => {
+    grabacion.lista = listo;
+    return () => { grabacion.lista = false; };
+  }, [listo]);
+  // Si empieza la guitarra, calla la grabación; y al revés.
+  useEffect(() => {
+    if (!suena) return;
+    const parar = () => r.current?.parar();
+    tomarTurno(parar);
+    return () => dejarTurno(parar);
+  }, [suena]);
   // El archivo de otra canción no vale para esta.
   useEffect(() => () => { if (suelto) URL.revokeObjectURL(suelto.url); }, [suelto]);
   useEffect(() => { setSuelto(null); setUrl(''); }, [fila.slug]);
