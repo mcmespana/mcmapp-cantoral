@@ -15,6 +15,7 @@ El editor nuevo tiene todo el cantoral en el navegador y hace allí los cambios
   GET  /api/editor/playlist/<código>  una playlist compartida desde la app
   POST /api/editor/latido     sigo aquí: devuelve quién más está y lo que haya nuevo
   *    /api/editor/propuestas[/<id>]  lo que proponen los colaboradores
+  *    /api/editor/lecturas, /word    de dónde se traen villancicos (`fuentes_api.py`)
 
 Y solo con base de datos, donde lo que se edita se comparte al momento (`mesa.py`):
 
@@ -52,6 +53,7 @@ from flask import Response, abort, g, jsonify, redirect, request
 
 import base
 import chordpro as cp
+import fuentes_api
 import github
 import mesa as ms
 import packs as pk
@@ -355,11 +357,15 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     @app.route("/api/editor/fuentes")
     def editor_fuentes():
+        if en_la_nube() and base.hay():
+            fuentes_api.trae_word()
         h = huella()
         if memo["huella"] != h:
             memo["datos"] = json.dumps(fuentes(), ensure_ascii=False)
             memo["huella"] = h
         return Response(memo["datos"], mimetype="application/json")
+
+    fuentes_api.register(app, srv)
 
     # ─────────── Publicar ─────────── #
 

@@ -18,7 +18,7 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | `versiones`, `publicaciones` | Todo lo que ha habido, quién y cuándo |
 | `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
 | `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
-| `documentos` | Usuarios, ajustes de la IA, correo, avisos y propuestas |
+| `documentos` | Usuarios, ajustes de la IA, correo, avisos, propuestas, el último Word de villancicos y lo que va leyendo la IA del cantoral de 2008 |
 | `presencia` | Quién está dentro y en qué canción |
 
 La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub y la contraseña del correo están en `documentos`: quien tenga la conexión a la base las puede leer.

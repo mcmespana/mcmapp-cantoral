@@ -11,11 +11,14 @@ export interface Filtro {
   medio: Medio;
   /** Una etiqueta, `sin` o `con`. */
   tag: string;
-  orden: 'numero' | 'titulo' | 'autor';
+  /** `numero`, por categorías; `numeros`, todas seguidas. */
+  orden: 'numero' | 'numeros' | 'titulo' | 'autor';
+  /** Del revés. */
+  baja: boolean;
   /** Solo las que tienen cambios sin publicar, o las que no están en el Word. */
   solo: '' | 'cambios' | 'mano';
 }
-export const SIN_FILTRO: Filtro = { busca: '', letra: '', estado: '', medio: '', tag: '', orden: 'numero', solo: '' };
+export const SIN_FILTRO: Filtro = { busca: '', letra: '', estado: '', medio: '', tag: '', orden: 'numero', baja: false, solo: '' };
 
 /** La primera línea que se canta: ayuda a reconocerla. */
 export const empieza = (texto: string) => texto
@@ -58,8 +61,13 @@ export function filtrar(cat: Catalogo, x: Filtro, o: { alias: Map<string, string
     return !q || buscable(f).todo.includes(q) || q.split(' ').every((p) => buscable(f).titulo.includes(p));
   });
   const es = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true });
-  if (x.orden === 'titulo') r.sort((a, b) => es(a.titulo, b.titulo));
-  else if (x.orden === 'autor') r.sort((a, b) => Number(!a.autor) - Number(!b.autor) || es(a.autor, b.autor) || es(a.titulo, b.titulo));
+  const s = x.baja ? -1 : 1;
+  const num = (a: Fila, b: Fila) => Number(a.numero === null) - Number(b.numero === null) || s * ((a.numero ?? 0) - (b.numero ?? 0));
+  if (x.orden === 'titulo') r.sort((a, b) => s * es(a.titulo, b.titulo));
+  // Las que no tienen autor o número, siempre detrás.
+  else if (x.orden === 'autor') r.sort((a, b) => Number(!a.autor) - Number(!b.autor) || s * es(a.autor, b.autor) || es(a.titulo, b.titulo));
+  else if (x.orden === 'numeros') r.sort((a, b) => num(a, b) || a.categoria.orden - b.categoria.orden);
+  else if (x.baja) r.sort((a, b) => a.categoria.orden - b.categoria.orden || num(a, b));
   return q ? r.sort((a, b) => Number(buscable(b).titulo.includes(q)) - Number(buscable(a).titulo.includes(q))) : r;
 }
 export const hayFiltro = (x: Filtro) => !!(x.busca || x.letra || x.estado || x.medio || x.tag || x.solo);
