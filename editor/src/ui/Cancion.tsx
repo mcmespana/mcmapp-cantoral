@@ -147,7 +147,7 @@ export function Cancion({ path }: { path: string }) {
         {cabeCola && <button type="button" className="icono" aria-pressed={conCola} aria-label="Ver las de la lista" title="Ver las de la lista" onClick={() => setConCola(!conCola)}><PanelLeft size={20} /></button>}
         <div className="titulo">
           <h1 title={f.titulo}>{f.titulo}</h1>
-          <div className="donde-esta"><Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} />{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
+          <div className="donde-esta"><Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} /><span>{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}</span><ChevronDown size={14} /></>}>
             {(cerrar) => (
               <div className="menu-campos">
                 <label><span>Categoría</span><select value={f.letra} onChange={(e) => hacer(moverACategoria(almacen.cat, [path], e.target.value, reservas()))}>

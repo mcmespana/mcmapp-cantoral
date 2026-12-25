@@ -149,7 +149,7 @@ export function Repertorio({ slug }: { slug: string }) {
         <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('eventos', vuelta)}><ArrowLeft size={20} /></button>
         <div className="titulo">
           <h1 className="solo-voz">{p.title}</h1><input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-          <button type="button" className="sitio" onClick={() => setDatos(true)}>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}<Settings2 size={14} /></button>
+          <button type="button" className="sitio" onClick={() => setDatos(true)}><span>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}</span><Settings2 size={14} /></button>
         </div>
         <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
           <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Sobre '}{reloj(t.total)}</strong>
