@@ -33,7 +33,7 @@ export function Etiquetas({ elegida }: { elegida: string }) {
         <a className="pildora" href={enlace('canciones', 'etiqueta-sin')}>Canciones sin etiquetas</a>
         <span className="cuenta">{cuantas(salen.length, 'etiqueta', 'etiquetas')}</span>
       </div>
-      <div className="traer-dos">
+      <div className="traer-dos etiquetas-dos">
         {(!estrecho || !e) && (
           <div className="traer-lista">
             <div className="rollo"><ul>{salen.map((x) => (

@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
+import { recordarDestino } from '../../navegar';
 import type { Entrada } from './usePortada';
 
 export function Formulario({ e }: { e: Entrada }) {
@@ -23,7 +24,7 @@ export function Formulario({ e }: { e: Entrada }) {
       </div>
       <p id="pf-dicho" role="alert">{e.dicho}</p>
       <button type="submit" className="pf-entra" aria-busy={e.va === 'mirando'}>{e.va === 'mirando' ? 'Entrando…' : 'Entrar'}</button>
-      {sesion.google && <a href={e.google}>Entrar con Google</a>}
+      {sesion.google && <a href={e.google} onClick={recordarDestino}>Entrar con Google</a>}
       {invitado && !e.dicho && <p className="pf-nota">Ocho letras o más. Tu usuario es {invitado.usuario}.</p>}
       {sesion.prueba && <p className="pf-nota">Es una prueba: entra con lo que quieras, o sin nada.</p>}
     </form>

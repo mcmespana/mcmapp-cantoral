@@ -17,7 +17,12 @@ export interface Filtro {
 }
 export const SIN_FILTRO: Filtro = { busca: '', letra: '', estado: '', medio: '', tag: '', orden: 'numero', solo: '' };
 
-const memo = new WeakMap<Fila, { titulo: string; todo: string; partitura: boolean }>();
+/** La primera línea que se canta: ayuda a reconocerla. */
+export const empieza = (texto: string) => texto
+  .replace(/\{(?:start_of_|so)(abc|tab|t|grid|g|musicxml|ly)\b[^]*?\{(?:end_of_|eo)\1\}/g, '')
+  .split('\n').map((l) => (l.startsWith('#') ? '' : l.replace(/\[[^\]]*\]|<[^>]*>|\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim())).find((l) => /\p{L}{2}/u.test(l)) ?? '';
+
+const memo = new WeakMap<Fila, { titulo: string; todo: string; partitura: boolean; empieza: string }>();
 export function buscable(f: Fila) {
   let b = memo.get(f);
   if (!b) {
@@ -25,6 +30,7 @@ export function buscable(f: Fila) {
       titulo: llano(f.titulo),
       todo: llano(`${f.titulo} ${f.autor} ${f.texto.replace(/\[[^\]]*\]|<\/?[iub]>|\{[^}]*\}/g, '')}`).replace(/[^a-z0-9ñ]+/g, ' '),
       partitura: tienePartitura(f.texto),
+      empieza: empieza(f.texto),
     };
     memo.set(f, b);
   }

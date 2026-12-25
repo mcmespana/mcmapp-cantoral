@@ -146,10 +146,12 @@ export function Buzon({ parte }: { parte: string }) {
             : !b ? <p className="nota">{fallo || 'Mirando qué hay…'}</p> : (
               <>
                 {fallo && <p className="malo-texto">{fallo}</p>}
-                <h2>Fallos en canciones</h2>
-                {abiertos(b.fallitos).length ? <ul>{abiertos(b.fallitos).map(una('fallitos'))}</ul> : <p className="nota">Ninguno pendiente.</p>}
-                <h2>Canciones que piden</h2>
-                {abiertos(b.solicitudes).length ? <ul>{abiertos(b.solicitudes).map(una('solicitudes'))}</ul> : <p className="nota">Ninguna pendiente.</p>}
+                <div className="de-gente">
+                <section><h2>Fallos en canciones</h2>
+                {abiertos(b.fallitos).length ? <ul>{abiertos(b.fallitos).map(una('fallitos'))}</ul> : <p className="nota">Ninguno pendiente.</p>}</section>
+                <section><h2>Canciones que piden</h2>
+                {abiertos(b.solicitudes).length ? <ul>{abiertos(b.solicitudes).map(una('solicitudes'))}</ul> : <p className="nota">Ninguna pendiente.</p>}</section>
+                </div>
                 {[...b.fallitos, ...b.solicitudes].some((p) => HECHO.test(p.status ?? '')) && <button type="button" onClick={() => setHechas(!hechas)}>{hechas ? 'Esconder las hechas' : 'Ver también las hechas'}</button>}
               </>
             )}

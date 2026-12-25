@@ -98,19 +98,20 @@ function Aspecto() {
 }
 
 function AlPublicar({ propone }: { propone: boolean }) {
-  const { modo, nube } = useAlmacen();
+  const { modo, nube, comparte } = useAlmacen();
   const servidor = modo === 'servidor' && !nube;
   return (
     <>
       <section>
         <h2>Qué pasa al publicar</h2>
         <p>{propone ? 'Tus cambios se quedan en este navegador hasta que pulsas Proponer. Alguien los mira, y si están bien los publica con tu nombre.'
-          : `Tus cambios se quedan en este navegador hasta que pulsas Publicar. ${nube ? 'Entonces los ve todo el que esté en el editor, y en unos minutos los tienen las apps.' : 'Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.'}`}</p>
-        <p>Podéis editar varios a la vez. Lo que publique otra persona te llega solo y se junta con lo tuyo; si habéis cambiado lo mismo, se te pregunta.</p>
+          : comparte ? 'Lo que cambias se guarda solo y lo ve al momento todo el que esté en el editor. A las apps no llega nada hasta que alguien pulsa Publicar; entonces sale en segundo plano, y en un par de minutos lo tienen.'
+            : 'Tus cambios se quedan en este navegador hasta que pulsas Publicar. Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.'}</p>
+        <p>Podéis editar varios a la vez. Lo {comparte ? 'de los demás' : 'que publique otra persona'} te llega solo y se junta con lo tuyo; si habéis cambiado lo mismo, se te pregunta.</p>
         {servidor && !propone && <p><a href="/">Abrir el gestor de antes</a></p>}
         {modo === 'prueba' && <p>Esto es una prueba: puedes tocarlo todo, pero no se publica nada. <a href={enlace('canciones')}>Volver a las canciones</a></p>}
       </section>
-      {nube && !propone && <BaseDeDatos />}
+      {comparte && <GitHub />}
       {servidor && !propone && <Repositorio />}
     </>
   );
@@ -251,16 +252,45 @@ function AjustesIa({ manda, prueba }: { manda: boolean; prueba: boolean }) {
   );
 }
 
-function BaseDeDatos() {
-  const [b, setB] = useState<{ pendientes: number; puente: { cuando?: number } } | null>(null);
-  useEffect(() => { pedir<{ pendientes: number; puente: { cuando?: number } }>('/api/editor/base').then(setB, () => {}); }, []);
-  const hace = b?.puente.cuando ? Math.round((Date.now() / 1000 - b.puente.cuando) / 60) : null;
+const CLAVE_GITHUB = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
+  name: 'Editor del cantoral', description: 'Avisar a GitHub al publicar', target_name: 'mcmespana', expires_in: '366', actions: 'write',
+})}`;
+
+/** La clave con la que Publicar pone en marcha el envío a las apps. */
+function GitHub() {
+  const manda = mandaAqui(useSesion());
+  const [avisa, setAvisa] = useState<boolean | null>(null);
+  const [cambia, setCambia] = useState(false);
+  const [clave, setClave] = useState('');
+  const [va, setVa] = useState(false);
+  useEffect(() => { pedir<{ avisa: boolean }>('/api/editor/envios').then((r) => setAvisa(r.avisa), () => {}); }, []);
+  const pon = () => {
+    setVa(true);
+    pedir('/api/editor/github', { token: clave.trim() }, 'PUT').then(() => {
+      setAvisa(true);
+      setCambia(false);
+      setClave('');
+      avisar('Funciona. Lo que publiques sale en el momento.');
+    }, avisarFallo).finally(() => setVa(false));
+  };
   return (
     <section>
       <h2>De camino a las apps</h2>
-      <div className="ajuste"><span>{!b ? 'Mirando…' : b.pendientes ? `${cuantas(b.pendientes, 'archivo publicado que todavía no ha llegado', 'archivos publicados que todavía no han llegado')} a las apps` : 'Las apps tienen todo lo publicado'}
-        {hace !== null && <small className="debajo">{hace < 2 ? 'Comprobado ahora mismo' : hace < 90 ? `Comprobado hace ${hace} minutos` : `Sin comprobar desde hace ${Math.round(hace / 60)} horas`}. Se mira solo cada pocos minutos.</small>}</span>
-        <a className="boton" href="https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/editor.yml" target="_blank" rel="noreferrer">Ver en GitHub</a></div>
+      <div className="ajuste"><span>{avisa === false ? 'Falta la clave de GitHub' : 'Publicar avisa a GitHub'}<small className="debajo">{avisa === false ? 'Sin ella lo publicado se queda guardado aquí, pero no llega a las apps.' : 'Él lo lleva al repositorio y a las apps, en segundo plano.'}</small></span>
+        <span className="botones">{manda && avisa && !cambia && <button type="button" onClick={() => setCambia(true)}>Cambiar la clave</button>}<a className="boton" href={enlace('publicaciones')}>Ver publicaciones</a></span></div>
+      {avisa === false && !manda && <p>La pone quien administra.</p>}
+      {manda && (avisa === false || cambia) && (
+        <form className="campos-dialogo una" onSubmit={(e) => { e.preventDefault(); pon(); }}>
+          <ol className="pasos">
+            <li><a href={CLAVE_GITHUB} target="_blank" rel="noreferrer">Abre GitHub</a>: ya va casi todo relleno.</li>
+            <li>En «Repository access» elige «Only select repositories» y marca <strong>mcmapp-cantoral</strong>.</li>
+            <li>Pulsa «Generate token», cópiala y pégala aquí.</li>
+          </ol>
+          <label><span>Clave de GitHub</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" placeholder="github_pat_…" /></label>
+          <p className="nota">Solo sirve para poner en marcha el envío. Dura un año.</p>
+          <div className="botones"><button type="submit" className="principal" disabled={va || clave.trim().length < 20}>{va ? 'Probando…' : 'Probar y guardar'}</button>{cambia && <button type="button" onClick={() => setCambia(false)}>Dejar la que hay</button>}</div>
+        </form>
+      )}
     </section>
   );
 }

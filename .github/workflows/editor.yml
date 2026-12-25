@@ -1,10 +1,10 @@
 name: Junta el editor con el repositorio
 
-# El editor de la nube guarda en su base de datos. Esto lleva lo publicado al
-# repositorio (y de ahí a las apps), y al revés. Ver docs/BASE_DE_DATOS.md.
+# El editor de la nube guarda en su base de datos. Al pulsar Publicar pone esto
+# en marcha: lleva lo publicado al repositorio y de ahí a las apps, y le va
+# diciendo al editor por dónde va. Lo que se cambia a mano en el repositorio
+# entra en el editor por el mismo sitio. Ver docs/BASE_DE_DATOS.md.
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   push:
     branches: [main]
     paths: ['songs/**', 'packs/**', '!songs/songs-v*.json']
@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: write   # para poner en marcha la publicación en las apps
   id-token: write  # el carné con el que se identifica en el editor
 
 concurrency:
@@ -33,11 +32,20 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           python3 scripts/puente_editor.py
-      # Lo que sube un workflow no pone en marcha a los demás: hay que llamarlos.
-      - name: Publicar en las apps
-        if: steps.puente.outputs.subido == 'si'
+      # Lo que sube un workflow no pone en marcha a los demás, así que se hace
+      # aquí lo mismo que en generate_and_upload.yml y publicar-packs.yml.
+      - name: Subir a las apps
+        if: steps.puente.outputs.subir == 'si'
         env:
-          GH_TOKEN: ${{ github.token }}
+          FIREBASE_URL: ${{ secrets.FIREBASE_URL }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
-          gh workflow run generate_and_upload.yml --ref main
-          gh workflow run publicar-packs.yml --ref main
+          python3 scripts/crear_songs_json.py
+          python3 scripts/update_firebase.py
+          python3 scripts/packs.py publish
+      - name: Decir que ya está
+        if: steps.puente.outputs.subir == 'si'
+        run: python3 scripts/puente_editor.py listo "${{ steps.puente.outputs.hasta }}"
+      - name: Decir que ha fallado
+        if: failure()
+        run: python3 scripts/puente_editor.py fallo "${{ steps.puente.outputs.hasta }}"

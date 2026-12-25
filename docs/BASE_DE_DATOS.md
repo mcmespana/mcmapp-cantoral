@@ -3,7 +3,7 @@
 Con `DATABASE_URL`, el editor de Vercel guarda en Postgres (Neon). Sin ella, en producción de Vercel sale el modo prueba, y en el NAS se guarda en git como siempre.
 
 ```
-Editor (Vercel) ──► Postgres ◄── cada 5 min ── GitHub Actions ──► repositorio ──► apps
+Editor ── se guarda solo ──► Postgres ── Publicar ──► GitHub Actions ──► repositorio y apps
 ```
 
 Las apps no notan nada: siguen leyendo lo que sale del repositorio.
@@ -16,14 +16,28 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | --- | --- |
 | `archivos` | Lo que hay ahora: canciones, repertorios, etiquetas y categorías, con su ruta de siempre |
 | `versiones`, `publicaciones` | Todo lo que ha habido, quién y cuándo |
+| `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
+| `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
 | `documentos` | Usuarios, ajustes de la IA, correo, avisos y propuestas |
 | `presencia` | Quién está dentro y en qué canción |
 
-La contraseña de cada usuario se guarda como huella. La clave de Claude y la contraseña del correo están en `documentos`: quien tenga la conexión a la base las puede leer.
+La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub y la contraseña del correo están en `documentos`: quien tenga la conexión a la base las puede leer.
+
+## Editar entre varios
+
+Todo va por `scripts/admin/mesa.py`. Cada navegador dice de qué versión parte (`foto`, lo publicado, y `rev`, lo de a medias). Si no es la última, el servidor no guarda: le manda solo lo nuevo, el navegador lo junta con lo suyo y vuelve a probar. Quien junta es siempre el navegador (`editor/src/motor/juntar.ts`), y si dos han cambiado la misma línea se pregunta. Cada navegador mira lo de los demás cada 2,5 segundos, o cada 5 si está solo.
+
+Un colaborador no comparte mesa: lo suyo se queda en su navegador hasta que lo propone.
+
+## Publicar
+
+Publicar pasa lo elegido a `archivos` en una sola transacción, apunta el envío y avisa a GitHub en ese momento. Necesita una clave de GitHub, que se pega en Ajustes, Publicar (o la variable `CANTORAL_GITHUB_TOKEN`): *fine-grained*, solo para este repositorio y solo con permiso de *Actions* para escribir. Sin ella lo publicado queda guardado y sale cuando se ponga, o con el siguiente cambio en `main`.
+
+Publicaciones enseña cada envío y deja reintentarlo. Si GitHub no dice nada en diez minutos, sale como parado.
 
 ## El puente
 
-`.github/workflows/editor.yml` corre `scripts/puente_editor.py` cada cinco minutos y con cada cambio en `main`. Lleva al repositorio lo publicado en el editor y al editor lo que haya cambiado en el repositorio. Se identifica con el carné que GitHub da a cada ejecución (OIDC), así que no hay ninguna clave que guardar. **Solo funciona desde `main`.** Mientras el editor esté en modo prueba no hace nada, y no da error.
+`.github/workflows/editor.yml` corre `scripts/puente_editor.py` cuando el editor lo avisa y con cada cambio en `main`. Lleva al repositorio lo publicado en el editor y al editor lo que haya cambiado en el repositorio; en la misma ejecución genera el catálogo, lo sube a Firebase y le dice al editor cómo ha ido. Se identifica con el carné que GitHub da a cada ejecución (OIDC), así que no hay ninguna clave que guardar. **Solo funciona desde `main`.** Mientras el editor esté en modo prueba no hace nada, y no da error.
 
 Si los dos han cambiado la misma canción, gana el editor y lo del repositorio queda en «Versiones anteriores».
 
@@ -44,5 +58,5 @@ Mientras el NAS y la nube convivan, se publica en uno de los dos: lo del NAS lle
 ## Probarlo aquí
 
 ```bash
-PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py   # la vacía entera
+PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py   # la vacía entera
 ```

@@ -7,6 +7,7 @@ import '@fontsource/rubik/latin-700.css';
 import { createRoot } from 'react-dom/client';
 import { almacen } from './almacen';
 import { App } from './App';
+import { volverAlDestino } from './navegar';
 import './estilos.css';
 
 // Con el editor abierto se ha puesto una versión nueva y sus trozos ya no están: se guarda y se recarga, una vez.
@@ -19,5 +20,6 @@ addEventListener('vite:preloadError', (e) => {
   location.reload();
 });
 
+volverAlDestino();
 const raiz = document.getElementById('root');
 if (raiz) createRoot(raiz).render(<App />);

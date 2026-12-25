@@ -47,17 +47,26 @@ function conColores(html: string): string {
 
 /** Se pinta en el marco de atrás y se cambia al estar lista, para pasar de una a otra sin parpadeo. */
 export function Hoja({ texto }: { texto: string }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [fallo, setFallo] = useState('');
+  const [ancha, setAncha] = useState(false);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const o = new ResizeObserver(() => setAncha(el.clientWidth >= 680));
+    o.observe(el);
+    return () => o.disconnect();
+  }, [fallo]);
   const [notacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro] = useOscuro();
   const [marcos, setMarcos] = useState(['', '']);
   const [delante, setDelante] = useState(0);
   const cual = useRef(0);
-  const [fallo, setFallo] = useState('');
   useEffect(() => {
     let vale = true;
     cargarHoja().then(() => {
       if (!vale) return;
-      const html = conColores(pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro }).html);
+      const html = conColores(pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro, flow: ancha }).html);
       const atras = 1 - cual.current;
       setMarcos((m) => {
         // Si es la que ya está delante, no hay nada que cambiar.
@@ -67,10 +76,10 @@ export function Hoja({ texto }: { texto: string }) {
       setFallo('');
     }).catch((e: Error) => vale && setFallo(e.message));
     return () => { vale = false; };
-  }, [texto, notacion, oscuro]);
+  }, [texto, notacion, oscuro, ancha]);
   if (fallo) return <p className="aviso-hoja" role="alert">{fallo}</p>;
   return (
-    <div className="hoja-fija">
+    <div className="hoja-fija" ref={caja}>
       {marcos.map((html, i) => <iframe key={i} title={i === delante ? 'Hoja de la canción' : ''} aria-hidden={i !== delante} tabIndex={i === delante ? 0 : -1} srcDoc={html} style={i === delante ? undefined : { visibility: 'hidden' }}
         onLoad={() => { if (html && i !== cual.current) { cual.current = i; setDelante(i); } }} />)}
     </div>

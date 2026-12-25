@@ -4,7 +4,8 @@
 
 Le manda al editor todo lo editable que hay en `main`; el editor se queda con lo
 que haya cambiado aquí y devuelve lo que se ha publicado allí. Eso se escribe, se
-sube, y se vuelve a preguntar hasta que los dos digan lo mismo.
+sube, y se vuelve a preguntar hasta que los dos digan lo mismo. Al acabar de
+subirlo a las apps, `puente_editor.py listo|fallo <envío>` se lo cuenta al editor.
 
 Solo usa la biblioteca estándar. Se identifica con el carné OIDC de GitHub.
 """
@@ -42,8 +43,9 @@ def editables() -> dict:
     return {p.relative_to(RAIZ).as_posix(): p.read_text(encoding="utf-8", newline="") for x in PATRONES for p in sorted(RAIZ.glob(x))}
 
 
-def pregunta(archivos: dict) -> dict:
-    req = urllib.request.Request(EDITOR + "/api/editor/puente", data=json.dumps({"archivos": archivos}).encode(), method="POST",
+def llama(ruta: str, cuerpo: dict) -> dict:
+    cuerpo["url"] = "{GITHUB_SERVER_URL}/{GITHUB_REPOSITORY}/actions/runs/{GITHUB_RUN_ID}".format_map(os.environ)
+    req = urllib.request.Request(EDITOR + ruta, data=json.dumps(cuerpo).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + carne(), "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -54,6 +56,10 @@ def pregunta(archivos: dict) -> dict:
             print("::notice::El editor está en modo prueba, sin base de datos: no hay nada que juntar.")
             sys.exit(0)
         sys.exit(f"El editor ha dicho {e.code}: {dicho[:300]}")
+
+
+def pregunta(archivos: dict) -> dict:
+    return llama("/api/editor/puente", {"archivos": archivos, "sha": git("rev-parse", "HEAD").strip()})
 
 
 def escribe(bajar: dict) -> None:
@@ -97,11 +103,16 @@ def main() -> None:
         git("fetch", "origin", "main")
         git("reset", "--hard", "origin/main")
     else:
-        sys.exit("No se ponen de acuerdo. Lo intentaré en la próxima.")
-    if subido and os.environ.get("GITHUB_OUTPUT"):
+        sys.exit("No se ponen de acuerdo. Hay que volver a intentarlo.")
+    # Con un envío a medias se sube aunque no haya nada nuevo: puede que la otra vez fallara.
+    if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write("subido=si\n")
+            f.write(f"hasta={r['hasta']}\nsubir={'si' if subido or r['hasta'] else 'no'}\n")
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 1:
+        main()
+    else:  # listo|fallo, y hasta qué envío
+        llama("/api/editor/puente/paso", {"estado": sys.argv[1], "hasta": int(sys.argv[2] or 0),
+                                          "nota": "No ha terminado de subir en GitHub." if sys.argv[1] == "fallo" else ""})

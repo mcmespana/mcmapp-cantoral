@@ -38,16 +38,18 @@ function leible(path: string, texto: string | null): string {
   ].filter(Boolean).join('\n');
 }
 
-export function LineaCambio({ p, nota, malo, abierto = false, botones, children }: { p: Cambio; nota?: string; malo?: boolean; abierto?: boolean; botones?: ReactNode; children?: ReactNode }) {
+/** `quien` va detrás de lo que cambia; `antes`, delante de todo. */
+export function LineaCambio({ p, nota, quien, malo, abierto = false, antes, botones, children }: { p: Cambio; nota?: string; quien?: string; malo?: boolean; abierto?: boolean; antes?: ReactNode; botones?: ReactNode; children?: ReactNode }) {
   const [ver, setVer] = useState(abierto);
   const dif = useMemo(() => (ver ? diferencias(leible(p.path, p.antes), leible(p.path, p.despues)) : []), [ver, p]);
   const soloSitio = !!p.de && p.antes === p.despues;
   return (
     <li className={malo ? 'choque' : ''}>
       <div className="cambio">
+        {antes}
         <button type="button" className="cambio-abre" aria-expanded={ver} disabled={soloSitio} onClick={() => setVer(!ver)}>
           <ChevronRight size={17} className={ver ? 'gira' : ''} style={soloSitio ? { visibility: 'hidden' } : undefined} />
-          <span className="tit">{nombreDe(p)}<small>{nota ?? donde(p)}</small></span>
+          <span className="tit">{nombreDe(p)}<small>{nota ?? donde(p)}{quien && `. ${quien}`}</small></span>
         </button>
         {botones}
       </div>

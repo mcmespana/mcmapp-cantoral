@@ -6,7 +6,10 @@ Sustituye a la interfaz de `scripts/admin/static`, que sigue funcionando al lado
 ## Cómo funciona
 
 - El navegador tiene **todo el cantoral en memoria** (`src/almacen.ts`). Cada acción es una función pura de `src/motor/` que devuelve un `Lote`: qué ficheros quedan y cuáles se mueven. Por eso todo se puede deshacer.
-- Los cambios se acumulan y se guardan en el navegador. **Publicar** los manda juntos a `POST /api/editor/publicar`, que hace un solo commit y lo sube.
+- En la web, lo que se cambia se guarda solo en la base de datos y lo ven los demás en segundos (`src/almacen.ts`, `POST /api/editor/guardar`). **Publicar** elige qué sale a las apps, y va en segundo plano: cómo va se ve en `#/publicaciones`. Cómo funciona por dentro, en `docs/BASE_DE_DATOS.md`.
+- En el NAS los cambios se acumulan en el navegador y **Publicar** los manda juntos a `POST /api/editor/publicar`, que hace un solo commit y lo sube.
+- Las apps enlazan a una canción con `#/abrir/<categoría>/<fichero>` (cada trozo, con `encodeURIComponent`). No cambiar esa dirección: hay móviles con versiones viejas.
+- El uso principal es en ordenador. A partir de 1700 px hay lista de al lado al editar, y a partir de 2100 (2K), columnas en el catálogo y los datos de la canción abiertos (final de `src/estilos.css`).
 - El servidor es el mismo del gestor (`scripts/admin/server.py`); lo del editor está en `scripts/admin/editor_api.py`. Guarda en git (el NAS) o en Postgres (la nube): [`docs/BASE_DE_DATOS.md`](../docs/BASE_DE_DATOS.md). Las conversiones de Word, LaTeX, doceacordes, fotos y MusicXML son las de siempre, en Python.
 
 ```bash

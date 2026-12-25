@@ -1,12 +1,12 @@
-import { CalendarHeart, CloudUpload, Download, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { almacen, recordar, type Ultima, useAlmacen } from './almacen';
-import { acompanar, soyLaUnica, useCompaneros, usarAqui } from './companeros';
+import { CalendarHeart, CloudUpload, Rocket, Download, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
+import { acompanar, deCamino, soyLaUnica, useCompaneros, usarAqui } from './companeros';
 import { tinte } from './colores';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
 import { cargarFuentes } from './fuentes';
-import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
+import { abrirCancion, abrirDeFuera, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
 import { type Seccion, SECCIONES } from './secciones';
 import { mirarSesion, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
@@ -22,6 +22,7 @@ const Eventos = lazy(() => import('./ui/Eventos').then((m) => ({ default: m.Even
 const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
+const Publicaciones = lazy(() => import('./ui/Publicaciones').then((m) => ({ default: m.Publicaciones })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
 const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default: m.Portada })));
@@ -49,11 +50,16 @@ almacen.alMover = (mueve) => {
 };
 
 /** Lo que ha llegado de otra persona, y qué ha pasado con lo mío. */
+let dichos = new Set<string>();
 function contar(r: Replantado, u: Ultima | null) {
-  const n = r.choques.size;
+  // Lo que se comparte llega cada pocos segundos: cada cosa se dice una vez.
+  const nuevos = [...r.choques.keys()].filter((p) => !almacen.comparte || !dichos.has(p));
+  dichos = new Set(r.choques.keys());
+  const n = nuevos.length;
   const titulo = (p: string) => almacen.cat.porPath.get(p)?.titulo ?? '';
   const quien = u?.quien || 'Alguien';
-  if (n) return avisar(`${u ? `${quien} ha publicado` : 'Se ha publicado'} algo que tú también has cambiado${n === 1 && titulo([...r.choques.keys()][0]) ? `, en «${titulo([...r.choques.keys()][0])}»` : ''}.`, { titulo: 'Elegir', hacer: () => publicarSe() }, true);
+  if (n && almacen.comparte) return avisar(`Otra persona ha cambiado lo mismo que tú${n === 1 && titulo(nuevos[0]) ? ` en «${titulo(nuevos[0])}»` : ''}.`, { titulo: 'Elegir', hacer: () => publicarSe() }, true);
+  if (n) return avisar(`${u ? `${quien} ha publicado` : 'Se ha publicado'} algo que tú también has cambiado${n === 1 && titulo(nuevos[0]) ? `, en «${titulo(nuevos[0])}»` : ''}.`, { titulo: 'Elegir', hacer: () => publicarSe() }, true);
   const [nueva] = r.renumeradas;
   if (nueva) return avisar(`Su número ya lo tenía otra: «${titulo(nueva[1])}» pasa al ${almacen.cat.porPath.get(nueva[1])?.numero ?? 'final'}.`);
   if (r.restauradas.length) return avisar(`«${titulo(r.restauradas[0])}» no se borra: alguien la acaba de cambiar.`, undefined, true);
@@ -73,7 +79,7 @@ export function App() {
   const [paleta, setPaleta] = useState(false);
   const [publica, setPublica] = useState(false);
 
-  const { gente, propuestas, otra } = useCompaneros();
+  const { gente, propuestas, envio, otra } = useCompaneros();
   const propone = sesion.yo?.rol === 'colaborador';
 
   const abrir = async () => {
@@ -100,9 +106,19 @@ export function App() {
     }).catch(() => {});
   }, [a.modo, a.nube, a.cargado, propone]);
   useEffect(() => (a.cargado ? acompanar(contar) : undefined), [a.cargado]);
+  const iba = useRef(false);
+  useEffect(() => {
+    if (!envio) return;
+    const ver = { titulo: 'Ver', hacer: () => ir('publicaciones') };
+    if (iba.current && envio.estado === 'listo') avisar('Lo publicado ya está en las apps.');
+    if (iba.current && (envio.estado === 'fallo' || envio.estado === 'parado')) avisar('Lo último publicado no ha llegado a las apps.', ver, true);
+    iba.current = deCamino(envio);
+  }, [envio]);
+  useEffect(() => { if (a.guardado === 'no' && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
   useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
   useEffect(() => { document.documentElement.dataset.letra = letra; }, [letra]);
   useEffect(() => { deAntes(sitio, resto); }, [sitio, resto]);
+  useEffect(() => { if (a.cargado && sitio === 'abrir') abrirDeFuera(resto); }, [a.cargado, sitio, resto]);
   useEffect(() => { if (a.sinSitio) avisar('Este navegador no deja guardar: si recargas, pierdes lo que no hayas publicado.', undefined, true); }, [a.sinSitio]);
 
   useEffect(() => {
@@ -137,12 +153,14 @@ export function App() {
 
   const pendientes = a.cargado ? a.pendientes().length : 0;
   useEffect(() => {
-    const f = () => almacen.persistir();
+    const f = () => { almacen.persistir(); almacen.guardarYa(); };
     const v = () => setPublica(true);
     window.addEventListener('pagehide', f);
+    document.addEventListener('visibilitychange', f);
     window.addEventListener('ver-pendientes', v);
     return () => {
       window.removeEventListener('pagehide', f);
+      document.removeEventListener('visibilitychange', f);
       window.removeEventListener('ver-pendientes', v);
     };
   }, []);
@@ -161,9 +179,10 @@ export function App() {
     { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
     { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'menu cuenta tema', hacer: () => ir('ajustes') },
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
+    ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
-  ], [oscuro, notacion]);
+  ], [oscuro, notacion, a.comparte]);
 
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
   if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
@@ -175,11 +194,13 @@ export function App() {
   const pantalla = (() => {
     switch (sitio) {
       case 'cancion': return <Cancion path={`songs/${resto}`} />;
+      case 'abrir': return null;
       case 'traer': return <Traer lista={resto} />;
       case 'eventos': return <Eventos parte={resto} />;
       case 'repertorio': return <Repertorio key={resto} slug={resto} />;
       case 'etiquetas': return <Etiquetas elegida={resto} />;
       case 'buzon': return <Buzon parte={resto} />;
+      case 'publicaciones': return <Publicaciones />;
       case 'ajustes': return <Ajustes parte={resto} />;
       default: return <Catalogo filtro={resto} />;
     }
@@ -194,6 +215,8 @@ export function App() {
       </a>
     );
   };
+  const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
+  const salud = envio && <span className="con-punto"><Rocket size={21} />{(vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span>;
   return (
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
@@ -202,10 +225,11 @@ export function App() {
         {movil ? (
           <>
             <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>
-            <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{(pendientes > 0 || propuestas > 0) && <i />}</span><span>Más</span></>} etiqueta="Más">
+            <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{(pendientes > 0 || propuestas > 0 || vaMal) && <i />}</span><span>Más</span></>} etiqueta="Más">
               {(cerrar) => (
                 <>
                   <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
+                  {a.comparte && <Opcion icono={<span className="de-seccion tinte" style={tinte(SECCIONES.publicaciones.color)}><Rocket size={18} /></span>} nota={envio ? COMO_VA[envio.estado] : undefined} onClick={() => { cerrar(); ir('publicaciones'); }}>Publicaciones</Opcion>}
                   {(['etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
                   <hr />
                   <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
@@ -218,9 +242,11 @@ export function App() {
         ) : (
           <>
             <span className="hueco-flex" />
+            {a.comparte && <span className={`guardado ${a.guardado}`} role="status" title={a.porque || undefined}>{a.guardado === 'si' ? 'Guardado' : a.guardado === 'no' ? 'Sin guardar' : 'Guardando…'}</span>}
             <Caras gente={gente} />
             <button type="button" className="icono" onClick={() => setPaleta(true)} aria-label="Buscar cualquier cosa" title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /></button>
             <button type="button" className="icono" onClick={() => ponerOscuro(!oscuro)} aria-label={oscuro ? 'Tema claro' : 'Tema oscuro'} title={oscuro ? 'Tema claro' : 'Tema oscuro'}>{oscuro ? <Sun size={21} /> : <Moon size={21} />}</button>
+            {salud && a.comparte && <a className="icono tinte" style={tinte(SECCIONES.publicaciones.color)} href={enlace('publicaciones')} aria-label={`Publicaciones. ${COMO_VA[envio.estado]}`} title={`Publicaciones: ${COMO_VA[envio.estado]}`} aria-current={activo === 'publicaciones' ? 'page' : undefined}>{salud}</a>}
             <a className="icono tinte" style={tinte(SECCIONES.ajustes.color)} href={enlace('ajustes')} aria-label="Ajustes" title="Ajustes" aria-current={activo === 'ajustes' ? 'page' : undefined}><Settings size={21} /></a>
             <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}>
               <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>{hacerlo}</span>

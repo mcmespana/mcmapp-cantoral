@@ -20,16 +20,16 @@ export function Historial({ path, cerrar }: { path: string; cerrar: () => void }
   const [fallo, setFallo] = useState('');
   const [cual, setCual] = useState<Version | null>(null);
   const [texto, setTexto] = useState<string | null>(null);
-  const publicado = almacen.movidas.get(path) ?? path;
+  const publicado = almacen.origen(path);
   useEffect(() => {
-    if (!almacen.base.has(publicado)) return setVs([]);
+    if (publicado === null) return setVs([]);
     pedir<{ versiones: Version[] }>(`/api/editor/historial?path=${encodeURIComponent(publicado)}`).then((r) => {
       setVs(r.versiones);
       setCual(r.versiones[0] ?? null);
     }, (e: Error) => setFallo(e.message));
   }, [publicado]);
   useEffect(() => {
-    if (!cual) return;
+    if (!cual || publicado === null) return;
     let vale = true;
     setTexto(null);
     pedir<{ texto: string }>(`/api/editor/historial?path=${encodeURIComponent(publicado)}&version=${cual.version}&en=${encodeURIComponent(cual.en)}`).then((r) => vale && setTexto(r.texto), (e: Error) => vale && setFallo(e.message));
