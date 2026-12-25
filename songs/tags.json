@@ -53,5 +53,20 @@
   },
   "taize": {
     "label": "Taizé"
+  },
+  "pascua": {
+    "label": "Pascua"
+  },
+  "entrada": {
+    "label": "Entrada"
+  },
+  "ofertorio": {
+    "label": "Ofertorio"
+  },
+  "comunion": {
+    "label": "Comunión"
+  },
+  "aclamacion": {
+    "label": "Aclamación"
   }
 }
