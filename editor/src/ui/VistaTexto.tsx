@@ -2,12 +2,13 @@ import { autocompletion, closeBrackets, type CompletionContext, completionKeymap
 import { defaultKeymap, historyKeymap } from '@codemirror/commands';
 import { type Diagnostic, linter, lintKeymap } from '@codemirror/lint';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { EditorState, RangeSetBuilder } from '@codemirror/state';
+import { EditorState, RangeSetBuilder, type Transaction } from '@codemirror/state';
 import { Decoration, type DecorationSet, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 import { mesa, useMesa } from '../estado';
 import { acordesDelTono, esAcorde, esNota } from '../motor/acordes';
 import { acordesUsados, clasificar, dato } from '../motor/cancion';
+import { acordesPorPonerBien } from '../motor/escribir';
 import { revisar } from '../motor/revisar';
 
 const marca = (c: string) => Decoration.mark({ class: c });
@@ -48,6 +49,41 @@ const colores = ViewPlugin.fromClass(
   },
   { decorations: (v) => v.decorations },
 );
+
+/**
+ * Lo que se va escribiendo: al salir de un acorde se pone bien (`[em]` → `[Em]`).
+ * Solo mira las líneas tocadas; lo que ya estaba en la canción no cambia solo.
+ */
+function alEscribir() {
+  let tocado: { from: number; to: number } | null = null;
+  const apuntar = (trs: readonly Transaction[]) => {
+    for (const tr of trs) {
+      if (!tr.docChanged) continue;
+      if (tocado) tocado = { from: tr.changes.mapPos(tocado.from, -1), to: tr.changes.mapPos(tocado.to, 1) };
+      if (!tr.isUserEvent('input') || tr.isUserEvent('input.corrige')) continue;
+      tr.changes.iterChangedRanges((_a, _b, from, to) => { tocado = { from: Math.min(from, tocado?.from ?? from), to: Math.max(to, tocado?.to ?? to) }; });
+    }
+  };
+  const corregir = (v: EditorView, todo = false) => {
+    if (!tocado || v.composing) return;
+    const doc = v.state.doc;
+    const tipos = clasificar(doc.toString().split('\n'));
+    const changes: { from: number; to: number; insert: string }[] = [];
+    let dentro = false;
+    for (let n = doc.lineAt(tocado.from).number; n <= doc.lineAt(Math.min(tocado.to, doc.length)).number; n++) {
+      if (tipos[n - 1].tipo !== 'letra') continue;
+      const l = doc.line(n);
+      for (const c of acordesPorPonerBien(l.text)) {
+        const [from, to] = [l.from + c.from, l.from + c.to];
+        if (!todo && v.state.selection.ranges.some((r) => r.head >= from && r.head <= to)) dentro = true;
+        else changes.push({ from, to, insert: c.insert });
+      }
+    }
+    if (!dentro) tocado = null;
+    if (changes.length) v.dispatch({ changes, userEvent: 'input.corrige' });
+  };
+  return { apuntar, corregir };
+}
 
 const DIRECTIVAS = [
   ['{soc}\n${letra}\n{eoc}', 'Estribillo'], ['{chorus}', 'Repetir el estribillo'], ['{start_of_bridge}\n${letra}\n{end_of_bridge}', 'Puente'],
@@ -97,6 +133,7 @@ export function VistaTexto() {
 
   useEffect(() => {
     if (!caja.current) return;
+    const deprisa = alEscribir();
     const view = new EditorView({
       state: mesa.state,
       parent: caja.current,
@@ -107,10 +144,16 @@ export function VistaTexto() {
           mesa.quien = 'texto';
         }
         mesa.tras(v.state, trs.some((t) => t.docChanged));
+        deprisa.apuntar(trs);
+        deprisa.corregir(v);
       },
     });
     mesa.view = view;
+    const alSalir = () => deprisa.corregir(view, true);
+    view.contentDOM.addEventListener('blur', alSalir);
     return () => {
+      view.contentDOM.removeEventListener('blur', alSalir);
+      alSalir();
       mesa.view = null;
       view.destroy();
     };
