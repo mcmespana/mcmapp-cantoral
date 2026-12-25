@@ -18,7 +18,7 @@ describe('la mano izquierda', () => {
     expect(trastes('G')).toBe('320003');
   });
   it('en todo el cantoral: las notas del acorde, ninguna de más y el bajo abajo', () => {
-    const todos = new Set(canciones.flatMap(({ texto }) => [...texto.matchAll(/\[([A-G][^\]*]*)\]/g)].map((m) => m[1])));
+    const todos = new Set(canciones.flatMap(({ texto }) => [...texto.matchAll(/\[(\(?[A-G][^\]*]*)\]/g)].map((m) => m[1])));
     expect(todos.size).toBeGreaterThan(50);
     for (const a of todos) {
       const suyas = new Set(notasDe(a).map((n) => n % 12));
@@ -35,6 +35,7 @@ describe('la mano izquierda', () => {
   });
   it('la cejilla lo sube todo, y lo que no es un acorde calla', () => {
     expect(digitar('C', 2)).toEqual(digitar('C').map((n) => n && n + 2));
+    expect(digitar('(Em)')).toEqual(digitar('Em'));
     expect(digitar('hola')).toEqual([null, null, null, null, null, null]);
   });
 });

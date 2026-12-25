@@ -2,11 +2,11 @@
  * Los acordes sobre la letra. Se arrastran, se tocan o se llevan con el
  * teclado; todo acaba siendo un cambio mínimo en el ChordPro.
  */
-import { AlignLeft, ArrowDown, ArrowUp, Captions, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, ListMusic, Music, Pencil, Play, Plus, Repeat, Square, StretchHorizontal, Trash2, WandSparkles, X } from 'lucide-react';
+import { AlignLeft, ArrowDown, ArrowUp, Captions, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, ListMusic, Music, Parentheses, Pencil, Play, Plus, Repeat, Square, StretchHorizontal, Trash2, WandSparkles, X } from 'lucide-react';
 import { lazy, memo, Suspense, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { mesa, useMesa } from '../estado';
-import { acordesDelTono, aIngles, esAcorde, esNota, mostrar, type Notacion } from '../motor/acordes';
+import { acordesDelTono, aIngles, alternarPaso, dePaso, esAcorde, esNota, mostrar, type Notacion } from '../motor/acordes';
 import {
   acordesUsados, armonizar, bloqueDe, bloques, borrarLineas, cambiarValor, clasificar, dato, duplicar, estribillos, inicios, insertarTras, marcarSeccion, modeloDe, moverLineas,
   type Rango, seccionDe, type TipoLinea,
@@ -302,6 +302,11 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
     elegir({ ...elegido, acorde: null });
   };
 
+  /** Entre paréntesis o sin ellos: un acorde de paso. */
+  const paso = () => {
+    if (nombreElegido && !esNota(nombreElegido)) poner(alternarPaso(nombreElegido));
+  };
+
   const llevar = (de: { linea: number; i: number }, a: { linea: number; pos: number }) => {
     const raw = lineas[de.linea];
     const l = leerLinea(raw);
@@ -568,6 +573,9 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
       hecho();
       if (bloque) borrarBloque();
       else quitar();
+    } else if ((e.key === '(' || e.key === ')') && elegido?.acorde != null) {
+      hecho();
+      paso();
     } else if (e.key === 'Escape') {
       if (fila) setFila(null);
       else elegir(null);
@@ -833,6 +841,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
             <button type="button" className="icono" aria-label="Llevar a la sílaba anterior" disabled={!elegido} onClick={() => empujar(-1, false)}><ChevronLeft size={20} /></button>
             <button type="button" className="icono" aria-label="Llevar a la sílaba siguiente" disabled={!elegido} onClick={() => empujar(1, false)}><ChevronRight size={20} /></button>
             <button type="button" className="icono" aria-label="Editar la letra" disabled={!elegido} onClick={() => elegido && setEditando(elegido.linea)}><Pencil size={17} /></button>
+            <button type="button" className="icono" aria-label="Acorde de paso" aria-pressed={dePaso(nombreElegido) !== null} title="Acorde de paso, entre paréntesis: tecla (" disabled={!nombreElegido || esNota(nombreElegido)} onClick={paso}><Parentheses size={17} /></button>
             <button type="button" className="icono peligro" aria-label="Quitar el acorde" disabled={!nombreElegido} onClick={quitar}><Trash2 size={17} /></button>
             <span className="corte" />
             <form className={pideFila || sonVarios(otro) ? 'otro-acorde ancho' : 'otro-acorde'} onSubmit={(e) => {

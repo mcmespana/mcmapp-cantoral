@@ -69,5 +69,6 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 - Correo: lo que se manda a una cuenta de Gmail sale en el Buzón y se añade con un toque. Se pone en Ajustes, Correo.
 - Corregir con la grabación sonando al lado, más lenta y repitiendo un trozo.
 - Acordes en fila: con una sílaba elegida se escribe la progresión entera (`Sol Re Mim Do`) y cada clic pone el siguiente. Las teclas 1 a 9 cambian cuál toca y Esc la suelta.
+- Acordes de paso, `[(Em)]`: con el acorde elegido, el botón de los paréntesis o la tecla `(` los pone y los quita. También se pueden escribir: `(lam)`.
 - Oír lo que se ha escrito, con guitarra, desde el verso en el que se está. Sirve también sin grabación.
 - Buscar la grabación sola: Buzón, Por mirar, «Sin ninguna grabación», o al pulsar «Escuchar» en una que no tiene. Propone el vídeo, y al aceptarlo pone también quién la canta y cuánto dura si faltaba. 90 canciones vienen ya buscadas; para el resto hace falta una clave gratuita de Google en Ajustes, Grabaciones.

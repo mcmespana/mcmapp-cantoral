@@ -105,6 +105,10 @@ def _es_signs(tok: str) -> str:
     return root + ("m" if sign == "-" else "") + rest
 
 
+# «(Em)»: acorde de paso, forma oficial de ChordPro.
+_PASSING_RX = re.compile(r"^\(([^()]+)\)$")
+
+
 def _strip_parens(tok: str) -> str:
     return _es_signs(tok.strip("()[]"))
 
@@ -120,7 +124,12 @@ def is_lenient_chord(tok: str) -> bool:
 
 
 def to_english(tok: str) -> str:
-    """Acorde en cualquier notación → inglés («Sol7» → G7, «sim» → Bm, «em» → Em)."""
+    """Acorde en cualquier notación → inglés («Sol7» → G7, «sim» → Bm, «em» → Em).
+
+    Entre paréntesis es un acorde de paso y los conserva: «(lam)» → (Am)."""
+    paso = _PASSING_RX.match(tok.strip("[]"))
+    if paso:
+        return f"({to_english(paso.group(1))})"
     t = _strip_parens(tok)
     # «FA#» / «SOL#m»: la nota en mayúsculas no puede llevar el sostenido
     # pegado en la traducción de doceacordes, que espera «Fa#». Se normaliza
@@ -485,8 +494,8 @@ def _translate_chords(chords: List[Tuple[int, str]], unknown: Dict[str, str],
         t = _strip_parens(tok)
         if re.match(r"^(?:do|re|mi|fa|sol|la|si)$", t):
             ambiguous.add(t)
-        en = to_english(t)
-        if not EN_CHORD_RX.match(en):
+        en = to_english(tok)
+        if not EN_CHORD_RX.match(en.strip("()") if _PASSING_RX.match(en) else en):
             unknown[tok] = en
         res.append((pos, en))
     return res
