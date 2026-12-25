@@ -4,7 +4,7 @@
 
 Además del Word grande del cantoral (`docx2chordpro.py`), a veces llegan Words
 sueltos con unas pocas canciones (p. ej. «Letras con acordes guitarra.docx»).
-Se dejan en `scripts/input/word/` y el admin las enseña en «📥 Importar del
+Se dejan en `fuentes/word/` y el admin las enseña en «📥 Importar del
 cantoral» junto a las del Word grande: misma lista, mismos botones. La única
 diferencia es que estos Words no tienen secciones (Heading1), así que la
 categoría se elige al importar.
@@ -40,7 +40,7 @@ from xml.etree import ElementTree as ET
 import docx2chordpro as d2c
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-EXTRA_DIR = SCRIPT_DIR / "input" / "word"
+EXTRA_DIR = SCRIPT_DIR.parent / "fuentes" / "word"
 
 W = d2c.W
 
@@ -53,7 +53,7 @@ _INTRO_RE = re.compile(r"^\s*intro\b\s*[:→>-]*\s*", re.IGNORECASE)
 
 
 def list_extra_docx() -> List[Path]:
-    """Words de `scripts/input/word/` (sin los temporales «~$…» de Word)."""
+    """Words de `fuentes/word/` (sin los temporales «~$…» de Word)."""
     if not EXTRA_DIR.exists():
         return []
     return sorted(p for p in EXTRA_DIR.glob("*.docx") if not p.name.startswith("~$"))
@@ -294,7 +294,7 @@ def convert_song(song: dict, docx_path: Optional[Path] = None) -> dict:
 
 
 def load_all() -> List[dict]:
-    """Canciones de todos los Words de `scripts/input/word/`, en orden."""
+    """Canciones de todos los Words de `fuentes/word/`, en orden."""
     out: List[dict] = []
     for path in list_extra_docx():
         try:

@@ -2,37 +2,26 @@
 [![Canciones subidas a la app](https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/generate_and_upload.yml/badge.svg)](https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/generate_and_upload.yml)
 [![Canciones subidas a la app](https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/sincroniza-cambios-firebase.yml/badge.svg)](https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/sincroniza-cambios-firebase.yml)
 
-Incluye...
-* Todas las canciones del Cantoral MCM en formato Chord Pro
-* Generador del songs.json y un uploader automático a la MCM App
-* Conversor de acordes en formato tabulado a formato Chord Pro
-* **Cantoral Admin** (`scripts/admin/`, se lanza con `scripts/C. Admin Cantoral - MAC.command` o `- WINDOWS.bat`): lo principal del repo; importar, editar y revisar canciones. Ver `scripts/admin/README.md`
-* Packs de canciones (`packs/*.json`, `scripts/packs.py`) que publica `.github/workflows/publicar-packs.yml` en Firebase `songs/packs`
-* Guía para agentes: `AGENTS.md`
-## Automatizaci\xC3\xB3n de songs.json
+Las canciones del cantoral de MCM en ChordPro, el editor para llevarlas y lo que las publica en las apps.
 
-Este repositorio incluye un flujo de trabajo de GitHub Actions que genera
-autom\xC3\xA1ticamente la \xC3\xBAltima versi\xC3\xB3n de `songs.json` y la publica en Firebase.
-Cada vez que se hace push a la rama `main` se ejecutan las siguientes acciones:
+| Carpeta | Qué hay |
+| --- | --- |
+| `songs/` | Las canciones, por categorías, con el índice y las etiquetas |
+| `packs/` | Los repertorios |
+| `peticiones/` | Lo que pide la gente |
+| `editor/` | **El editor nuevo**: la web para ordenar, editar, traer y publicar |
+| `scripts/` | Los programas de Python. En `scripts/admin/` está el servidor del editor y la interfaz de antes |
+| `fuentes/` | Los originales de los que se traen canciones: Word, PDF, LaTeX y villancicos |
+| `lanzadores/` | Para arrancar cosas con doble clic |
+| `docs/` | Guías. Dónde está cada función del gestor de antes: `docs/FUNCIONES_EDITOR.md` |
+| `deploy/` | Cómo está montado en el NAS |
+| `archivo/` | Lo viejo que ya no se usa |
 
-1. Se ejecuta `scripts/crear_songs_json.py` para crear un nuevo archivo
-   `songs-vX.json` en la carpeta `songs`.
-2. Si se ha generado un nuevo archivo, se confirma y sube el cambio al repositorio.
-3. El archivo resultante se env\xC3\xADa a la base de datos de Firebase y se
-   actualiza el campo `songs/updatedAt` con la marca de tiempo actual.
+Para agentes: `AGENTS.md`.
 
-Para que la publicaci\xC3\xB3n en Firebase funcione es necesario definir dos
-**Secrets** en el repositorio de GitHub:
+## Qué pasa al publicar
 
-- `FIREBASE_URL`: URL base de la Realtime Database (por ejemplo
-  `https://tu-proyecto.firebaseio.com`).
-- `FIREBASE_TOKEN`: token con permisos de escritura en la base de datos.
-
-Una vez configurados, cualquier push a `main` crear\xC3\xA1 la nueva versi\xC3\xB3n de
-`songs.json`, la subir\xC3\xA1 al repositorio y actualizar\xC3\xA1 Firebase de forma
-autom\xC3\xA1tica.
-
-El flujo solo se ejecuta cuando se env\xC3\xADan cambios a la carpeta `songs` en la rama `main`. Cuando esto ocurre se realizan las siguientes acciones:
+Al llegar a `main` un cambio en `songs/`, GitHub genera `songs/songs-vX.json` con `scripts/crear_songs_json.py`, lo guarda en el repositorio y lo sube a Firebase con `scripts/update_firebase.py`. Los repertorios los sube `scripts/packs.py`. Hacen falta dos secretos en GitHub: `FIREBASE_URL` y `FIREBASE_TOKEN`.
 
 ## Campos de canción en `songs-vX.json`
 

@@ -57,6 +57,7 @@ except ImportError:
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_DIR = SCRIPT_DIR.parent
 SONGS_DIR = REPO_DIR / "songs"
+WORD_DIR = REPO_DIR / "fuentes" / "cantoral"
 STAGING_DIR = SCRIPT_DIR / "staging_docx2cho"
 FONT_PATH = SCRIPT_DIR / "fuente.ttf"  # Calibri Regular (verificado)
 DOCX_GLOB = "Cantoral*Castell*v2.0.4.docx"  # tolerante a NFC/NFD del nombre
@@ -164,7 +165,7 @@ def is_chord_token(tok: str) -> bool:
 _font_cache: Dict[Tuple[str, bool, int], "ImageFont.ImageFont"] = {}
 
 # Fuente con la que se miden los textos. Por defecto Calibri (`fuente.ttf`), la
-# del cantoral grande. Otros Word (p. ej. los de `scripts/input/word/`) traen su
+# del cantoral grande. Otros Word (p. ej. los de `fuentes/word/`) traen su
 # propia fuente incrustada: `measuring_with()` la activa SOLO para el hilo que
 # convierte, así el admin puede convertir los dos Word a la vez sin mezclarlas.
 _FONT_CTX = threading.local()
@@ -242,9 +243,9 @@ def dxa_to_px(dxa: float) -> float:
 
 
 def find_docx() -> Path:
-    matches = list(SCRIPT_DIR.glob(DOCX_GLOB))
+    matches = list(WORD_DIR.glob(DOCX_GLOB))
     if not matches:
-        print(red(f"No encuentro el .docx ({DOCX_GLOB}) en {SCRIPT_DIR}"), file=sys.stderr)
+        print(red(f"No encuentro el .docx ({DOCX_GLOB}) en {WORD_DIR}"), file=sys.stderr)
         sys.exit(2)
     return matches[0]
 

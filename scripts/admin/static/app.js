@@ -722,7 +722,7 @@ function appBase() {
       }
       return list;
     },
-    // Las canciones de Words sueltos (scripts/input/word/) no traen sección:
+    // Las canciones de Words sueltos (fuentes/word/) no traen sección:
     // la categoría se elige en la propia fila antes de importar.
     setImportLetter(id, letter) {
       const next = { ...this.importLetterById };

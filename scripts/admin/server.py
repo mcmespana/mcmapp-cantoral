@@ -63,7 +63,7 @@ PETICIONES_FILE = PETICIONES_DIR / "peticiones.json"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 import docx2chordpro as d2c  # noqa: E402
-import docx_extra as dx  # noqa: E402  (Words sueltos de scripts/input/word/)
+import docx_extra as dx  # noqa: E402  (Words sueltos de fuentes/word/)
 import latex_import as lx  # noqa: E402
 import doceacordes_import as da  # noqa: E402
 import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directivas)
@@ -362,7 +362,7 @@ _docx_cache: Dict[str, object] = {"songs": None, "mtime": 0}
 
 def _docx_snapshot() -> str:
     """Huella (nombre + mtime + tamaño) del Word del cantoral y de los Words
-    sueltos de scripts/input/word/: si cambia cualquiera, se recarga."""
+    sueltos de fuentes/word/: si cambia cualquiera, se recarga."""
     parts = []
     for p in [d2c.find_docx(), *dx.list_extra_docx()]:
         st = p.stat()
@@ -374,7 +374,7 @@ def load_docx_songs(force: bool = False) -> List[dict]:
     """Lee y cachea las canciones del cantoral. Si algún Word cambia, recarga.
 
     Son las del Word grande del cantoral y, detrás, las de los Words sueltos de
-    `scripts/input/word/` (canciones del cantoral normal que llegan aparte). Las
+    `fuentes/word/` (canciones del cantoral normal que llegan aparte). Las
     sueltas no traen sección (`section_letter` None): la categoría se elige al
     importar. Las del Word grande van primero para que sus ids no cambien.
     """
@@ -1700,7 +1700,7 @@ def api_docx_import():
 
 @app.route("/api/latex/list")
 def api_latex_list():
-    """Lista todos los .tex de scripts/input/ y los enriquece con la coincidencia
+    """Lista todos los .tex de fuentes/latex/ y los enriquece con la coincidencia
     en el repo (si la hay) para poder elegir entre crear nueva o sobrescribir.
     """
     force = request.args.get("force") == "1"
@@ -1756,7 +1756,7 @@ def api_latex_preview():
 @app.route("/api/latex/import", methods=["POST"])
 def api_latex_import():
     """Importa los .tex elegidos. Cada item puede ser:
-      - { "id": "scripts/input/.../foo.tex", "mode": "new", "category_letter": "A", "slug": "..." }
+      - { "id": "fuentes/latex/.../foo.tex", "mode": "new", "category_letter": "A", "slug": "..." }
       - { "id": "...", "mode": "overwrite", "repo_path": "songs/A. .../03.foo.cho" }
     """
     body = request.get_json(silent=True) or {}

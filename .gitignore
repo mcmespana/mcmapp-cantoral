@@ -207,7 +207,8 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 .DS_Store
-songs/.DS_Store
-songs/.DS_Store
 scripts/staging_docx2cho/
 scripts/staging_villancicos/
+
+# Copias que deja el gestor viejo antes de editar: se quedan en el servidor, git ya guarda la historia
+songs-backup-edits/

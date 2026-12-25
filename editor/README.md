@@ -1,7 +1,7 @@
 # Editor del cantoral
 
 La web para llevar el cantoral entero: ordenar y editar canciones, traerlas de fuera, montar los repertorios de Navidad y publicar.
-Sustituye al gestor de `scripts/admin/templates` y `scripts/admin/static`, que sigue funcionando al lado. Qué función del viejo está dónde: [`docs/FUNCIONES_EDITOR.md`](../docs/FUNCIONES_EDITOR.md).
+Sustituye a la interfaz de `scripts/admin/static`, que sigue funcionando al lado. Qué función del viejo está dónde: [`docs/FUNCIONES_EDITOR.md`](../docs/FUNCIONES_EDITOR.md).
 
 ## Cómo funciona
 

@@ -39,21 +39,13 @@ es que la política del tailnet aún no lo permite: ábrela, acepta, y repite
 
 ## Revisión con IA
 
-La corrección con IA de «✨ Añadir canción» y del editor necesita la clave de la API
-de Anthropic. Por SSH en el NAS:
+La clave de la API de Anthropic se pone en el editor nuevo: **Ajustes →
+Inteligencia artificial**. Se guarda en el NAS, fuera de git, y no hay que
+reiniciar nada. Conviene poner un límite de gasto mensual en la consola de
+Anthropic.
 
-```sh
-# 1) Añadir la clave al fichero de variables del contenedor (no va al repo)
-sudo sh -c 'echo "ANTHROPIC_API_KEY=sk-ant-..." >> /volume1/docker/cantoral-admin/cantoral-admin.env'
-# (el modelo y el esfuerzo se eligen luego en el admin: Otros → ⚙️ Ajustes)
-
-# 2) Reconstruir y relanzar: trae el paquete «anthropic» y lee el .env nuevo
-sh /volume1/docker/cantoral-admin/run-cantoral.sh
-```
-
-Un `docker restart` **no basta**: las variables del `--env-file` solo se leen al
-crear el contenedor, y el paquete nuevo hay que instalarlo en la imagen.
-Conviene poner un límite de gasto mensual en la consola de Anthropic.
+También vale como `ANTHROPIC_API_KEY=sk-ant-…` en `cantoral-admin.env`, y
+entonces hay que relanzar con `sh /volume1/docker/cantoral-admin/run-cantoral.sh`.
 
 **«La IA ha fallado: Falta el paquete «anthropic»»** (o en ⚙️ Ajustes: «la clave
 está, pero al servidor le falta el paquete»): es eso mismo, la imagen es de
@@ -148,8 +140,11 @@ Detalles de la API: [scripts/admin/README.md](../../scripts/admin/README.md#-api
   (`sudo iptables -t nat -S POSTROUTING | grep -i masq`) y, si faltan,
   `sudo systemctl restart docker` las reinstala.
 
-- **Cambiar usuarios/contraseñas**: edita
-  `/volume1/docker/cantoral-admin/cantoral-admin.env` y vuelve a correr
+- **Dar acceso a alguien**: en el editor nuevo, **Ajustes → Usuarios**. Con
+  contraseña, con Google o mandando un enlace de invitación.
+- **Los usuarios del `.env`** son los administradores de siempre y sirven para
+  entrar la primera vez. Se cambian en
+  `/volume1/docker/cantoral-admin/cantoral-admin.env` y volviendo a correr
   `sh /volume1/docker/cantoral-admin/run-cantoral.sh`.
 - **Logs**: `sudo docker logs -f cantoral-admin` (o `cantoral-tailscale`).
 - **Ver el estado del túnel**: en el panel de Tailscale aparece el NAS
