@@ -15,6 +15,7 @@ Las canciones del cantoral de MCM en ChordPro, el editor para llevarlas y lo que
 | `lanzadores/` | Para arrancar cosas con doble clic |
 | `docs/` | Guías. Dónde está cada función del gestor de antes: `docs/FUNCIONES_EDITOR.md` |
 | `deploy/` | Cómo está montado en el NAS |
+| `api/` y `vercel.json` | La versión de prueba en Vercel, que no guarda nada |
 | `archivo/` | Lo viejo que ya no se usa |
 
 Para agentes: `AGENTS.md`.
