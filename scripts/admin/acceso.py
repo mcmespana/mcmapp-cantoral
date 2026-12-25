@@ -80,7 +80,7 @@ GOOGLE_ID_RX = re.compile(r"^[\w.-]+\.apps\.googleusercontent\.com$")
 PUBLICAS = {"/api/health", "/mcm-sheet.js", "/favicon.ico", "/nuevo"}
 SIN_SESION = {"/api/acceso", "/api/acceso/entrar", "/api/acceso/salir", "/api/acceso/invitacion",
               "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta",
-              "/api/editor/puente"}  # el puente mira él quién llama
+              "/api/editor/puente", "/api/editor/puente/paso"}  # el puente mira él quién llama
 
 # Una huella cualquiera, para que un usuario que no existe tarde lo mismo.
 _HUELLA_FALSA = generate_password_hash(secrets.token_hex(16))
