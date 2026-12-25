@@ -53,9 +53,10 @@ export function Buzon({ parte }: { parte: string }) {
   const elegida = (['gente', 'correo', 'propuestas', 'cantoral'] as const).find((x) => x === parte) ?? suya;
   // A quien propone no le llega lo de la gente, y la prueba no tiene propuestas.
   const cual = propone && (elegida === 'gente' || elegida === 'correo') ? 'propuestas' : modo === 'prueba' && elegida === 'propuestas' ? 'gente' : elegida;
+  useEffect(() => { if (parte !== cual) ir('buzon', cual, true); }, [parte, cual]);
   const setCual = (v: Cual) => {
     recuerda(v);
-    ir('buzon', v, true);
+    ir('buzon', v);
   };
   const [bandeja, setBandeja] = useState<Bandeja | null>(null);
   const [falloC, setFalloC] = useState('');

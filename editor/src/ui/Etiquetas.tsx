@@ -4,15 +4,16 @@ import { useMemo, useState } from 'react';
 import { almacen, useAlmacen } from '../almacen';
 import { borrarEtiqueta, cambiarEtiqueta, type Etiqueta, etiquetar, etiquetas, fundirEtiquetas, renombrarEtiqueta } from '../motor/catalogo';
 import { llano, slug } from '../motor/titulos';
-import { abrirCancion, avisar, enlace, hacer, ir, useAncho } from '../navegar';
+import { abrirCancion, avisar, enlace, hacer, ir, useAncho, useEnRuta, useRuta } from '../navegar';
 import { Cabecera, cuantas, Menu, Opcion, Vacio } from './piezas';
 
 export function Etiquetas({ elegida }: { elegida: string }) {
   const { cat } = useAlmacen();
   const estrecho = useAncho() < 900;
   const todas = useMemo(() => etiquetas(cat), [cat]);
-  const [q, setQ] = useState('');
-  const [solo, setSolo] = useState<'' | 'destacadas' | 'sueltas'>('');
+  const { con } = useRuta();
+  const [q, setQ] = useEnRuta('busca', '', 'teclea');
+  const [solo, setSolo] = useEnRuta<'' | 'destacadas' | 'sueltas'>('solo', '');
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const k = llano(q.trim());
   const salen = todas.filter((e) => (!k || llano([e.label, e.slug, ...e.alias].join(' ')).includes(k)) && (solo !== 'destacadas' || e.destacada) && (solo !== 'sueltas' || e.canciones.length < 2));
@@ -24,8 +25,8 @@ export function Etiquetas({ elegida }: { elegida: string }) {
   return (
     <div className="pagina">
       <Cabecera seccion="etiquetas">
-        <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder="Buscar o crear" aria-label="Buscar o crear una etiqueta" onChange={(x) => setQ(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && salen[0]) ir('etiquetas', salen[0].slug); }} /></label>
-        {nueva && !todas.some((x) => x.slug === nueva || x.alias.includes(nueva)) && <button type="button" className="principal" onClick={() => { hacer(cambiarEtiqueta(almacen.cat, nueva, { label: q.trim() })); setQ(''); ir('etiquetas', nueva); }}><Plus size={18} />Crear «{q.trim()}»</button>}
+        <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder="Buscar o crear" aria-label="Buscar o crear una etiqueta" onChange={(x) => setQ(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && salen[0]) ir('etiquetas', salen[0].slug, false, con); }} /></label>
+        {nueva && !todas.some((x) => x.slug === nueva || x.alias.includes(nueva)) && <button type="button" className="principal" onClick={() => { hacer(cambiarEtiqueta(almacen.cat, nueva, { label: q.trim() })); ir('etiquetas', nueva); }}><Plus size={18} />Crear «{q.trim()}»</button>}
       </Cabecera>
       <div className="filtros">
         <button type="button" className="pildora" aria-pressed={solo === 'destacadas'} onClick={() => setSolo(solo === 'destacadas' ? '' : 'destacadas')}>Destacadas {todas.filter((x) => x.destacada).length}</button>
@@ -39,7 +40,7 @@ export function Etiquetas({ elegida }: { elegida: string }) {
             <div className="rollo"><ul>{salen.map((x) => (
               <li key={x.slug} className={`cancion${marcadas.has(x.slug) ? ' marcada-c' : ''}`} aria-current={x === e || undefined}>
                 <label className="marca"><input type="checkbox" checked={marcadas.has(x.slug)} aria-label={`Elegir ${x.label}`} onChange={() => { const s = new Set(marcadas); if (!s.delete(x.slug)) s.add(x.slug); setMarcadas(s); }} /></label>
-                <a className="abre" href={enlace('etiquetas', x.slug)}><span className="tit">{x.emoji} {x.label}{x.alias.length > 0 && <small>{x.alias.join(', ')}</small>}</span></a>
+                <a className="abre" href={enlace('etiquetas', x.slug, con)}><span className="tit">{x.emoji} {x.label}{x.alias.length > 0 && <small>{x.alias.join(', ')}</small>}</span></a>
                 <span className="tenue">{x.canciones.length}</span>
                 <button type="button" className="icono" aria-pressed={x.destacada} aria-label={x.destacada ? 'Quitar de destacadas' : 'Destacar'} onClick={() => hacer(cambiarEtiqueta(almacen.cat, x.slug, { destacada: !x.destacada }))}><Star size={17} fill={x.destacada ? 'currentColor' : 'none'} /></button>
               </li>
@@ -67,11 +68,12 @@ function Campo({ antes, listo, ...mas }: { antes: string; listo: (v: string) => 
 
 function Una({ e, todas, volver }: { e: Etiqueta; todas: Etiqueta[]; volver: boolean }) {
   const cambia = (x: Parameters<typeof cambiarEtiqueta>[2]) => hacer(cambiarEtiqueta(almacen.cat, e.slug, x));
+  const { con } = useRuta();
   const cola = e.canciones.map((f) => f.path);
   const otras = todas.filter((x) => x !== e);
   return (
     <article className="candidata">
-      <header>{volver && <button type="button" className="icono" aria-label="Volver" onClick={() => ir('etiquetas')}><X size={20} /></button>}<div className="tit"><h2>{e.emoji} {e.label}</h2><small>{cuantas(e.canciones.length)}</small></div>
+      <header>{volver && <button type="button" className="icono" aria-label="Volver" onClick={() => ir('etiquetas', '', false, con)}><X size={20} /></button>}<div className="tit"><h2>{e.emoji} {e.label}</h2><small>{cuantas(e.canciones.length)}</small></div>
         <button type="button" className="icono" aria-pressed={e.destacada} aria-label={e.destacada ? 'Quitar de destacadas' : 'Destacar'} onClick={() => cambia({ destacada: !e.destacada })}><Star size={18} fill={e.destacada ? 'currentColor' : 'none'} /></button></header>
       <div className="rollo con-margen">
         <div className="campos-dialogo">

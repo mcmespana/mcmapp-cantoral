@@ -1,6 +1,6 @@
 /** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
 import {
-  AlertTriangle, ArrowLeft, CaseSensitive, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, FoldVertical, Headphones, History, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
+  AlertTriangle, ArrowLeft, CaseSensitive, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, FoldVertical, Headphones, History, Link2, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
 } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
@@ -12,7 +12,7 @@ import { type Catalogo, ESTADOS, moverACategoria, numerar } from '../motor/catal
 import { leerPartituras, transportarPartituras } from '../motor/partituras';
 import { revisar } from '../motor/revisar';
 import { reservas } from '../fuentes';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho, useOscuro } from '../navegar';
+import { abrirCancion, alCatalogo, avisar, avisarFallo, copiarEnlace, dondeEsta, enlace, hacer, ir, irA, leerCola, ponerCola, useAjuste, useAncho, useOscuro } from '../navegar';
 import { borrarCanciones, MapaNumeros, MenuEstado, MenuRepertorio } from './Acciones';
 import { enCancion, useCompaneros } from '../companeros';
 import { LetraColor } from './Categorias';
@@ -103,7 +103,10 @@ export function Cancion({ path }: { path: string }) {
 
   const texto = m.texto;
   const avisos = useMemo(() => revisar(texto), [texto]);
-  if (!f) return <Vacio titulo="Esta canción ya no está"><a className="boton" href={enlace('canciones')}>Ver todas</a></Vacio>;
+  const suSitio = f ? null : dondeEsta(path);
+  useEffect(() => { if (suSitio) ir('cancion', suSitio.replace(/^songs\//, ''), true); }, [suSitio]);
+  if (suSitio) return <div className="cargando" />;
+  if (!f) return <Vacio titulo="Esta canción no está"><p>Puede que la hayan borrado, o que quien te ha pasado el enlace todavía no la haya publicado.</p><a className="boton" href={alCatalogo()}>Ver las canciones</a></Vacio>;
   if (m.path !== path) return <div className="cargando" />;
 
   const graves = avisos.filter((a) => a.grave).length;
@@ -143,7 +146,7 @@ export function Cancion({ path }: { path: string }) {
   return (
     <div className={junta ? 'editor junta' : 'editor'}>
       <header className="cabecera tinte" style={tinteCategoria(cat, f.letra)}>
-        <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
+        <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => irA(alCatalogo())}><ArrowLeft size={20} /></button>
         {cabeCola && <button type="button" className="icono" aria-pressed={conCola} aria-label="Ver las de la lista" title="Ver las de la lista" onClick={() => setConCola(!conCola)}><PanelLeft size={20} /></button>}
         <div className="titulo">
           <h1 title={f.titulo}>{f.titulo}</h1>
@@ -198,6 +201,7 @@ export function Cancion({ path }: { path: string }) {
                 <Opcion icono={<History size={17} />} onClick={y(() => setPanel('historial'))}>Versiones anteriores</Opcion>
                 <Opcion icono={<Undo size={17} />} disabled={!m.cambiada || m.publicada === null} onClick={y(() => { mesa.descartar(); avisar('Como está publicada.', { titulo: 'Deshacer', hacer: mesa.deshacer }); })}>Volver a la publicada</Opcion>
                 <hr />
+                <Opcion icono={<Link2 size={17} />} nota="Para otro editor" onClick={y(() => void copiarEnlace())}>Copiar el enlace</Opcion>
                 <Opcion icono={<Copy size={17} />} onClick={y(copiar)}>Copiar el ChordPro</Opcion>
                 <Opcion icono={<Download size={17} />} onClick={y(descargar)}>Descargar el archivo</Opcion>
                 <Opcion icono={<FoldVertical size={17} />} elegida={junta} onClick={y(() => setJunta(!junta))}>Líneas más juntas</Opcion>
@@ -208,7 +212,7 @@ export function Cancion({ path }: { path: string }) {
                   ponerCola(cola.filter((p) => p !== path));
                   borrarCanciones([f]);
                   if (sig) abrirCancion(sig);
-                  else ir('canciones');
+                  else irA(alCatalogo());
                 })}>Borrar la canción</Opcion>
               </>
             );

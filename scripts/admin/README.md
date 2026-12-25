@@ -908,8 +908,9 @@ de vez en cuando.
 - **Del servidor**: los de `CANTORAL_ADMIN_USERS`, siempre administradores. Sin ellos ni otros usuarios, el servidor está abierto (uso local).
 - **De la web**: se crean en el editor nuevo, Ajustes → Usuarios. Van en `.usuarios.json` (fuera de git, contraseñas con scrypt). `CANTORAL_USUARIOS` cambia dónde.
 - **Roles**: `admin` lleva además usuarios, clave de la IA y Google; `editor`, todo lo demás.
+- **Usuario para repartir** (`comun`): uno solo, que pone un administrador. Siempre `colaborador`, sin correo, y no cambia su contraseña. Quien entra con él puede crearse el suyo (`POST /api/acceso/mio`, o Google), que empieza de `colaborador`; como mucho 30 al día.
 - **Invitaciones**: enlace de un solo uso, 7 días. Quien lo abre pone su contraseña o entra con Google.
-- **Google**: hace falta un cliente OAuth de tipo web, con la dirección de vuelta que enseña Ajustes. Solo entran correos dados de alta.
+- **Google**: hace falta un cliente OAuth de tipo web, con la dirección de vuelta que enseña Ajustes. Solo entran correos dados de alta, o quien viene del usuario para repartir. Quien ya tiene cuenta la vincula en Ajustes, Tu cuenta.
 - La sesión dura 60 días y se corta al quitar el acceso o cambiar la contraseña. Tests: `python -m pytest scripts/admin/test_acceso.py`.
 
 ## La grabación de cada canción (`grabaciones.py`)

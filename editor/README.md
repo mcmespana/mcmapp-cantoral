@@ -24,6 +24,12 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 ⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
 
+## Direcciones y pestañas
+
+Todo lo que se ve tiene su dirección: `#/sitio/lo-que-sea?filtro=esto` (`navegar.ts`). Lo que una pantalla enseña según se elige (filtros, búsqueda, qué está abierto) va en la dirección con `useEnRuta` o `ponerCon`, no en un `useState`: elegir deja un paso atrás, teclear no. `#/abrir/<categoría>/<fichero>` es el enlace fijo de las apps y no se cambia.
+
+Con base de datos se puede tener el editor en varias pestañas: cada una guarda lo suyo aparte (`companeros.ts`, `trabajo:<pestaña>`) y se ven los cambios unas a otras. Sin ella, o proponiendo, trabaja solo la que se está mirando.
+
 ## Dónde está cada cosa
 
 | Qué | Dónde |

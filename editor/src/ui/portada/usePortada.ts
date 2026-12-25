@@ -2,15 +2,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { apuntar, type ErrorServidor, pedir } from '../../almacen';
 import { useRuta } from '../../navegar';
-import { entrar, estrenar, pasar, type Sesion, ultimoUsuario, type Usuario } from '../../sesion';
+import { entrar, estrenar, FALLOS_GOOGLE, pasar, type Sesion, ultimoUsuario, type Usuario } from '../../sesion';
 
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const FALLOS: Record<string, string> = {
-  'sin-cuenta': 'Ese correo no tiene acceso. Pídeselo a quien lleve el cantoral.',
-  google: 'Google no ha contestado bien. Prueba otra vez.',
-  cancelado: 'Has cerrado la ventana de Google.',
-};
 export type Paso = '' | 'mirando' | 'mal' | 'bien';
 
 /** `salida` son los milisegundos que tarda en irse la escena cuando se entra. */
@@ -21,7 +16,7 @@ export function usePortada(sesion: Sesion, salida: number) {
   const [usuario, setUsuario] = useState(ultimoUsuario);
   const [clave, setClave] = useState('');
   const [va, setVa] = useState<Paso>('');
-  const [dicho, setDicho] = useState(() => FALLOS[new URLSearchParams(location.search).get('fallo') ?? ''] ?? '');
+  const [dicho, setDicho] = useState(() => FALLOS_GOOGLE[new URLSearchParams(location.search).get('fallo') ?? ''] ?? '');
   const quien = useRef<HTMLInputElement>(null);
   const con = useRef<HTMLInputElement>(null);
 

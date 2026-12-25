@@ -514,6 +514,7 @@ summary::before { content: ''; width: 15px; height: 15px; flex: none; background
 .titulo-con { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 6px; } .titulo-con button.principal { min-height: 40px; }
 .debajo { display: block; color: var(--tenue); font-size: 14px; } .ajuste .debajo a { color: inherit; }
 .botones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; } .botones input { width: 200px; flex: 1 1 160px; }
+.nueva { margin-left: 8px; padding: 2px 8px; border-radius: 9px; background-color: color-mix(in srgb, var(--acento) 12%, transparent); color: var(--acento); font-size: 13px; font-weight: 600; } .mensaje { margin: 0; padding: 12px 14px; border-radius: 12px; background-color: var(--alzada); white-space: pre-line; overflow-wrap: anywhere; }
 .usuario > :first-child { min-width: 0; overflow-wrap: anywhere; } .usuario.fuera > :first-child { opacity: .55; }
 .pasos { margin: 0; padding-left: 20px; display: grid; gap: 7px; } .copia { display: flex; align-items: center; gap: 6px; background: var(--alzada); border-radius: 9px; padding-left: 12px; margin-top: 4px; } .copia code { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
 .dice-bien { color: color-mix(in srgb, var(--bueno) 70%, var(--texto)); } .dice-mal, .ajustes .aviso-malo { color: var(--malo); }

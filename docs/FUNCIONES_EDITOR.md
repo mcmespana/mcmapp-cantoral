@@ -59,12 +59,14 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | --- | --- |
 | Subir y bajar de la nube | Se guarda solo. Publicar enseña lo que cambia, deja elegir qué sale y avisa a GitHub; en Publicaciones se ve si ya está en las apps |
 | Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
-| Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google o enlace de invitación |
+| Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google, enlace de invitación o el usuario para repartir |
 | Generar songs.json | Ajustes, Publicar |
 
 ## Lo que antes no había
 
 - Varios a la vez: se ve quién está y en qué canción, y lo de los dos se junta solo.
+- Todo tiene su dirección: cada canción, búsqueda, filtro, repertorio o candidata. Vale para volver con atrás y adelante, tener varias pestañas y mandársela a otro editor («Copiar el enlace», en Más). Si aún no ha entrado, al entrar llega ahí.
+- Un usuario para repartir: quien entra con él propone cambios, y el editor le ofrece crearse el suyo con un nombre corto y una contraseña, o con Google. Se pone en Ajustes, Quién entra.
 - Colaboradores: proponen cambios, y quien edita los acepta o no en el Buzón.
 - Correo: lo que se manda a una cuenta de Gmail sale en el Buzón y se añade con un toque. Se pone en Ajustes, Correo.
 - Corregir con la grabación sonando al lado, más lenta y repitiendo un trozo.

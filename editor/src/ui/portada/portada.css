@@ -20,13 +20,18 @@
 .pf p { font-size: 15px; } .pf p:empty { display: none; }
 .pf [role='alert'] { padding: 10px 14px; border-radius: 12px; background: var(--p-mal); color: var(--p-sobre); }
 .pf-nota { color: var(--p-suave); }
+.pf .pf-luego { height: 44px; justify-content: center; border-radius: 22px; background: none; box-shadow: none; color: var(--p-suave); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(31 28 43 / .25); }
+.pf label small { padding-left: 22px; font-size: 14px; } .pf label small b { color: var(--p-tinta); font-weight: 600; }
+ .portada .bienvenida > p:first-of-type { max-width: 34ch; margin-bottom: 10px; font-size: 17px; }
 .pf[data-va='mal'] { animation: pf-no .35s ease-out; }
 .pf[data-va='bien'] { opacity: 0; transform: translateY(-8px); }
 @keyframes pf-no { 25% { transform: translateX(-7px); } 60% { transform: translateX(5px); } 85% { transform: translateX(-2px); } }
-@media (hover: hover) { .portada .pf-entra:hover:not(:disabled) { background: var(--p-boton); filter: brightness(1.07); } .portada .pf-clave button:hover { color: var(--p-tinta); background: none; } }
+@media (hover: hover) { .portada .pf-entra:hover:not(:disabled) { background: var(--p-boton); filter: brightness(1.07); } .portada .pf-luego:hover { background: none; color: var(--p-tinta); } .portada .pf-clave button:hover { color: var(--p-tinta); background: none; } }
 
 .portada .pf { position: absolute; left: clamp(40px, 8vw, 150px); top: 50%; translate: 0 -50%; }
 .portada .pf h1 { width: min(40vw, 600px); margin-bottom: 26px; }
+
+.portada .bienvenida h1 { width: min(30vw, 520px); margin-bottom: 0; font-size: clamp(44px, 5vw, 80px); }
 
 /* El xilófono: el único derroche de color de toda la casa */
 .xilofono { position: fixed; inset: 0 -30px 0 auto; width: 58vw; display: flex; gap: 1.1vw; align-items: center; transform: rotate(-7deg) scale(1.06); transform-origin: 70% 50%; padding-right: 3vw; }
@@ -35,10 +40,11 @@
 .xilofono .liston { position: absolute; left: -2vw; right: 0; height: 34px; background: linear-gradient(#f0cf9d, #dfae71 60%, #c99357); border-radius: 17px; z-index: -1; box-shadow: 0 14px 18px -8px rgb(28 26 43 / .3); transition: opacity .3s ease-out; } .l1 { top: 26%; transform: rotate(4deg); } .l2 { bottom: 26%; transform: rotate(-4deg); }
 .portada[data-va='bien'] .xilofono b { transform: translateY(-125vh); } .portada[data-va='bien'] .liston { opacity: 0; }
 
+@media (min-width: 820px) and (max-width: 1100px) { .portada .pf { left: 32px; width: 36vw; } .xilofono { width: 52vw; } }
 @media (max-width: 819px) {
   .portada { padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); display: flex; flex-direction: column; }
   .portada .pf { position: relative; inset: auto; translate: none; width: min(380px, 100%); margin: auto auto 0; }
   .portada .pf { padding-top: 42dvh; }
-  .xilofono { position: absolute; inset: -7dvh -20px auto -10px; width: auto; height: 46dvh; gap: 8px; padding: 0; } .xilofono b { height: calc(100% - var(--k) * 6%); border-radius: 16px; padding: 14px 0; } .xilofono u { width: 13px; height: 13px; } .xilofono .liston { height: 20px; } .portada .pf h1 { width: auto; margin-bottom: 14px; }
+  .xilofono { position: absolute; inset: -7dvh -20px auto -10px; width: auto; height: 46dvh; gap: 8px; padding: 0; } .xilofono b { height: calc(100% - var(--k) * 6%); border-radius: 16px; padding: 14px 0; } .xilofono u { width: 13px; height: 13px; } .xilofono .liston { height: 20px; } .portada .pf h1 { width: auto; margin-bottom: 14px; } .portada .bienvenida h1 { font-size: 44px; margin-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .portada, .portada * { transition: none !important; animation: none !important; } }

@@ -6,7 +6,7 @@ import { buscada, buscar, buscarTodas, noEs, pararBusqueda, propuesta, siEra, us
 import { type Fila, ponerCampo } from '../motor/catalogo';
 import { adivinar, escuchable, incrustar, valorEnlace } from '../motor/enlaces';
 import { deQuien, direccion, enYoutube, foto, type Hallazgo, ponerGrabaciones, sinDuda, sinGrabacion, soloLetra, type Video } from '../motor/grabaciones';
-import { avisar, avisarFallo, enlace, hacer, useAncho } from '../navegar';
+import { avisar, avisarFallo, enlace, hacer, ponerCon, useAncho, useRuta } from '../navegar';
 import { mandaAqui, useSesion } from '../sesion';
 import { Proponer } from './escucha/Proponer';
 import { abrirVideo, type Reproductor } from './escucha/reproductor';
@@ -28,7 +28,10 @@ export function Grabaciones() {
   }, [cat, g]);
   const lista = useMemo(() => (g.cargado ? [...seguras, ...dudosas, ...nada] : []), [g.cargado, seguras, dudosas, nada]);
 
-  const [path, setPath] = useState('');
+  const { con } = useRuta();
+  const path = con.cancion ? `songs/${con.cancion}` : '';
+  // En el móvil es otra pantalla, y con atrás se vuelve a la lista.
+  const setPath = (p: string) => ponerCon({ cancion: p.replace(/^songs\//, '') }, movil && p ? 'teclea' : 'calla');
   /** Hasta que no se pide oír una, no se carga YouTube. Luego suenan solas al pasar. */
   const [oir, setOir] = useState(false);
   const donde = useRef(0);
