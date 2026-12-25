@@ -5,7 +5,7 @@ import { useAlmacen } from '../almacen';
 import { buscada, buscar, buscarTodas, noEs, pararBusqueda, propuesta, siEra, useGrabaciones } from '../grabaciones';
 import { type Fila, ponerCampo } from '../motor/catalogo';
 import { adivinar, escuchable, incrustar, valorEnlace } from '../motor/enlaces';
-import { deQuien, direccion, enYoutube, foto, type Hallazgo, ponerGrabaciones, sinGrabacion, soloLetra, type Video } from '../motor/grabaciones';
+import { deQuien, direccion, enYoutube, foto, type Hallazgo, ponerGrabaciones, sinDuda, sinGrabacion, soloLetra, type Video } from '../motor/grabaciones';
 import { avisar, avisarFallo, enlace, hacer, useAncho } from '../navegar';
 import { mandaAqui, useSesion } from '../sesion';
 import { Proponer } from './escucha/Proponer';
@@ -21,7 +21,7 @@ export function Grabaciones() {
   const movil = useAncho() < 760;
   const [seguras, dudosas, nada] = useMemo(() => {
     const todas = cat.filas.filter(sinGrabacion).map((f): Una => ({ f, h: propuesta(f) }));
-    const segura = (x: Una) => !!x.h.videos[0]?.segura;
+    const segura = (x: Una) => sinDuda(x.f, x.h);
     return [todas.filter(segura), todas.filter((x) => x.h.videos.length && !segura(x)), todas.filter((x) => !x.h.videos.length)];
     // `propuesta` sale de `g`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps

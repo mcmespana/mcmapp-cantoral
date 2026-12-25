@@ -1,6 +1,6 @@
 /** Encontrarle grabación a una canción: qué se propone, por qué, y qué se escribe al aceptarla. */
 import { clasificar, dato, leerDatos } from './cancion';
-import { conDato, type Catalogo, type Fila, type Lote, lote } from './catalogo';
+import { conDato, type Catalogo, type Fila, type Lote, lote, NAVIDAD } from './catalogo';
 import { leerLinea, textoDe } from './linea';
 import { escribirDuracion } from './repertorios';
 import { llano } from './titulos';
@@ -58,6 +58,16 @@ export function motivo(v: Video, letras: Letra[]): string {
   const suya = delDisco(v) ? 'es la del disco' : v.segura ? 'es de su canal' : '';
   if (letraDe(v, letras)) return `Tiene esta misma letra${suya && ` y ${suya}`}`;
   return suya && suya[0].toUpperCase() + suya.slice(1);
+}
+
+/**
+ * Se puede poner sin oírla. A muchos villancicos y a las melodías conocidas se
+ * les ha cambiado la letra: el vídeo es el de la original, así que esas se
+ * escuchan salvo que se sepa que la letra es la misma.
+ */
+export function sinDuda(f: Fila, { videos: [v], letras }: Hallazgo): boolean {
+  const otraLetra = f.categoria.clave === NAVIDAD || f.tags.includes('melodias-conocidas');
+  return !!v?.segura && (!otraLetra || !!letraDe(v, letras));
 }
 
 /** Lo que además se sabe al aceptarla. Lo que la canción ya diga no se toca. */

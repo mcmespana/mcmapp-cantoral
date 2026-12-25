@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import semilla from '../grabaciones.json';
 import { dato, leerDatos } from './cancion';
 import { leerCatalogo } from './catalogo';
-import { aporta, conGrabacion, enYoutube, type Letra, letraDe, motivo, ponerGrabaciones, sinGrabacion, soloLetra, type Video } from './grabaciones';
+import { aporta, conGrabacion, enYoutube, type Letra, letraDe, motivo, ponerGrabaciones, sinDuda, sinGrabacion, soloLetra, type Video } from './grabaciones';
 
 const T = '{title: Cascada}\n{key: G}\n\n{start_of_verse}\n[G]Como una cas[C]cada\n<b>cae</b> sobre mí\n{end_of_verse}\n\n{c: Final}\n[D]Hoy\n';
 const v: Video = { id: 'abcdefghijk', titulo: 'Cascada // Vídeo oficial', canal: 'Marcela Gandara Oficial', segura: true };
@@ -20,6 +20,16 @@ describe('grabaciones', () => {
     expect(motivo(v, [])).toBe('Es de su canal');
     expect(motivo({ ...v, canal: 'Marcela Gandara - Topic' }, letras)).toBe('Tiene esta misma letra y es la del disco');
     expect(motivo({ ...v, segura: undefined }, [])).toBe('');
+  });
+  it('si le han cambiado la letra, hay que oírla', () => {
+    const f = (carpeta: string, t: string) => leerCatalogo(new Map([
+      ['songs/indice.json', JSON.stringify({ entrada: { categoryTitle: 'A. Entrada', order: 1 }, navidad: { categoryTitle: 'N. Navidad', order: 2 } })], [`songs/${carpeta}/01.uno.cho`, t]])).filas[0];
+    const h = { videos: [v], letras: [] };
+    expect(sinDuda(f('A. Entrada', T), h)).toBe(true);
+    expect(sinDuda(f('A. Entrada', T), { ...h, videos: [{ ...v, segura: undefined }] })).toBe(false);
+    expect(sinDuda(f('A. Entrada', T.replace('{key', '{tag: melodias-conocidas}\n{key')), h)).toBe(false);
+    expect(sinDuda(f('N. Navidad', T), h)).toBe(false);
+    expect(sinDuda(f('N. Navidad', T), { ...h, letras })).toBe(true);
   });
   it('al aceptarla pone vídeo, autor y duración, y nada más', () => {
     const t = conGrabacion(T, v, letras);
