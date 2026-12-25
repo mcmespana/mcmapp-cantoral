@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "datos": "node scripts/datos.mjs",
-    "dev": "npm run datos && vite",
-    "build": "npm run datos && tsc --noEmit && vite build",
+    "hoja": "node scripts/hoja.mjs",
+    "dev": "npm run hoja && vite",
+    "build": "npm run hoja && tsc --noEmit && vite build",
+    "nas": "tsc --noEmit && vite build --mode nas && node -e \"fs.rmSync('../scripts/admin/static/nuevo/mcm-sheet.js',{force:true})\"",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src scripts",
     "test": "vitest run",
@@ -20,6 +21,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "abcjs": "^6.7.3",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

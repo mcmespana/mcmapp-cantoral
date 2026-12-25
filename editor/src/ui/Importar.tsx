@@ -1,0 +1,283 @@
+/** Las piezas de «Añadir»: ver una canción que aún no está, decidir dónde va y meterla. */
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronDown, Pencil, Search } from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { almacen, apuntar, useAlmacen } from '../almacen';
+import { reservas, useFuentes } from '../fuentes';
+import { type Estado, ESTADOS, lote, NAVIDAD, numeroLibre, slugDe, tambienEn, usados } from '../motor/catalogo';
+import { IGNORADAS } from '../motor/fuentes';
+import { llano } from '../motor/titulos';
+import { anadir, type Candidata, type Entrada, type Original } from '../motor/traer';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, useAncho } from '../navegar';
+import { MapaNumeros } from './Acciones';
+import { Hoja } from './Hoja';
+import { VerOriginal } from './Originales';
+import { cuantas, Menu, Opcion, Pestanas, Vacio } from './piezas';
+
+/** Mete canciones en el cantoral y guarda su original para compararlo luego. */
+export function meter(entradas: Entrada[], abrir = false): string[] {
+  const l = anadir(almacen.cat, entradas, reservas());
+  if (!l.paths.length || !hacer(l)) return [];
+  l.paths.forEach((p, i) => {
+    const o = entradas[i].original;
+    if (o?.texto || o?.fotos?.length) apuntar(`original:${slugDe(p.slice(p.lastIndexOf('/') + 1))}`, o);
+  });
+  if (abrir) abrirCancion(l.paths[0], l.paths);
+  return l.paths;
+}
+
+/** Baja lo que haga falta de una versión, una sola vez. */
+const bajadas = new Map<string, Promise<{ texto: string; original?: Original }>>();
+export function textoDe(c: Candidata, k = 0): Promise<{ texto: string; original?: Original }> {
+  const v = c.versiones[k];
+  if (v.texto !== undefined) return Promise.resolve({ texto: v.texto, original: v.original });
+  const clave = `${c.id}|${v.nombre}`;
+  let p = bajadas.get(clave);
+  if (!p && v.pedir) {
+    p = v.pedir();
+    bajadas.set(clave, p);
+    p.catch(() => bajadas.delete(clave));
+  }
+  return p ?? Promise.reject(new Error('Sin texto'));
+}
+
+export function archivar(claves: { clave: string; titulo: string }[], fuera: boolean) {
+  const j = JSON.parse(almacen.leer(IGNORADAS) ?? '{}');
+  for (const { clave, titulo } of claves) {
+    if (fuera) j[clave] = { title: titulo, section: '', section_letter: '', archived_at: new Date().toISOString().slice(0, 19) };
+    else delete j[clave];
+  }
+  const l = lote(`${claves.length === 1 ? `«${claves[0].titulo}»` : cuantas(claves.length)} ${fuera ? 'fuera de las que faltan' : 'otra vez entre las que faltan'}`);
+  l.pon.set(IGNORADAS, `${JSON.stringify(j, null, 2)}\n`);
+  hacer(l);
+}
+
+export interface Donde {
+  letra: string;
+  numero: number | null;
+  sub: string;
+  estado: Estado;
+}
+
+/** Categoría, número y estado, en una línea. */
+export function ElegirDonde({ v, cambiar }: { v: Donde; cambiar: (x: Partial<Donde>) => void }) {
+  const { cat } = useAlmacen();
+  const c = cat.porLetra.get(v.letra);
+  const ocupa = v.numero ? usados(cat, v.letra).get(v.numero) : undefined;
+  const n = c ? (v.numero ?? numeroLibre(cat, v.letra, reservas())) : null;
+  return (
+    <div className="donde">
+      <select aria-label="Categoría" value={v.letra} onChange={(e) => cambiar({ letra: e.target.value, numero: null })}>
+        <option value="" disabled>Elige categoría</option>
+        {cat.categorias.map((x) => <option key={x.letra} value={x.letra}>{x.letra}. {x.nombre}</option>)}
+      </select>
+      {c && (
+        <Menu clase="como-campo" etiqueta="Cambiar el número" ancho={370} boton={<>Nº {n}<ChevronDown size={14} /></>}>
+          {(cerrar) => <MapaNumeros letra={v.letra} actual={n} nueva elegir={(k) => { cerrar(); cambiar({ numero: k }); }} />}
+        </Menu>
+      )}
+      {c?.clave === NAVIDAD && (
+        <select aria-label="Tipo de villancico" value={v.sub} onChange={(e) => cambiar({ sub: e.target.value })}>
+          <option value="">Sin tipo</option>{c.subs.map((s) => <option key={s.slug} value={s.slug}>{s.titulo}</option>)}
+        </select>
+      )}
+      <select aria-label="Estado" value={v.estado} onChange={(e) => cambiar({ estado: e.target.value as Estado })}>
+        {(Object.keys(ESTADOS) as Estado[]).map((e) => <option key={e} value={e}>{ESTADOS[e]}</option>)}
+      </select>
+      {ocupa && <p className="nota">El {v.numero} es de «{ocupa.titulo}»: esa y las siguientes corren uno.</p>}
+    </div>
+  );
+}
+
+/** Una que no está: se ve, se elige versión y sitio, y entra. */
+export function PanelCandidata({ c, volver, hecho, mas }: { c: Candidata; volver?: () => void; hecho: (paths: string[]) => void; mas?: ReactNode }) {
+  const { cat } = useAlmacen();
+  const [k, setK] = useState(0);
+  const [t, setT] = useState<{ texto: string; original?: Original } | null>(null);
+  const [fallo, setFallo] = useState('');
+  const [ver, setVer] = useState<'hoja' | 'texto' | 'original'>(c.ver ?? 'hoja');
+  const [d, setD] = useState<Donde>({ letra: c.letra, numero: c.numero, sub: c.sub ?? '', estado: c.estado });
+  const version = c.versiones[k] ?? c.versiones[0];
+  useEffect(() => {
+    let vale = true;
+    setT(null);
+    setFallo('');
+    textoDe(c, k).then((x) => vale && setT(x), (e: Error) => vale && setFallo(e.message));
+    return () => { vale = false; };
+  }, [c, k]);
+  const falta = c.situacion.como === 'falta' || c.situacion.como === 'archivada';
+  const fila = 'fila' in c.situacion ? c.situacion.fila : undefined;
+  const pon = (abrir: boolean) => {
+    if (!t) return;
+    // Lo de su Word o PDF se guarda aunque se elija otra versión, para comparar.
+    const original = t.original ?? c.versiones[0].original;
+    const paths = meter([{ ...d, texto: t.texto, empuja: d.numero !== null, original }], abrir);
+    if (paths.length && !abrir) hecho(paths);
+  };
+  const nav = cat.porClave.get(NAVIDAD);
+  const vistas: [typeof ver, string][] = [['hoja', 'Hoja'], ['texto', 'ChordPro']];
+  if (t?.original?.texto || t?.original?.fotos?.length) vistas.push(['original', 'Original']);
+  return (
+    <article className="candidata" aria-label={c.titulo}>
+      <header>
+        {volver && <button type="button" className="icono" aria-label="Volver a la lista" onClick={volver}><ArrowLeft size={20} /></button>}
+        <div className="tit"><h2>{c.titulo}</h2><small>{[c.autor, c.sitio].filter(Boolean).join(', ')}</small></div>
+        <Pestanas nombre="Ver" valor={vistas.some(([v]) => v === ver) ? ver : 'hoja'} cambiar={setVer} opciones={vistas} />
+      </header>
+      {c.versiones.length > 1 && (
+        <div className="pildoras" role="group" aria-label="Versión">
+          {c.versiones.map((v, i) => <button type="button" key={v.nombre} className="pildora" aria-pressed={i === k} onClick={() => setK(i)}>{v.nombre}</button>)}
+        </div>
+      )}
+      {c.avisos.length > 0 && k === 0 && <ul className="nota avisos-lista">{c.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
+      <div className="candidata-ver">
+        {fallo ? <Vacio titulo="No la he podido traer"><p>{fallo}</p><button type="button" onClick={() => { setFallo(''); textoDe(c, k).then(setT, (e: Error) => setFallo(e.message)); }}>Probar otra vez</button></Vacio>
+          : !t ? <p className="nota">Trayendo {version.nombre}…</p>
+            : ver === 'texto' ? <pre>{t.texto}</pre> : ver === 'original' && t.original ? <VerOriginal o={t.original} /> : <Hoja texto={t.texto} />}
+      </div>
+      <footer>
+        {fila && <p className="nota">{c.situacion.como === 'fuera' ? 'Está en' : 'Ya está en'} <a href={enlace('cancion', fila.path.replace(/^songs\//, ''))}>{fila.categoria.nombre}, {fila.numero}</a>{c.situacion.como === 'fuera' && ', pero no sale en Navidad.'}</p>}
+        {c.situacion.como === 'fuera' && fila && nav ? (
+          <Menu clase="principal" boton={<>Que salga también en Navidad<ChevronDown size={14} /></>}>
+            {(cerrar) => [...nav.subs.map((s) => ({ s: s.slug, t: s.titulo })), { s: '', t: 'Sin tipo' }].map((s) => <Opcion key={s.s} elegida={c.sub === s.s} onClick={() => { cerrar(); if (hacer(tambienEn(almacen.cat, [fila.path], NAVIDAD, s.s))) hecho([fila.path]); }}>{s.t}</Opcion>)}
+          </Menu>
+        ) : (
+          <>
+            <ElegirDonde v={d} cambiar={(x) => setD({ ...d, ...x })} />
+            <div className="fila-mandos">
+              <button type="button" className={falta ? 'principal' : ''} disabled={!t || !d.letra} onClick={() => pon(false)}><Check size={18} />{falta ? 'Añadir' : 'Añadir otra igual'}</button>
+              <button type="button" disabled={!t || !d.letra} onClick={() => pon(true)}><Pencil size={17} />Añadir y editar</button>
+              {mas}
+              {c.archivar && c.situacion.como === 'falta' && <button type="button" onClick={() => { archivar([{ clave: c.archivar as string, titulo: c.titulo }], true); hecho([]); }}><Archive size={17} />No la quiero</button>}
+              {c.archivar && c.situacion.como === 'archivada' && <button type="button" onClick={() => archivar([{ clave: c.archivar as string, titulo: c.titulo }], false)}><ArchiveRestore size={17} />Volver a ponerla</button>}
+            </div>
+          </>
+        )}
+      </footer>
+    </article>
+  );
+}
+
+const SITUACION = { falta: 'Faltan', esta: 'Ya están', fuera: 'Fuera de Navidad', archivada: 'Archivadas' } as const;
+type Cual = keyof typeof SITUACION;
+
+/** Una fuente entera: buscar, ver, y traer una o muchas. */
+export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, extra, sinEleccion }: {
+  todas: Candidata[]; nombre: string; siempre?: boolean; alVer?: (cs: Candidata[]) => void; vacio?: ReactNode; extra?: ReactNode; sinEleccion?: boolean;
+}) {
+  useFuentes();
+  const estrecho = useAncho() < 900;
+  const [q, setQ] = useState('');
+  const [cual, setCual] = useState<Cual>('falta');
+  const [abierta, setAbierta] = useState('');
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
+  const [hechas, setHechas] = useState<string[]>([]);
+  const [va, setVa] = useState('');
+  const [bulto, setBulto] = useState('');
+  const ultima = useRef('');
+  const caja = useRef<HTMLDivElement>(null);
+  const cuentas = useMemo(() => {
+    const m = new Map<Cual, number>();
+    for (const c of todas) m.set(c.situacion.como, (m.get(c.situacion.como) ?? 0) + 1);
+    return m;
+  }, [todas]);
+  const k = llano(q.trim());
+  const salen = useMemo(() => todas.filter((c) => c.situacion.como === cual && (!k || llano(`${c.titulo} ${c.autor} ${c.sitio}`).includes(k))), [todas, cual, k]);
+  const c = todas.find((x) => x.id === abierta) ?? (estrecho ? undefined : salen[0]);
+  const elegidas = salen.filter((x) => marcadas.has(x.id));
+  const ver = useRef(alVer);
+  ver.current = alVer;
+  useEffect(() => { const t = setTimeout(() => ver.current?.(salen.slice(0, 20)), 400); return () => clearTimeout(t); }, [salen]);
+
+  const siguiente = (paths: string[]) => {
+    if (paths.length) setHechas((h) => [...h, ...paths]);
+    const i = salen.findIndex((x) => x.id === c?.id);
+    setAbierta(estrecho ? '' : (salen[i + 1] ?? salen[i - 1])?.id ?? '');
+  };
+  const marcar = (id: string, rango: boolean) => {
+    const s = new Set(marcadas);
+    const ids = salen.map((x) => x.id);
+    const [i, j] = [ids.indexOf(ultima.current), ids.indexOf(id)];
+    if (rango && i >= 0) for (const x of ids.slice(Math.min(i, j), Math.max(i, j) + 1)) s.add(x);
+    else if (!s.delete(id)) s.add(id);
+    ultima.current = id;
+    setMarcadas(s);
+  };
+  const traer = async () => {
+    const sin = elegidas.filter((x) => !x.letra).length;
+    if (sin && !bulto) return avisar(`${cuantas(sin)} no ${sin === 1 ? 'tiene' : 'tienen'} categoría: elígela al lado.`, undefined, true);
+    const entradas: Entrada[] = [];
+    const mal: string[] = [];
+    let n = 0;
+    // De cuatro en cuatro: rápido sin agobiar a la web de donde vienen.
+    const cola = [...elegidas];
+    const leidas = new Map<string, { texto: string; original?: Original }>();
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let x = cola.shift(); x; x = cola.shift()) {
+        try {
+          leidas.set(x.id, await textoDe(x, x.bulto));
+        } catch {
+          mal.push(x.titulo);
+        }
+        setVa(`${++n} de ${elegidas.length}`);
+      }
+    }));
+    for (const x of elegidas) {
+      const t = leidas.get(x.id);
+      if (t) entradas.push({ letra: x.letra || bulto, numero: x.numero, sub: x.sub, estado: x.estado, texto: t.texto, original: t.original });
+    }
+    setVa('');
+    const paths = meter(entradas);
+    setHechas((h) => [...h, ...paths]);
+    setMarcadas(new Set());
+    if (mal.length) avisar(`No he podido traer ${mal.length === 1 ? `«${mal[0]}»` : cuantas(mal.length)}.`, undefined, true);
+  };
+  const vivas = hechas.filter((p) => almacen.leer(p) !== null);
+  const grupos = [...new Set(salen.map((x) => x.grupo))];
+  return (
+    <div className="traer-dos">
+      {(!estrecho || !c) && (
+        <div className="traer-lista">
+          <div className="filtros">
+            <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder={`Buscar en ${nombre}`} aria-label={`Buscar en ${nombre}`} onChange={(e) => { setQ(e.target.value); caja.current?.scrollTo(0, 0); }} /></label>
+            {(Object.keys(SITUACION) as Cual[]).filter((s) => cuentas.get(s) || s === cual).map((s) => <button type="button" key={s} className="pildora" aria-pressed={cual === s} onClick={() => { setCual(s); setAbierta(''); setMarcadas(new Set()); }}>{SITUACION[s]} {cuentas.get(s) ?? 0}</button>)}
+            {extra}
+          </div>
+          {vivas.length > 0 && <div className="hechas"><span>{cuantas(vivas.length, 'añadida', 'añadidas')}</span><button type="button" onClick={() => abrirCancion(vivas[0], vivas)}><Pencil size={16} />Repasarlas una a una</button></div>}
+          <div className="rollo" ref={caja}>
+            {!salen.length && <Vacio titulo={k ? 'No hay ninguna así' : cual === 'falta' ? 'No falta ninguna' : 'Ninguna'}>{!k && vacio}</Vacio>}
+            {grupos.map((g) => (
+              <section key={g} className="grupo-cat">
+                {g && <header><h2>{g}</h2><span className="tenue">{salen.filter((x) => x.grupo === g).length}</span><span className="hueco-flex" />
+                  {!sinEleccion && cual === 'falta' && <button type="button" onClick={() => {
+                    const ids = salen.filter((x) => x.grupo === g).map((x) => x.id);
+                    const todasYa = ids.every((x) => marcadas.has(x));
+                    const s = new Set(marcadas);
+                    for (const x of ids) if (todasYa) s.delete(x); else s.add(x);
+                    setMarcadas(s);
+                  }}>{salen.filter((x) => x.grupo === g).every((x) => marcadas.has(x.id)) ? 'Ninguna' : 'Todas'}</button>}</header>}
+                <ul>{salen.filter((x) => x.grupo === g).slice(0, siempre && !k ? 300 : 1000).map((x) => (
+                  <li key={x.id} className={`cancion${marcadas.has(x.id) ? ' marcada-c' : ''}`} aria-current={x === c || undefined}>
+                    {!sinEleccion && cual === 'falta' && <label className="marca"><input type="checkbox" checked={marcadas.has(x.id)} aria-label={`Elegir ${x.titulo}`} onChange={(e) => marcar(x.id, (e.nativeEvent as MouseEvent).shiftKey)} /></label>}
+                    <button type="button" className="abre" onClick={() => setAbierta(x.id)}><span className="tit">{x.titulo}{x.autor && <small>{x.autor}</small>}</span></button>
+                    <span className="tenue sitio-c">{x.sitio}</span>
+                  </li>
+                ))}</ul>
+              </section>
+            ))}
+          </div>
+          {elegidas.length > 0 && (
+            <div className="seleccion" role="toolbar" aria-label="Con las elegidas">
+              <strong>{cuantas(elegidas.length)}</strong>
+              {elegidas.some((x) => !x.letra) && <select aria-label="Categoría de las que no tienen" value={bulto} onChange={(e) => setBulto(e.target.value)}><option value="">¿En qué categoría?</option>{almacen.cat.categorias.map((y) => <option key={y.letra} value={y.letra}>{y.letra}. {y.nombre}</option>)}</select>}
+              <button type="button" className="principal" disabled={!!va} onClick={() => traer().catch(avisarFallo)}>{va ? `Trayendo ${va}` : 'Añadirlas'}</button>
+              {elegidas.every((x) => x.archivar) && <button type="button" onClick={() => { archivar(elegidas.map((x) => ({ clave: x.archivar as string, titulo: x.titulo })), true); setMarcadas(new Set()); }}><Archive size={17} />No las quiero</button>}
+              <button type="button" onClick={() => setMarcadas(new Set())}>Soltarlas</button>
+            </div>
+          )}
+        </div>
+      )}
+      {c ? <PanelCandidata key={c.id} c={c} volver={estrecho ? () => setAbierta('') : undefined} hecho={siguiente} /> : !estrecho && <div className="candidata" />}
+    </div>
+  );
+}
+

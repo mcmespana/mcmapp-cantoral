@@ -1,0 +1,204 @@
+/** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
+import {
+  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, History, MoreHorizontal, Redo2, Sparkles, Trash2, Undo, Undo2,
+} from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { almacen, recordar, useAlmacen } from '../almacen';
+import { mesa, useMesa } from '../estado';
+import { mostrar, type Notacion, transportarTono } from '../motor/acordes';
+import { dato, tienePartitura, transportarCancion } from '../motor/cancion';
+import { ESTADOS, moverACategoria, numerar } from '../motor/catalogo';
+import { leerPartituras, transportarPartituras } from '../motor/partituras';
+import { revisar } from '../motor/revisar';
+import { reservas } from '../fuentes';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho } from '../navegar';
+import { borrarCanciones, MapaNumeros, MenuEstado, MenuRepertorio } from './Acciones';
+import { Ficha } from './Ficha';
+import { Menu, Opcion, Vacio } from './piezas';
+import { VistaAcordes } from './VistaAcordes';
+import { VistaHoja } from './VistaHoja';
+import { VistaTexto } from './VistaTexto';
+
+const Historial = lazy(() => import('./Historial').then((m) => ({ default: m.Historial })));
+const Corregir = lazy(() => import('./Corregir').then((m) => ({ default: m.Corregir })));
+const Originales = lazy(() => import('./Originales').then((m) => ({ default: m.Originales })));
+
+type Vista = 'acordes' | 'texto' | 'hoja' | 'original';
+const NOMBRES: Record<Vista, string> = { acordes: 'Acordes', texto: 'ChordPro', hoja: 'Hoja', original: 'Original' };
+const ORDEN = Object.keys(NOMBRES) as Vista[];
+
+export function Cancion({ path }: { path: string }) {
+  const { cat } = useAlmacen();
+  const m = useMesa();
+  const ancho = useAncho();
+  const [vistas, setVistas] = useAjuste<Vista[]>('vistas', ['hoja', 'acordes']);
+  const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
+  const [oscuro] = useAjuste('oscuro', false);
+  const [ficha, setFicha] = useAjuste('ficha', false);
+  const [panel, setPanel] = useState<'' | 'avisos' | 'historial' | 'ia'>('');
+  const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : 3;
+
+  const f = cat.porPath.get(path);
+  useEffect(() => { if (almacen.leer(path) !== null) mesa.abrir(path); }, [path]);
+  useEffect(() => { setPanel(''); }, [m.apertura]);
+  const cerrarFicha = useCallback(() => setFicha(false), [setFicha]);
+
+  const original = recordar<{ texto?: string; fotos?: string[] } | null>(`original:${f?.slug}`, null);
+  const visibles = ORDEN.filter((v) => vistas.filter((x) => x !== 'original' || original).slice(-caben).includes(v));
+  if (!visibles.length) visibles.push('acordes');
+
+  const fila = cat.porPath.get(path);
+  const cola = useMemo(() => {
+    const c = leerCola().filter((p) => cat.porPath.has(p));
+    if (c.includes(path)) return c;
+    return fila ? cat.de(fila.letra).map((x) => x.path) : [];
+  }, [cat, path, fila]);
+  const en = cola.indexOf(path);
+  const salto = (d: number) => {
+    const p = cola[en + d];
+    if (p) abrirCancion(p);
+  };
+  useEffect(() => {
+    const t = (e: KeyboardEvent) => {
+      if (!e.altKey || (e.key !== 'PageUp' && e.key !== 'PageDown')) return;
+      e.preventDefault();
+      const p = cola[en + (e.key === 'PageDown' ? 1 : -1)];
+      if (p) abrirCancion(p);
+    };
+    window.addEventListener('keydown', t);
+    return () => window.removeEventListener('keydown', t);
+  }, [cola, en]);
+
+  const texto = m.texto;
+  const avisos = useMemo(() => revisar(texto), [texto]);
+  if (!f) return <Vacio titulo="Esta canción ya no está"><a className="boton" href={enlace('canciones')}>Ver todas</a></Vacio>;
+  if (m.path !== path) return <div className="cargando" />;
+
+  const graves = avisos.filter((a) => a.grave).length;
+  const tono = dato(texto, 'key');
+  const flota = ancho < 1200;
+  const alternar = (v: Vista) => setVistas(caben === 1 ? [...vistas.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : vistas) : [...visibles, v]);
+  const transportar = async (n: number) => {
+    if (!n) return;
+    const cambios = transportarCancion(texto, n);
+    if (!tienePartitura(texto)) return mesa.cambiar(cambios);
+    // La partitura sube con los acordes: van en el mismo tono.
+    try {
+      const pa = await transportarPartituras(texto, n);
+      if (mesa.texto === texto) mesa.cambiar([...cambios, ...pa].sort((a, b) => a.from - b.from));
+    } catch (e) {
+      avisarFallo(e);
+    }
+  };
+  const descargar = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain' }));
+    a.download = f.archivo;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const copiar = () => navigator.clipboard.writeText(texto).then(() => avisar('ChordPro copiado.'), () => avisar('El navegador no ha dejado copiar.', undefined, true));
+
+  return (
+    <div className="editor">
+      <header className="cabecera">
+        <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
+        <div className="titulo">
+          <h1>{f.titulo}</h1>
+          <Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<>{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
+            {(cerrar) => (
+              <div className="menu-campos">
+                <label><span>Categoría</span><select value={f.letra} onChange={(e) => hacer(moverACategoria(almacen.cat, [path], e.target.value, reservas()))}>
+                  {cat.categorias.map((c) => <option key={c.letra} value={c.letra}>{c.letra}. {c.nombre}</option>)}
+                </select></label>
+                <MapaNumeros letra={f.letra} actual={f.numero} elegir={(n) => { cerrar(); hacer(numerar(almacen.cat, path, n)); }} />
+              </div>
+            )}
+          </Menu>
+        </div>
+        {cola.length > 1 && (
+          <div className="grupo pasar">
+            <button type="button" className="icono" aria-label="Anterior" title="Anterior (Alt+RePág)" disabled={en <= 0} onClick={() => salto(-1)}><ChevronLeft size={20} /></button>
+            <span className="tenue">{en + 1} de {cola.length}</span>
+            <button type="button" className="icono" aria-label="Siguiente" title="Siguiente (Alt+AvPág)" disabled={en >= cola.length - 1} onClick={() => salto(1)}><ChevronRight size={20} /></button>
+          </div>
+        )}
+        <div className="grupo historia">
+          <button type="button" className="icono" aria-label="Deshacer" disabled={!m.puedeDeshacer} onClick={mesa.deshacer}><Undo2 size={19} /></button>
+          <button type="button" className="icono" aria-label="Rehacer" disabled={!m.puedeRehacer} onClick={mesa.rehacer}><Redo2 size={19} /></button>
+        </div>
+        <div className="grupo tono" role="group" aria-label="Transportar">
+          <button type="button" className="icono" aria-label="Bajar medio tono" onClick={() => transportar(-1)}>−</button>
+          <Menu boton={<output>{tono ? mostrar(tono, notacion) : 'Tono'}</output>} etiqueta="Pasar a otro tono" disabled={!tono}>
+            {(cerrar) => <div className="tonos">{Array.from({ length: 12 }, (_, i) => (i < 6 ? i : i - 12)).map((n) => ({ n, t: transportarTono(tono, n).tono })).sort((a, b) => 'CDEFGAB'.indexOf(a.t[0]) - 'CDEFGAB'.indexOf(b.t[0]) || a.t.localeCompare(b.t)).map(({ n, t }) => (
+              <button type="button" key={n} aria-pressed={n === 0} onClick={() => { cerrar(); void transportar(n); }}>{mostrar(t, notacion)}</button>
+            ))}</div>}
+          </Menu>
+          <button type="button" className="icono" aria-label="Subir medio tono" onClick={() => transportar(1)}>+</button>
+        </div>
+        <MenuEstado filas={[f]} clase="estado" boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} /><span>{ESTADOS[f.estado]}</span></>} />
+        {avisos.some((a) => !a.texto.startsWith('Pendiente:')) && (
+          <button type="button" className={graves ? 'con-avisos grave' : 'con-avisos'} aria-expanded={panel === 'avisos'} aria-label={`${avisos.length} avisos`} onClick={() => setPanel(panel === 'avisos' ? '' : 'avisos')}><AlertTriangle size={17} />{avisos.length}</button>
+        )}
+        <button type="button" className="con-texto" aria-pressed={ficha} aria-label="Datos" onClick={() => setFicha(!ficha)}><FileText size={17} /><span>Datos</span></button>
+        <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
+          {(cerrar) => {
+            const y = (g: () => void) => () => { cerrar(); g(); };
+            return (
+              <>
+                {almacen.ia && <Opcion icono={<Sparkles size={17} />} nota="Repasa acordes, estribillos y erratas" onClick={y(() => setPanel('ia'))}>Corregir con IA</Opcion>}
+                <Opcion icono={<History size={17} />} onClick={y(() => setPanel('historial'))}>Versiones anteriores</Opcion>
+                <Opcion icono={<Undo size={17} />} disabled={!m.cambiada || m.publicada === null} onClick={y(() => { mesa.descartar(); avisar('Como está publicada.', { titulo: 'Deshacer', hacer: mesa.deshacer }); })}>Volver a la publicada</Opcion>
+                <hr />
+                <Opcion icono={<Copy size={17} />} onClick={y(copiar)}>Copiar el ChordPro</Opcion>
+                <Opcion icono={<Download size={17} />} onClick={y(descargar)}>Descargar el archivo</Opcion>
+                <Opcion onClick={y(() => setNotacion(notacion === 'ES' ? 'EN' : 'ES'))}>Acordes en {notacion === 'ES' ? 'C D E' : 'Do Re Mi'}</Opcion>
+                <hr />
+                <Opcion icono={<Trash2 size={17} />} peligro onClick={y(() => {
+                  const sig = cola[en + 1] ?? cola[en - 1];
+                  ponerCola(cola.filter((p) => p !== path));
+                  borrarCanciones([f]);
+                  if (sig) abrirCancion(sig);
+                  else ir('canciones');
+                })}>Borrar la canción</Opcion>
+              </>
+            );
+          }}
+        </Menu>
+      </header>
+
+      <div className="cuerpo">
+        <main className="paneles">
+          {visibles.map((v) => (
+            <section key={v} className={`panel p-${v}`} aria-label={NOMBRES[v]}>
+              {v === 'acordes' ? <VistaAcordes notacion={notacion} /> : v === 'texto' ? <VistaTexto /> : v === 'hoja' ? <VistaHoja notacion={notacion} oscuro={oscuro} /> : <Suspense><Originales slug={f.slug} /></Suspense>}
+            </section>
+          ))}
+        </main>
+        {ficha && <Ficha fila={f} cerrar={cerrarFicha} flota={flota} />}
+        {panel === 'historial' && <Suspense><Historial path={path} cerrar={() => setPanel('')} /></Suspense>}
+        {panel === 'ia' && <Suspense><Corregir original={original?.texto ?? ''} cerrar={() => setPanel('')} /></Suspense>}
+        {panel === 'avisos' && (
+          <div className="avisos" role="dialog" aria-label="Avisos">
+            {avisos.length === 0 && <p><Check size={17} /> Lista para cantar.</p>}
+            <ul>{avisos.map((a, i) => (
+              <li key={`${a.from}${a.texto}${i}`}>
+                <button type="button" className={a.grave ? 'grave' : ''} onClick={() => { mesa.irA(a.linea, 'avisos'); if (flota) setPanel(''); }}><small>Línea {a.linea + 1}</small>{a.texto}</button>
+                {a.arreglo && <button type="button" className="arregla" onClick={() => a.arreglo && mesa.cambiar(a.arreglo.cambios)}>{a.arreglo.titulo}</button>}
+              </li>
+            ))}</ul>
+          </div>
+        )}
+      </div>
+
+      <footer className="pie">
+        <div className="vistas" role="group" aria-label="Vistas">
+          {ORDEN.filter((v) => v !== 'original' || original).map((v) => <button type="button" key={v} aria-pressed={visibles.includes(v)} onClick={() => alternar(v)}>{NOMBRES[v]}</button>)}
+        </div>
+        <span className="hueco-flex" />
+        {leerPartituras(texto).length > 0 && ancho >= 760 && <span className="nota">{leerPartituras(texto).length === 1 ? 'Lleva una partitura' : `Lleva ${leerPartituras(texto).length} partituras`}</span>}
+        <MenuRepertorio filas={[f]} clase="con-texto" />
+      </footer>
+    </div>
+  );
+}

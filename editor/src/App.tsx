@@ -1,167 +1,191 @@
-import { AlertTriangle, Check, Copy, Download, FileText, Library, Moon, Redo2, Sun, Undo2, Undo } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { apuntar, type Cancion, mesa, recordar, useMesa } from './estado';
-import { mostrar, type Notacion } from './motor/acordes';
-import { dato, tienePartitura, transportarCancion } from './motor/cancion';
-import { revisar } from './motor/revisar';
-import { Ficha } from './ui/Ficha';
-import { Lista } from './ui/Lista';
-import { VistaAcordes } from './ui/VistaAcordes';
-import { VistaHoja } from './ui/VistaHoja';
-import { VistaTexto } from './ui/VistaTexto';
+import { CalendarHeart, CloudUpload, Download, Inbox, Library, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { almacen, recordar, useAlmacen } from './almacen';
+import { mesa } from './estado';
+import { cargarFuentes } from './fuentes';
+import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useRuta } from './navegar';
+import { Catalogo } from './ui/Catalogo';
+import { type Accion, Paleta } from './ui/Paleta';
+import { Menu, Opcion } from './ui/piezas';
+import { Publicar } from './ui/Publicar';
 
-type Vista = 'acordes' | 'texto' | 'hoja';
-const VISTAS: [Vista, string][] = [['acordes', 'Acordes'], ['texto', 'ChordPro'], ['hoja', 'Hoja']];
+const Cancion = lazy(() => import('./ui/Cancion').then((m) => ({ default: m.Cancion })));
+const Traer = lazy(() => import('./ui/Traer').then((m) => ({ default: m.Traer })));
+const Navidad = lazy(() => import('./ui/Navidad').then((m) => ({ default: m.Navidad })));
+const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
+const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
+const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
+const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
-const useAncho = () => {
-  const [w, setW] = useState(innerWidth);
-  useEffect(() => {
-    const f = () => setW(innerWidth);
-    window.addEventListener('resize', f);
-    return () => window.removeEventListener('resize', f);
-  }, []);
-  return w;
+const SITIOS = [
+  ['canciones', 'Canciones', Library], ['traer', 'Añadir', Plus], ['navidad', 'Navidad', CalendarHeart],
+  ['etiquetas', 'Etiquetas', Tags], ['buzon', 'Buzón', Inbox], ['ajustes', 'Ajustes', Settings],
+] as const;
+const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'navidad' };
+
+// Al renumerar o mover, la canción abierta y la cola la siguen.
+const seguirMesa = almacen.alMover;
+almacen.alMover = (mueve) => {
+  const antes = mesa.path;
+  seguirMesa(mueve);
+  seguirEnCola(mueve);
+  if (mesa.path && mesa.path !== antes && location.hash.startsWith('#/cancion/')) ir('cancion', mesa.path.replace(/^songs\//, ''), true);
 };
 
 export function App() {
-  const m = useMesa();
-  const [canciones, setCanciones] = useState<Cancion[]>([]);
-  const [fallo, setFallo] = useState(false);
-  const [vistas, setVistas] = useState<Vista[]>(() => recordar('vistas', ['hoja', 'acordes']));
-  const [notacion, setNotacion] = useState<Notacion>(() => recordar('notacion', 'ES'));
-  const [oscuro, setOscuro] = useState<boolean>(() => recordar('oscuro', matchMedia('(prefers-color-scheme: dark)').matches));
-  const [lista, setLista] = useState(() => innerWidth >= 1280);
-  const [ficha, setFicha] = useState(false);
-  const [verAvisos, setVerAvisos] = useState(false);
-  const [dicho, setDicho] = useState('');
-  const reloj = useRef(0);
-  const ancho = useAncho();
-  const caben = ancho < 760 ? 1 : ancho < 1500 ? 2 : 3;
-  const flota = ancho < 1100;
-  const visibles = VISTAS.map(([v]) => v).filter((v) => vistas.slice(-caben).includes(v));
+  const a = useAlmacen();
+  const { sitio, resto } = useRuta();
+  const dicho = useDicho();
+  const movil = useAncho() < 760;
+  const [oscuro] = useAjuste('oscuro', matchMedia('(prefers-color-scheme: dark)').matches);
+  const [notacion] = useAjuste<'ES' | 'EN'>('notacion', 'ES');
+  const [fallo, setFallo] = useState('');
+  const [paleta, setPaleta] = useState(false);
+  const [publica, setPublica] = useState(false);
 
-  const avisar = useCallback((t: string) => {
-    setDicho(t);
-    clearTimeout(reloj.current);
-    reloj.current = window.setTimeout(() => setDicho(''), 5000);
-  }, []);
-  const cerrarFicha = useCallback(() => setFicha(false), []);
-
+  const abrir = () => {
+    setFallo('');
+    almacen.abrir().then(() => {
+      const choques = almacen.choques.size;
+      if (choques) avisar(`${choques === 1 ? 'Una de tus canciones a medias ha' : `${choques} de tus canciones a medias han`} cambiado también en el cantoral.`, { titulo: 'Ver', hacer: () => setPublica(true) });
+      // Lo que se puede traer tarda más: se va cargando mientras se trabaja.
+      setTimeout(() => void cargarFuentes(), 400);
+    }, (e: Error) => setFallo(e.message));
+  };
+  useEffect(abrir, []);
   useEffect(() => {
-    fetch('/canciones.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('sin datos')))).then((cs: Cancion[]) => {
-      setCanciones(cs);
-      const pedida = decodeURIComponent(location.hash.slice(1)) || recordar('ultima', '');
-      mesa.abrir(cs.find((c) => c.path === pedida) ?? cs[0]);
-    }).catch(() => setFallo(true));
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
-    apuntar('oscuro', oscuro);
-  }, [oscuro]);
-  useEffect(() => { apuntar('vistas', vistas); }, [vistas]);
-  useEffect(() => { apuntar('notacion', notacion); }, [notacion]);
-  useEffect(() => { if (m.falloAlGuardar) avisar('Este navegador no deja guardar la prueba: si recargas, se pierde.'); }, [m.falloAlGuardar, avisar]);
+    if (a.modo !== 'servidor' || !a.cargado) return;
+    // Lo último de GitHub, por si alguien ha publicado desde otro sitio.
+    fetch('/api/git/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j?.changed) almacen.abrir().catch(avisarFallo);
+    }).catch(() => {});
+  }, [a.modo, a.cargado]);
+  useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
+  useEffect(() => { if (a.sinSitio) avisar('Este navegador no deja guardar: si recargas, pierdes lo que no hayas publicado.', undefined, true); }, [a.sinSitio]);
 
   useEffect(() => {
     const t = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || (e.target as Element).closest('input,textarea,.cm-editor')) return;
+      const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
-      if (k === 'z') {
+      if (mod && k === 'k') {
         e.preventDefault();
-        if (e.shiftKey) mesa.rehacer();
-        else mesa.deshacer();
-      } else if (k === 'y') {
+        setPaleta(true);
+        return;
+      }
+      if (mod && k === 's') {
         e.preventDefault();
-        mesa.rehacer();
+        setPublica(true);
+        return;
+      }
+      if (e.defaultPrevented || (e.target as Element).closest('input,textarea,select,.cm-editor,dialog')) return;
+      if (e.key === '/' && !mod) {
+        e.preventDefault();
+        setPaleta(true);
+      } else if (mod && (k === 'z' || k === 'y')) {
+        e.preventDefault();
+        const atras = k === 'z' && !e.shiftKey;
+        // En una canción se deshace lo suyo; si no le queda nada, lo de fuera.
+        if (location.hash.startsWith('#/cancion/') && (atras ? mesa.puedeDeshacer : mesa.puedeRehacer)) (atras ? mesa.deshacer : mesa.rehacer)();
+        else (atras ? deshacer : rehacer)();
       }
     };
     window.addEventListener('keydown', t);
     return () => window.removeEventListener('keydown', t);
   }, []);
 
-  const texto = m.texto;
-  const avisos = useMemo(() => revisar(texto), [texto]);
-  const graves = avisos.filter((a) => a.grave).length;
-  const titulo = dato(texto, 'title') || 'Sin título';
-  const tono = dato(texto, 'key');
+  const pendientes = a.cargado ? a.pendientes().length : 0;
+  useEffect(() => {
+    const f = () => almacen.persistir();
+    window.addEventListener('pagehide', f);
+    return () => window.removeEventListener('pagehide', f);
+  }, []);
 
-  if (fallo) return <main className="cargando"><p>No se han podido cargar las canciones.</p><button type="button" onClick={() => location.reload()}>Probar otra vez</button></main>;
-  if (!m.cancion) return <main className="cargando"><p>Abriendo el cantoral…</p></main>;
+  const acciones = useMemo((): Accion[] => [
+    { titulo: 'Añadir una canción', icono: <Plus size={18} />, mas: 'nueva traer pegar foto pdf enlace importar', hacer: () => ir('traer') },
+    { titulo: 'Volver a la última canción', mas: 'seguir editando', hacer: () => { const p = recordar('ultima', ''); if (almacen.leer(p)) abrirCancion(p); } },
+    { titulo: 'Canciones por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'revisar') },
+    { titulo: 'Canciones con acordes por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'acordes') },
+    { titulo: 'Las que faltan del Word', icono: <Download size={18} />, mas: 'importar cantoral docx', hacer: () => ir('traer', 'word') },
+    { titulo: 'LaTeX', icono: <Download size={18} />, mas: 'importar tex', hacer: () => ir('traer', 'latex') },
+    { titulo: 'Buscar en doceacordes', icono: <Download size={18} />, mas: 'importar', hacer: () => ir('traer', 'doce') },
+    { titulo: 'Repertorios', icono: <CalendarHeart size={18} />, mas: 'packs navidad bloques', hacer: () => ir('navidad') },
+    { titulo: 'Villancicos', icono: <CalendarHeart size={18} />, mas: 'navidad especiales clasicos', hacer: () => ir('navidad', 'canciones') },
+    { titulo: 'Word de villancicos y cantoral de 2008', icono: <CalendarHeart size={18} />, mas: 'navidad pdf importar', hacer: () => ir('navidad', 'fuentes') },
+    { titulo: 'Etiquetas', icono: <Tags size={18} />, hacer: () => ir('etiquetas') },
+    { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app', hacer: () => ir('buzon') },
+    { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'ia copias backups git descargar json', hacer: () => ir('ajustes') },
+    { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
+    { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerAjuste('oscuro', !oscuro) },
+    { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
+  ], [oscuro, notacion]);
 
-  const abrir = (c: Cancion) => {
-    mesa.abrir(c);
-    history.replaceState(null, '', `#${encodeURIComponent(c.path)}`);
-    if (flota) setLista(false);
-  };
-  const alternar = (v: Vista) => setVistas((x) => (caben === 1 ? [...x.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : x) : [...visibles, v]));
-  const transportar = (n: number) => {
-    if (tienePartitura(texto)) return avisar('Esta canción lleva partitura y aún no sé subirla con los acordes. Lo dejo como está.');
-    mesa.cambiar(transportarCancion(texto, n));
-  };
+  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={abrir}>Probar otra vez</button></main>;
+  if (!a.cargado) return <main className="cargando"><p>Abriendo el cantoral…</p></main>;
 
+  const activo = DE[sitio] ?? sitio;
+  const pantalla = (() => {
+    switch (sitio) {
+      case 'cancion': return <Cancion path={`songs/${resto}`} />;
+      case 'traer': return <Traer lista={resto} />;
+      case 'navidad': return <Navidad parte={resto} />;
+      case 'repertorio': return <Repertorio key={resto} slug={resto} />;
+      case 'etiquetas': return <Etiquetas elegida={resto} />;
+      case 'buzon': return <Buzon />;
+      case 'ajustes': return <Ajustes />;
+      default: return <Catalogo filtro={resto} />;
+    }
+  })();
+  const nombreP = pendientes ? `Publicar ${pendientes} ${pendientes === 1 ? 'cambio' : 'cambios'}` : 'Todo publicado';
   return (
-    <div className="app">
-      <header className="cabecera">
-        <button type="button" className="icono" aria-label="Canciones" aria-pressed={lista} onClick={() => setLista(!lista)}><Library size={20} /></button>
-        <div className="titulo"><h1>{titulo}</h1><p>{m.cancion.categoria}, nº {m.cancion.numero}</p></div>
-        <div className="grupo historia">
-          <button type="button" className="icono" aria-label="Deshacer" disabled={!m.puedeDeshacer} onClick={mesa.deshacer}><Undo2 size={19} /></button>
-          <button type="button" className="icono" aria-label="Rehacer" disabled={!m.puedeRehacer} onClick={mesa.rehacer}><Redo2 size={19} /></button>
-        </div>
-        <div className="grupo tono" role="group" aria-label="Transportar">
-          <button type="button" className="icono" aria-label="Bajar medio tono" onClick={() => transportar(-1)}>−</button>
-          <output>{tono ? mostrar(tono, notacion) : 'Tono'}</output>
-          <button type="button" className="icono" aria-label="Subir medio tono" onClick={() => transportar(1)}>+</button>
-        </div>
-        <button type="button" className="ancho" onClick={() => setNotacion(notacion === 'ES' ? 'EN' : 'ES')} aria-label={`Acordes en ${notacion === 'ES' ? 'Do Re Mi' : 'C D E'}. Cambiar`}>{notacion === 'ES' ? 'Do Re Mi' : 'C D E'}</button>
-        <button type="button" className={graves ? 'con-avisos grave' : 'con-avisos'} aria-expanded={verAvisos} onClick={() => setVerAvisos(!verAvisos)}>
-          {avisos.length ? <AlertTriangle size={17} /> : <Check size={17} />}<span>{avisos.length ? `${avisos.length} ${avisos.length === 1 ? 'aviso' : 'avisos'}` : 'Lista para cantar'}</span>
-        </button>
-        <button type="button" aria-pressed={ficha} onClick={() => setFicha(!ficha)}><FileText size={17} /><span>Datos</span></button>
-        <button type="button" className="icono tema" aria-label={oscuro ? 'Tema claro' : 'Tema oscuro'} onClick={() => setOscuro(!oscuro)}>{oscuro ? <Sun size={19} /> : <Moon size={19} />}</button>
-      </header>
-
-      <div className="cuerpo">
-        {lista && flota && <button type="button" className="velo" aria-label="Cerrar la lista" onClick={() => setLista(false)} />}
-        {lista && <div className={flota ? 'lateral flota' : 'lateral'}><Lista canciones={canciones} abrir={abrir} /></div>}
-        <main className="paneles">
-          {visibles.map((v) => (
-            <section key={v} className={`panel p-${v}`} aria-label={VISTAS.find(([x]) => x === v)?.[1]}>
-              {v === 'acordes' ? <VistaAcordes notacion={notacion} avisar={avisar} /> : v === 'texto' ? <VistaTexto /> : <VistaHoja notacion={notacion} oscuro={oscuro} />}
-            </section>
-          ))}
-        </main>
-        {ficha && <Ficha cerrar={cerrarFicha} />}
-        {verAvisos && (
-          <div className="avisos" role="dialog" aria-label="Avisos">
-            {avisos.length === 0 && <p>No hay nada que arreglar.</p>}
-            <ul>{avisos.map((a, i) => (
-              <li key={`${a.from}${a.texto}${i}`}>
-                <button type="button" className={a.grave ? 'grave' : ''} onClick={() => { mesa.irA(a.linea, 'avisos'); if (flota) setVerAvisos(false); }}><small>Línea {a.linea + 1}</small>{a.texto}</button>
-                {a.arreglo && <button type="button" className="arregla" onClick={() => a.arreglo && mesa.cambiar(a.arreglo.cambios)}>{a.arreglo.titulo}</button>}
-              </li>
-            ))}</ul>
-          </div>
+    <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
+      <nav className="carril" aria-label="Secciones">
+        {!movil && <button type="button" onClick={() => setPaleta(true)} title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /><span>Buscar</span></button>}
+        {SITIOS.filter(([s]) => !movil || !['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => (
+          <a key={s} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}><Icono size={21} /><span>{n}</span></a>
+        ))}
+        {movil && <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>}
+        {movil ? (
+          <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{pendientes > 0 && <i />}</span><span>Más</span></>} etiqueta="Más">
+            {(cerrar) => (
+              <>
+                <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
+                {SITIOS.filter(([s]) => ['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => <Opcion key={s} icono={<Icono size={18} />} onClick={() => { cerrar(); ir(s); }}>{n}</Opcion>)}
+                <hr />
+                <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
+                <Opcion icono={<Redo2 size={18} />} disabled={!a.siguiente} onClick={() => { cerrar(); rehacer(); }}>Rehacer</Opcion>
+                <Opcion icono={oscuro ? <Sun size={18} /> : <Moon size={18} />} onClick={() => ponerAjuste('oscuro', !oscuro)}>{oscuro ? 'Tema claro' : 'Tema oscuro'}</Opcion>
+              </>
+            )}
+          </Menu>
+        ) : (
+          <>
+            <span className="hueco-flex" />
+            <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`} aria-label={nombreP}>
+              <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>Publicar</span>
+            </button>
+          </>
         )}
-      </div>
-
-      <footer className="pie">
-        <div className="vistas" role="group" aria-label="Vistas">
-          {VISTAS.map(([v, n]) => <button type="button" key={v} aria-pressed={visibles.includes(v)} onClick={() => alternar(v)}>{n}</button>)}
-        </div>
-        <p className="prueba">{caben === 1 ? 'Prueba' : m.cambiada ? 'Cambios solo en este navegador' : 'Prueba: nada llega al cantoral'}</p>
-        {caben > 1 && <button type="button" className="icono" aria-label="Copiar el ChordPro" onClick={() => navigator.clipboard.writeText(texto).then(() => avisar('ChordPro copiado.'), () => avisar('El navegador no ha dejado copiar.'))}><Copy size={18} /></button>}
-        <button type="button" className="icono" aria-label="Descargar el archivo" onClick={() => {
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain' }));
-          a.download = m.cancion?.path.split('/').pop() ?? 'cancion.cho';
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        }}><Download size={18} /></button>
-        <button type="button" className="icono" aria-label="Volver a la original" disabled={!m.cambiada} onClick={() => { mesa.descartar(); avisar('Has vuelto a la original. Con deshacer recuperas tus cambios.'); }}><Undo size={18} /></button>
-      </footer>
-      <div className={dicho ? 'dicho se-ve' : 'dicho'} role="status">{dicho}</div>
+      </nav>
+      <div className="pantalla"><Suspense fallback={<div className="cargando" />}>{pantalla}</Suspense></div>
+      {paleta && <Paleta acciones={acciones} cerrar={() => setPaleta(false)} />}
+      {publica && <Publicar cerrar={() => setPublica(false)} />}
+      <Dicho dicho={dicho} />
     </div>
   );
 }
+
+/** En la capa de arriba, para que también se vea con un diálogo abierto. */
+function Dicho({ dicho }: { dicho: ReturnType<typeof useDicho> }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    if (el.matches(':popover-open')) el.hidePopover();
+    if (dicho) el.showPopover();
+  }, [el, dicho]);
+  return (
+    <div ref={setEl} popover="manual" className={dicho?.malo ? 'dicho malo' : 'dicho'} role="status">
+      {dicho && <><span>{dicho.texto}</span>{dicho.accion && <button type="button" onClick={() => { const f = dicho.accion?.hacer; callar(); f?.(); }}>{dicho.accion.titulo}</button>}</>}
+    </div>
+  );
+}
+

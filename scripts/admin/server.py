@@ -2868,12 +2868,14 @@ def api_git_pull():
         if before != after:
             diff = _run_git(["diff", "--name-only", before, after]).stdout
             files = [f for f in diff.split("\n") if f.strip()]
+        reloading = editor_api.recargar_si_cambia_el_codigo(files)
         return jsonify({
             "ok": True,
             "changed": before != after,
             "files": files,
             "count": len(files),
-            "needs_restart": _needs_restart(files),
+            "needs_restart": _needs_restart(files) and not reloading,
+            "reloading": reloading,
         })
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -3454,6 +3456,12 @@ def index():
     return send_from_directory(app.static_folder, "index.html")
 
 
+@app.route("/nuevo/")
+def nuevo():
+    """El editor nuevo (`editor/`), ya compilado con `npm run nas`."""
+    return send_from_directory(Path(app.static_folder) / "nuevo", "index.html")
+
+
 # ─────────── API: Backups ─────────── #
 
 def _list_backup_sessions() -> list:
@@ -3547,8 +3555,8 @@ def _load_env_once() -> None:
         pass
 
 
-def _fb_get_json(path: str):
-    """GET a Firebase RTDB vía REST usando solo la stdlib (urllib).
+def _fb_request(path: str, method: str = "GET", body=None):
+    """Llama a Firebase RTDB vía REST usando solo la stdlib (urllib).
 
     Autenticación, igual que los scripts de sync:
       - FIREBASE_TOKEN que empieza por 'Bearer ' → cabecera Authorization
@@ -3566,16 +3574,29 @@ def _fb_get_json(path: str):
     if token.startswith("AIza"):
         token = ""  # una API key no es un token válido para la Realtime Database
 
-    url = f"{base}/{path}.json"
+    # Las claves llevan títulos de canciones: espacios, acentos, paréntesis…
+    url = f"{base}/{urllib.parse.quote(path, safe='/')}.json"
     headers = {}
     if token.startswith("Bearer "):
         headers["Authorization"] = token
     elif token:
         url += "?auth=" + urllib.parse.quote(token, safe="")
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
 
-    req = urllib.request.Request(url, headers=headers)
+    req = urllib.request.Request(url, headers=headers, data=data, method=method)
     with urllib.request.urlopen(req, timeout=25) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _fb_get_json(path: str):
+    return _fb_request(path)
+
+
+def _fb_patch(path: str, body: dict):
+    return _fb_request(path, "PATCH", body)
 
 
 def _flatten_fallitos(raw) -> Dict[str, dict]:
@@ -3745,6 +3766,29 @@ def api_peticiones_refresh():
     return jsonify({"ok": True, **summary})
 
 
+@app.route("/api/peticiones/estado", methods=["POST"])
+def api_peticiones_estado():
+    """Marca una petición como hecha (o pendiente) en Firebase y en el histórico.
+
+    Body: {tipo: solicitudes|fallitos, id, hecho}. Solo toca su `status`.
+    """
+    body = request.get_json(silent=True) or {}
+    tipo, pid = body.get("tipo"), body.get("id")
+    data = _load_peticiones_file()
+    if tipo not in ("solicitudes", "fallitos") or not isinstance(pid, str) or pid not in data[tipo]:
+        abort(404, "Esa petición no está")
+    pendiente = ("pendiente", "hecho") if tipo == "solicitudes" else ("pending", "done")
+    status = pendiente[1 if body.get("hecho") else 0]
+    if data[tipo][pid].get("_inFirebase"):
+        try:
+            _fb_patch(f"songs/{tipo}/{pid}", {"status": status})
+        except (OSError, RuntimeError) as e:
+            abort(502, f"No he podido apuntarlo en Firebase: {e}")
+    data[tipo][pid]["status"] = status
+    _save_peticiones_file(data)
+    return jsonify({"ok": True, **_peticiones_summary(data)})
+
+
 @app.route("/api/peticiones/commit", methods=["POST"])
 def api_peticiones_commit():
     """Hace git add/commit/push SOLO de la carpeta peticiones/ (no toca otras
@@ -3817,6 +3861,11 @@ def api_health():
 # del Word de villancicos y packs. Va en su propio módulo (ver su docstring).
 import villancicos_api  # noqa: E402
 villancicos_api.register(app, sys.modules[__name__])
+
+# Editor nuevo (editor/ del repo, servido en /nuevo/): todo el cantoral de una
+# vez, publicar un lote de cambios e historial.
+import editor_api  # noqa: E402
+editor_api.register(app, sys.modules[__name__])
 
 
 def _prewarm() -> None:

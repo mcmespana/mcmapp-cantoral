@@ -1,6 +1,6 @@
 /** «Lista para cantar»: lo que conviene mirar antes de dar por buena la canción. */
 import { aIngles, esAcorde, esNota } from './acordes';
-import { clasificar, inicios, type Seccion } from './cancion';
+import { borrarLineas, clasificar, inicios, type Seccion } from './cancion';
 import type { Cambio } from './linea';
 
 export interface Aviso {
@@ -73,6 +73,8 @@ export function revisar(texto: string): Aviso[] {
           texto: 'Se cantaría la palabra «estribillo»',
           arreglo: { titulo: 'Repetir el estribillo', cambios: [{ from: at[i], to: at[i] + raw.length, insert: '{chorus}' }] },
         });
+    } else if (t.tipo === 'deducido') {
+      add(i, { grave: false, texto: `Acordes deducidos${t.de ? ` de ${t.de}` : ''}: míralos`, arreglo: { titulo: 'Están bien', cambios: borrarLineas(texto, { desde: i, hasta: i }) } });
     } else if (t.tipo === 'otra' && raw.trimStart().startsWith('{') && !raw.includes('}')) {
       add(i, { grave: true, texto: 'Llave «{» sin cerrar' });
     } else if (t.tipo === 'dato' && t.nombre === 'x_mcm_revisar') {

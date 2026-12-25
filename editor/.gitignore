@@ -1,5 +1,4 @@
 node_modules
 dist
-# Los genera `npm run datos` desde songs/ y scripts/admin/static/
-public/canciones.json
+# La copia `npm run hoja` desde scripts/admin/static/
 public/mcm-sheet.js

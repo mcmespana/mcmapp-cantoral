@@ -15,6 +15,8 @@ export type TipoLinea =
   /** Dentro de una partitura: no se toca ni se revisa. */
   | { tipo: 'verbatim' }
   | { tipo: 'dato'; nombre: string; valor: string }
+  /** Los acordes de la estrofa que sigue salen de otra: hay que mirarlos. */
+  | { tipo: 'deducido'; de: string }
   | { tipo: 'otra' };
 
 const ABRE: Record<string, Seccion> = {
@@ -56,6 +58,7 @@ export function clasificar(lineas: string[]): TipoLinea[] {
     if (nombre === 'chorus') return { tipo: 'repite', etiqueta: etiqueta(valor) };
     if (nombre === 'c' || nombre === 'comment' || nombre === 'ci') return { tipo: 'rotulo', texto: valor };
     if (nombre === 'arr') return { tipo: 'arreglo', texto: valor };
+    if (nombre === 'x_acordes_deducidos') return { tipo: 'deducido', de: valor };
     if (m[2] === undefined) return { tipo: 'otra' };
     if (nombre === 'meta') {
       const [n, ...resto] = valor.split(/\s+/);
@@ -299,16 +302,59 @@ export function armonizar(texto: string, origen: Rango, destino: Rango): { cambi
   const a = versos(destino);
   const cambios: Cambio[] = [];
   const dudosas: number[] = [];
+  if (!de.length) return { cambios, dudosas };
   a.forEach((i, k) => {
-    if (k >= de.length) {
-      dudosas.push(i);
-      return;
-    }
-    const r = copiarArmonia(lineas[de[k]], lineas[i]);
-    if (r.dudosa) dudosas.push(i);
+    // Si hay más versos que patrón, se repite entero o, si no cuadra, el último.
+    const cual = k < de.length ? k : a.length % de.length === 0 ? k % de.length : de.length - 1;
+    const r = copiarArmonia(lineas[de[cual]], lineas[i]);
+    if (r.dudosa || (cual !== k && a.length % de.length !== 0)) dudosas.push(i);
     if (r.texto !== lineas[i]) cambios.push({ from: at[i], to: at[i] + lineas[i].length, insert: r.texto });
   });
   return { cambios, dudosas };
+}
+
+/** Los bloques de versos, de arriba abajo. */
+export function bloques(tipos: TipoLinea[]): Rango[] {
+  const out: Rango[] = [];
+  for (let i = 0; i < tipos.length; i++) {
+    if (tipos[i].tipo !== 'letra') continue;
+    const r = bloqueDe(tipos, i);
+    out.push(r);
+    i = Math.max(i, r.hasta);
+  }
+  return out;
+}
+
+/**
+ * De qué bloque puede coger los acordes este: el más cercano de antes que los
+ * tenga y sea de lo mismo (estrofa con estrofa), mejor si tiene los mismos versos.
+ */
+export function modeloDe(texto: string, r: Rango): Rango | null {
+  const lineas = texto.split('\n');
+  const tipos = clasificar(lineas);
+  const versos = (x: Rango) => lineas.slice(x.desde, x.hasta + 1).filter((_, k) => tipos[x.desde + k].tipo === 'letra');
+  const clase = (x: Rango) => {
+    const t = tipos[x.desde];
+    return t.tipo === 'abre' && t.seccion !== 'estrofa' ? t.seccion : 'estrofa';
+  };
+  const conAcordes = (x: Rango) => { const v = versos(x); return v.length > 0 && v.filter((l) => /\[[^\]*]/.test(l)).length >= v.length / 2; };
+  const antes = bloques(tipos).filter((b) => b.hasta < r.desde && conAcordes(b));
+  const iguales = antes.filter((b) => clase(b) === clase(r));
+  const n = versos(r).length;
+  return iguales.findLast((b) => versos(b).length === n) ?? iguales.at(-1) ?? null;
+}
+
+/** Los estribillos que hay escritos, para poder repetir uno. */
+export function estribillos(texto: string): { rango: Rango; empieza: string }[] {
+  const lineas = texto.split('\n');
+  const tipos = clasificar(lineas);
+  return tipos.flatMap((t, i) => {
+    if (t.tipo !== 'abre' || t.seccion !== 'estribillo') return [];
+    const r = seccionDe(tipos, i);
+    if (!r) return [];
+    const k = tipos.findIndex((x, j) => j > i && x.tipo === 'letra');
+    return [{ rango: r, empieza: (lineas[k] ?? '').replace(/\[[^\]]*\]|<\/?[iub]>/g, '').trim() }];
+  });
 }
 
 /** Cambia el texto de una directiva (`{c: …}`, `{arr: …}`) sin tocar el resto. */

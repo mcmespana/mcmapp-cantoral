@@ -88,6 +88,7 @@
     <button class="nav-toggle" @click="navOpen = !navOpen" aria-label="Menú"
             :class="{ 'has-alert': gitNeedsAttention() }">☰</button>
     <div class="save-indicator" :class="saveIndicator.cls" x-text="saveIndicator.text"></div>
+    <a class="topbar-help" href="/nuevo/" title="El editor nuevo" style="width:auto;padding:0 12px;text-decoration:none;display:inline-flex;align-items:center">Editor nuevo</a>
     <button class="topbar-help" @click="showHelp = true" title="Ayuda y atajos">❓</button>
   </div>
 

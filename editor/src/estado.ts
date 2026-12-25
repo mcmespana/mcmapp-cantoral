@@ -6,55 +6,19 @@ import { history, isolateHistory, redo, redoDepth, undo, undoDepth } from '@code
 import { EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { useSyncExternalStore } from 'react';
+import { almacen, apuntar } from './almacen';
 import type { Cambio } from './motor/linea';
 
-export interface Cancion {
-  path: string;
-  categoria: string;
-  numero: number;
-  texto: string;
-}
-
-const CLAVE = 'editor-prueba:';
-const leer = (k: string) => {
-  try {
-    return localStorage.getItem(CLAVE + k);
-  } catch {
-    return null;
-  }
-};
-const guardar = (k: string, v: string | null) => {
-  try {
-    if (v === null) localStorage.removeItem(CLAVE + k);
-    else localStorage.setItem(CLAVE + k, v);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const recordar = <T,>(k: string, serie: T): T => {
-  try {
-    const v = leer(`ajuste:${k}`);
-    return v === null ? serie : (JSON.parse(v) as T);
-  } catch {
-    return serie;
-  }
-};
-export const apuntar = (k: string, v: unknown) => guardar(`ajuste:${k}`, JSON.stringify(v));
-
-/** Lo que hay en este navegador para una canción, si se ha tocado. */
-export const borrador = (path: string) => leer(`cancion:${path}`);
-
 class Mesa {
-  cancion: Cancion | null = null;
+  /** El archivo abierto. Cambia si se renumera o se mueve; `apertura` no. */
+  path: string | null = null;
+  apertura = 0;
   state = EditorState.create();
   view: EditorView | null = null;
   /** La línea en la que se está trabajando (desde 0). La siguen las tres vistas. */
   linea = 0;
   /** Quién la ha movido: esa vista no se desplaza a sí misma. */
   quien = '';
-  falloAlGuardar = false;
   extensiones: Extension = [];
   private oyentes = new Set<() => void>();
   private foto = 0;
@@ -72,8 +36,13 @@ class Mesa {
   get texto() {
     return this.state.doc.toString();
   }
+  /** Lo publicado de esta canción, o null si es nueva. */
+  get publicada() {
+    if (!this.path) return null;
+    return almacen.base.get(almacen.movidas.get(this.path) ?? this.path) ?? null;
+  }
   get cambiada() {
-    return !!this.cancion && this.texto !== this.cancion.texto;
+    return this.path !== null && this.texto !== this.publicada;
   }
   get puedeDeshacer() {
     return undoDepth(this.state) > 0;
@@ -82,23 +51,37 @@ class Mesa {
     return redoDepth(this.state) > 0;
   }
 
-  abrir(c: Cancion) {
-    this.cancion = c;
+  abrir(path: string) {
+    if (path === this.path || almacen.leer(path) === null) return;
+    this.path = path;
+    this.apertura++;
     this.linea = 0;
     this.quien = '';
-    this.state = EditorState.create({ doc: borrador(c.path) ?? c.texto, extensions: [history(), this.extensiones] });
+    this.state = EditorState.create({ doc: almacen.leer(path) ?? '', extensions: [history(), this.extensiones] });
     this.view?.setState(this.state);
-    apuntar('ultima', c.path);
+    apuntar('ultima', path);
+    this.avisa();
+  }
+
+  /** Algo de fuera (etiquetas en bloque, deshacer…) ha cambiado el archivo abierto. */
+  sincronizar(path: string) {
+    if (path !== this.path) return;
+    const t = almacen.leer(path);
+    if (t === null) {
+      this.path = null;
+      this.avisa();
+    } else if (t !== this.texto) this.cambiar(diferencia(this.texto, t));
+  }
+  seguir(a: string) {
+    this.path = a;
+    apuntar('ultima', a);
     this.avisa();
   }
 
   /** Lo llama la vista de texto cuando es ella la que cambia. */
   tras(state: EditorState, cambia: boolean) {
     this.state = state;
-    if (cambia && this.cancion) {
-      const t = this.texto;
-      this.falloAlGuardar = !guardar(`cancion:${this.cancion.path}`, t === this.cancion.texto ? null : t);
-    }
+    if (cambia && this.path) almacen.escribir(this.path, this.texto);
     this.linea = Math.min(this.linea, state.doc.lines - 1);
     this.avisa();
   }
@@ -134,13 +117,36 @@ class Mesa {
   deshacer = () => this.comando(undo);
   rehacer = () => this.comando(redo);
 
+  /** Pone otro texto entero, cambiando solo lo distinto. */
+  reemplazar(texto: string) {
+    this.cambiar(diferencia(this.texto, texto));
+  }
+
   descartar() {
-    if (!this.cancion) return;
-    this.cambiar([{ from: 0, to: this.state.doc.length, insert: this.cancion.texto }]);
+    if (this.publicada !== null) this.cambiar(diferencia(this.texto, this.publicada));
   }
 }
 
+/** El trozo que cambia entre dos textos: así el cursor y el scroll no saltan. */
+function diferencia(a: string, b: string): Cambio[] {
+  if (a === b) return [];
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let fa = a.length;
+  let fb = b.length;
+  while (fa > i && fb > i && a[fa - 1] === b[fb - 1]) {
+    fa--;
+    fb--;
+  }
+  return [{ from: i, to: fa, insert: b.slice(i, fb) }];
+}
+
 export const mesa = new Mesa();
+almacen.alMover = (mueve) => {
+  const m = mueve.find(([de]) => de === mesa.path);
+  if (m) mesa.seguir(m[1]);
+};
+almacen.alCambiar = (path) => mesa.sincronizar(path);
 
 /** Se vuelve a pintar con cada cambio del texto o de la línea activa. */
 export function useMesa() {

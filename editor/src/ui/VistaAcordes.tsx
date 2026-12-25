@@ -2,16 +2,20 @@
  * Los acordes sobre la letra. Se arrastran, se tocan o se llevan con el
  * teclado; todo acaba siendo un cambio mínimo en el ChordPro.
  */
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, Pencil, Trash2, X } from 'lucide-react';
-import { memo, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AlignLeft, ArrowDown, ArrowUp, Captions, ChevronLeft, ChevronRight, ClipboardPaste, Copy, CopyPlus, Music, Pencil, Plus, Repeat, StretchHorizontal, Trash2, WandSparkles, X } from 'lucide-react';
+import { lazy, memo, Suspense, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { mesa, useMesa } from '../estado';
 import { acordesDelTono, aIngles, esAcorde, esNota, mostrar, type Notacion } from '../motor/acordes';
 import {
-  acordesUsados, armonizar, bloqueDe, borrarLineas, cambiarValor, clasificar, dato, duplicar, inicios, insertarTras, marcarSeccion, moverLineas,
+  acordesUsados, armonizar, bloqueDe, bloques, borrarLineas, cambiarValor, clasificar, dato, duplicar, estribillos, inicios, insertarTras, marcarSeccion, modeloDe, moverLineas,
   type Rango, seccionDe, type TipoLinea,
 } from '../motor/cancion';
 import { cambiarAcorde, cambiarLetra, type Letra, leerLinea, type Linea, moverAcorde, paradas, ponerAcorde, quitarAcorde, textoDe } from '../motor/linea';
+import { avisar } from '../navegar';
+import { Menu, Opcion } from './piezas';
+
+const Partitura = lazy(() => import('./Partitura').then((m) => ({ default: m.Partitura })));
 
 interface Sitio {
   linea: number;
@@ -123,17 +127,22 @@ function Campo({ valor, clase, alSalir }: { valor: string; clase: string; alSali
   );
 }
 
+/** Los acordes copiados: valen también al pasar a otra canción. */
+let guardados: { texto: string; lineas: string[] } | null = null;
+
 const ROTULO: Record<string, string> = { estribillo: 'Estribillo', estrofa: 'Estrofa', puente: 'Puente' };
 
-export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar: (t: string) => void }) {
-  const { texto, linea: activa, quien, cancion } = useMesa();
+export function VistaAcordes({ notacion }: { notacion: Notacion }) {
+  const { texto, linea: activa, quien, apertura } = useMesa();
   const lineas = useMemo(() => texto.split('\n'), [texto]);
   const tipos = useMemo(() => clasificar(lineas), [lineas]);
   const [sitio, setSitio] = useState<Sitio | null>(null);
   const [rango, setRango] = useState<Rango | null>(null);
   const [editando, setEditando] = useState<number | null>(null);
   const [arrastre, setArrastre] = useState<Arrastre | null>(null);
-  const [copiado, setCopiado] = useState<{ texto: string; lineas: string[] } | null>(null);
+  const [copiado, setCopiado] = useState(guardados);
+  /** La partitura que se está escribiendo: su número, o nueva. */
+  const [partitura, setPartitura] = useState<{ cual: number | null; linea: number } | null>(null);
   const [dudosas, setDudosas] = useState<Set<string>>(new Set());
   const [otro, setOtro] = useState('');
   const caja = useRef<HTMLDivElement>(null);
@@ -146,7 +155,7 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
     setRango(null);
     setEditando(null);
     setDudosas(new Set());
-  }, [cancion]);
+  }, [apertura]);
 
   // El texto puede haber cambiado por otro lado: lo elegido se ajusta o se suelta.
   const elegido = useMemo((): Sitio | null => {
@@ -445,11 +454,11 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
     setRango(null);
   };
 
-  const pegarArmonia = () => {
-    if (!bloque || !copiado) return;
+  const pegarArmonia = (de = copiado?.lineas, a = bloque) => {
+    if (!a || !de) return;
     // El origen puede haberse movido: se compara contra lo que se copió.
-    const junto = `${texto}\n${copiado.lineas.join('\n')}`;
-    const r = armonizar(junto, { desde: lineas.length, hasta: lineas.length + copiado.lineas.length - 1 }, bloque);
+    const junto = `${texto}\n${de.join('\n')}`;
+    const r = armonizar(junto, { desde: lineas.length, hasta: lineas.length + de.length - 1 }, a);
     mesa.cambiar(r.cambios);
     const nuevas = mesa.texto.split('\n');
     setDudosas(new Set(r.dudosas.map((i) => nuevas[i])));
@@ -457,18 +466,53 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
     setRango(null);
   };
 
-  const anadir = (que: string) => {
-    const i = bloque?.hasta ?? elegido?.linea ?? activa;
-    // Nunca dentro de una partitura ni en medio de la cabecera.
-    let tras = i;
-    while (tras < tipos.length - 1 && (tipos[tras].tipo === 'verbatim' || tipos[tras].tipo === 'partitura' || tipos[tras].tipo === 'dato') && ['verbatim', 'dato'].includes(tipos[tras + 1].tipo)) tras++;
-    const nuevas = { verso: ['Verso nuevo'], blanco: [''], arreglo: ['{arr: }'], rotulo: ['{c: }'], repetir: ['', '{chorus}'] }[que] ?? [];
-    mesa.cambiar(insertarTras(texto, tras, nuevas));
-    setRango(null);
-    setSitio(null);
-    mesa.irA(tras + nuevas.length, 'acordes');
-    if (que === 'verso' || que === 'arreglo' || que === 'rotulo') setEditando(tras + 1);
+  /** Estrofas sin ningún acorde a las que otra de arriba les puede dejar los suyos. */
+  const sinAcordes = useMemo(() => {
+    const out = new Map<number, string[]>();
+    if (!/\[[^\]*]/.test(texto)) return out;
+    for (const b of bloques(tipos)) {
+      const suyas = lineas.slice(b.desde, b.hasta + 1);
+      if (suyas.some((l, k) => tipos[b.desde + k].tipo === 'letra' && l.includes('['))) continue;
+      const m = modeloDe(texto, b);
+      const primera = tipos.findIndex((t, i) => i >= b.desde && t.tipo === 'letra');
+      if (m) out.set(primera, lineas.slice(m.desde, m.hasta + 1).filter((_, k) => tipos[m.desde + k].tipo === 'letra'));
+    }
+    return out;
+  }, [texto, tipos, lineas]);
+  const modelo = useMemo(() => (bloque ? modeloDe(texto, bloque) : null), [bloque, texto]);
+
+  /** Debajo de lo marcado o de donde se está; nunca dentro de una partitura ni en medio de la cabecera. */
+  const sitioNuevo = () => {
+    let tras = Math.min(bloque?.hasta ?? elegido?.linea ?? activa, tipos.length - 1);
+    // Sin haber tocado la letra se está en la cabecera: va al final de la canción.
+    if (tipos.slice(0, tras + 1).every((t) => t.tipo === 'dato' || t.tipo === 'blanco')) {
+      tras = tipos.length - 1;
+      while (tras > 0 && tipos[tras].tipo === 'blanco') tras--;
+    }
+    while (tras < tipos.length - 1 && ['verbatim', 'partitura', 'dato'].includes(tipos[tras].tipo) && ['verbatim', 'dato'].includes(tipos[tras + 1].tipo)) tras++;
+    return tras;
   };
+  const meter = (nuevas: string[], marca = false) => {
+    const tras = sitioNuevo();
+    mesa.cambiar(insertarTras(texto, tras, nuevas));
+    setSitio(null);
+    setRango(marca ? { desde: tras + 1, hasta: tras + nuevas.length } : null);
+    mesa.irA(tras + nuevas.length, 'acordes');
+    requestAnimationFrame(() => caja.current?.querySelector(`[data-fila="${tras + 1}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    return tras + 1;
+  };
+  const anadir = (que: 'verso' | 'arreglo' | 'rotulo' | 'blanco' | 'repetir') => {
+    const nuevas = { verso: ['Verso nuevo'], blanco: [''], arreglo: ['{arr: }'], rotulo: ['{c: }'], repetir: ['', '{chorus}'] }[que];
+    const i = meter(nuevas);
+    if (que === 'verso' || que === 'arreglo' || que === 'rotulo') setEditando(i);
+  };
+  const pegarLetra = (t: string) => {
+    const nuevas = t.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '').split('\n').map((l) => l.trimEnd());
+    if (!nuevas.join('')) return;
+    meter(nuevas, true);
+    avisar(`${nuevas.length === 1 ? 'Un verso pegado' : `${nuevas.length} líneas pegadas`}. Están marcadas por si son un estribillo.`);
+  };
+  const leerPortapapeles = () => navigator.clipboard.readText().then(pegarLetra, () => avisar('El navegador no deja leer lo copiado. Toca la letra y pega con el teclado.', undefined, true));
 
   const guardarCampo = (i: number, v: string | null, sigue: 0 | 1 | -1) => {
     setEditando(null);
@@ -494,7 +538,11 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
       case 'letra':
         if (enEdicion) return <Campo valor={textoDe(leerLinea(lineas[i]))} clase="campo-letra" alSalir={(v, s) => guardarCampo(i, v, s)} />;
         return (
-          <div data-verso={i} className="caja-verso">
+          <div data-verso={i} className={sinAcordes.has(i) ? 'caja-verso con-oferta' : 'caja-verso'}>
+            {sinAcordes.has(i) && <button type="button" className="oferta" onClick={(e) => {
+              e.stopPropagation();
+              pegarArmonia(sinAcordes.get(i), bloqueDe(tipos, i));
+            }}><WandSparkles size={15} />Ponerle los acordes de arriba</button>}
             <Verso raw={lineas[i]} n={i} notacion={notacion}
               elegido={elegido?.linea === i ? elegido.acorde : null}
               cursor={elegido?.linea === i && elegido.acorde === null ? elegido.pos : null}
@@ -514,8 +562,12 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
       case 'arreglo':
         if (enEdicion) return <Campo valor={t.texto} clase="campo-suelto" alSalir={(v, s) => guardarCampo(i, v, s)} />;
         return <button type="button" className={t.tipo} onClick={() => { mesa.irA(i, 'acordes'); setEditando(i); }}>{t.texto || 'Sin texto'}</button>;
-      case 'partitura':
-        return <div className="partitura">Partitura: {t.titulo}</div>;
+      case 'partitura': {
+        const cual = tipos.slice(0, i).filter((x) => x.tipo === 'partitura').length;
+        return <button type="button" className="partitura" onClick={() => setPartitura({ cual, linea: i })}><Music size={16} />{t.titulo}</button>;
+      }
+      case 'deducido':
+        return <div className="deducido"><span>Acordes deducidos{t.de && ` de ${t.de}`}</span><button type="button" onClick={() => mesa.cambiar(borrarLineas(texto, { desde: i, hasta: i }))}>Están bien</button></div>;
       default:
         return null;
     }
@@ -538,7 +590,18 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
   return (
     <div className="acordes" onPointerDown={bajar}>
       {/* biome-ignore lint: el contenedor recibe el teclado de toda la vista */}
-      <div className="letra" ref={caja} tabIndex={0} role="application" aria-label="Acordes sobre la letra" onKeyDown={teclas} onClick={tocar}>
+      <div className="letra" ref={caja} tabIndex={0} role="application" aria-label="Acordes sobre la letra" onKeyDown={teclas} onClick={tocar}
+        onPaste={(e) => {
+          if ((e.target as Element).closest('input')) return;
+          e.preventDefault();
+          pegarLetra(e.clipboardData.getData('text/plain'));
+        }}
+        onCopy={(e) => {
+          if (!bloque || (e.target as Element).closest('input')) return;
+          e.preventDefault();
+          e.clipboardData.setData('text/plain', lineas.slice(bloque.desde, bloque.hasta + 1).join('\n'));
+          avisar('Líneas copiadas, con sus acordes.');
+        }}>
         {tipos.map((t, i) => {
           if (t.tipo === 'abre') enSeccion = t.seccion;
           const contenido = fila(t, i);
@@ -556,27 +619,34 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
         <div className="cola" />
       </div>
 
-      <div className="mandos">
+      <div className="mandos" onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !bloque || e.target instanceof HTMLInputElement) return;
+          setRango(null);
+          caja.current?.focus({ preventScroll: true });
+        }}>
         {bloque ? (
           <div className="fila-mandos">
+            <button type="button" className="icono" aria-label="Quitar la marca" onClick={() => setRango(null)}><X size={18} /></button>
             <button type="button" onClick={() => setRango(bloqueDe(tipos, bloque.desde))}>Bloque entero</button>
             <button type="button" aria-pressed={queSeccion === 'estribillo'} onClick={() => seccionar('estribillo')}>Estribillo</button>
             <button type="button" aria-pressed={queSeccion === 'puente'} onClick={() => seccionar('puente')}>Puente</button>
             <span className="corte" />
+            {modelo && <button type="button" onClick={() => pegarArmonia(lineas.slice(modelo.desde, modelo.hasta + 1).filter((_, k) => tipos[modelo.desde + k].tipo === 'letra'))}><WandSparkles size={16} /> Acordes de arriba</button>}
             <button type="button" onClick={() => {
               const l = lineas.slice(bloque.desde, bloque.hasta + 1).filter((_, k) => tipos[bloque.desde + k].tipo === 'letra');
               if (!l.length) return avisar('Ahí no hay versos con acordes.');
-              setCopiado({ texto: textoDe(leerLinea(l[0])).trim().slice(0, 24), lineas: l });
+              guardados = { texto: textoDe(leerLinea(l[0])).trim().slice(0, 24), lineas: l };
+              setCopiado(guardados);
               setRango(null);
-              avisar('Acordes copiados. Marca otra estrofa y pulsa «Poner acordes».');
+              avisar('Acordes copiados. Marca otra estrofa, también de otra canción, y pulsa «Poner acordes».');
             }}><Copy size={16} /> Copiar acordes</button>
-            {copiado && <button type="button" title={`Los de «${copiado.texto}…»`} onClick={pegarArmonia}><ClipboardPaste size={16} /> Poner acordes</button>}
+            {copiado && <button type="button" title={`Los de «${copiado.texto}…»`} onClick={() => pegarArmonia()}><ClipboardPaste size={16} /> Poner acordes</button>}
             <span className="corte" />
             <button type="button" className="icono" aria-label="Subir" onClick={() => { const m = moverLineas(texto, bloque, -1); if (m) { mesa.cambiar(m.cambios); setRango(m.rango); } }}><ArrowUp size={18} /></button>
             <button type="button" className="icono" aria-label="Bajar" onClick={() => { const m = moverLineas(texto, bloque, 1); if (m) { mesa.cambiar(m.cambios); setRango(m.rango); } }}><ArrowDown size={18} /></button>
-            <button type="button" className="icono" aria-label="Duplicar" onClick={() => mesa.cambiar(duplicar(texto, bloque))}><CopyPlus size={18} /></button>
+            <button type="button" className="icono" aria-label="Duplicar" title="Duplicar" onClick={() => mesa.cambiar(duplicar(texto, bloque))}><CopyPlus size={18} /></button>
+            <button type="button" className="icono" aria-label="Copiar las líneas" title="Copiar las líneas (Ctrl+C)" onClick={() => navigator.clipboard.writeText(lineas.slice(bloque.desde, bloque.hasta + 1).join('\n')).then(() => avisar('Líneas copiadas, con sus acordes.'), () => avisar('El navegador no ha dejado copiar.', undefined, true))}><Captions size={18} /></button>
             <button type="button" className="icono peligro" aria-label="Borrar líneas" onClick={borrarBloque}><Trash2 size={18} /></button>
-            <button type="button" className="icono" aria-label="Quitar la marca" onClick={() => setRango(null)}><X size={18} /></button>
           </div>
         ) : (
           <div className="fila-mandos">
@@ -597,14 +667,26 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
               <input ref={campoOtro} value={otro} onChange={(e) => setOtro(e.target.value)} placeholder="Otro acorde" aria-label="Escribir un acorde" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                 onKeyDown={(e) => { if (e.key === 'Escape') { setOtro(''); caja.current?.focus({ preventScroll: true }); } }} />
             </form>
-            <select aria-label="Añadir debajo" value="" onChange={(e) => anadir(e.target.value)}>
-              <option value="" disabled>Añadir…</option>
-              <option value="verso">Verso</option>
-              <option value="arreglo">Arreglo</option>
-              <option value="rotulo">Rótulo</option>
-              <option value="repetir">Repetir el estribillo</option>
-              <option value="blanco">Línea en blanco</option>
-            </select>
+            <Menu clase="con-texto" etiqueta="Añadir debajo" boton={<><Plus size={17} /><span>Añadir</span></>}>
+              {(cerrar) => {
+                const y = (f: () => void) => () => { cerrar(); f(); };
+                const es = estribillos(texto);
+                return (
+                  <>
+                    <Opcion icono={<Repeat size={17} />} disabled={!es.length} onClick={y(() => anadir('repetir'))}>Repetir el estribillo</Opcion>
+                    {es.map((x, k) => <Opcion key={k} icono={<CopyPlus size={17} />} nota={x.empieza} onClick={y(() => { meter(['', ...lineas.slice(x.rango.desde, x.rango.hasta + 1)]); })}>{es.length > 1 ? `Estribillo ${k + 1} entero` : 'El estribillo entero otra vez'}</Opcion>)}
+                    <hr />
+                    <Opcion icono={<AlignLeft size={17} />} onClick={y(() => anadir('verso'))}>Verso</Opcion>
+                    <Opcion icono={<ClipboardPaste size={17} />} nota="Letra sola o con acordes" onClick={y(leerPortapapeles)}>Pegar lo copiado</Opcion>
+                    <Opcion icono={<StretchHorizontal size={17} />} onClick={y(() => anadir('blanco'))}>Línea en blanco</Opcion>
+                    <hr />
+                    <Opcion icono={<WandSparkles size={17} />} nota="«Entra el coro», «solo guitarra»" onClick={y(() => anadir('arreglo'))}>Arreglo</Opcion>
+                    <Opcion icono={<Captions size={17} />} nota="«Intro», «Final»" onClick={y(() => anadir('rotulo'))}>Rótulo</Opcion>
+                    <Opcion icono={<Music size={17} />} onClick={y(() => setPartitura({ cual: null, linea: sitioNuevo() + 1 }))}>Partitura</Opcion>
+                  </>
+                );
+              }}
+            </Menu>
           </div>
         )}
         {!bloque && (
@@ -619,6 +701,7 @@ export function VistaAcordes({ notacion, avisar }: { notacion: Notacion; avisar:
         )}
       </div>
 
+      {partitura && <Suspense><Partitura cual={partitura.cual} linea={partitura.linea} cerrar={() => setPartitura(null)} /></Suspense>}
       {arrastre && (
         <div className={`fantasma${arrastre.destino ? '' : ' sin-sitio'}`} style={{ transform: `translate(${arrastre.x}px, ${arrastre.y - (arrastre.tactil ? 62 : 14)}px) translateX(-50%)` }}>
           {mostrar(arrastre.nombre, notacion)}

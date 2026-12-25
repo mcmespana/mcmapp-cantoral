@@ -1,17 +1,35 @@
-# Editor nuevo del cantoral (en pruebas)
+# Editor del cantoral
 
-Una web para editar las canciones: los acordes sobre la letra, el ChordPro y la hoja que se ve en las apps, a la vez.
-**De momento no guarda nada**: los cambios se quedan en el navegador de quien prueba. El gestor de verdad sigue siendo `scripts/admin/`.
+La web para llevar el cantoral entero: ordenar y editar canciones, traerlas de fuera, montar los repertorios de Navidad y publicar.
+Sustituye al gestor de `scripts/admin/templates` y `scripts/admin/static`, que sigue funcionando al lado. Qué función del viejo está dónde: [`docs/FUNCIONES_EDITOR.md`](../docs/FUNCIONES_EDITOR.md).
+
+## Cómo funciona
+
+- El navegador tiene **todo el cantoral en memoria** (`src/almacen.ts`). Cada acción es una función pura de `src/motor/` que devuelve un `Lote`: qué ficheros quedan y cuáles se mueven. Por eso todo se puede deshacer.
+- Los cambios se acumulan y se guardan en el navegador. **Publicar** los manda juntos a `POST /api/editor/publicar`, que hace un solo commit y lo sube.
+- El servidor es el mismo del gestor (`scripts/admin/server.py`); lo del editor está en `scripts/admin/editor_api.py`. Las conversiones de Word, LaTeX, doceacordes, fotos y MusicXML son las de siempre, en Python.
 
 ```bash
 npm install
-npm run dev        # prepara los datos desde ../songs y arranca
+# En otra terminal, el servidor en modo prueba (no guarda nada):
+#   cd ../scripts/admin && CANTORAL_PRUEBA=1 python3 -c "import server; server.app.run(port=8765, threaded=True)"
+npm run dev
 npm test           # incluye comprobaciones con todas las canciones (necesita python3)
 npm run lint
-npm run build
+npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sirve el NAS: va en el commit
 ```
 
-- `src/motor/`: ChordPro sin interfaz. Todo lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`, y lo que no se toca queda byte a byte igual.
-- `src/estado.ts`: la canción abierta. Hay un solo documento y un solo historial de deshacer para todas las vistas.
-- `src/ui/`: las vistas. La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps; `scripts/datos.mjs` lo copia de `scripts/admin/static/`.
-- `src/motor/app.ts` repite en TypeScript lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.
+⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
+
+## Dónde está cada cosa
+
+| Qué | Dónde |
+| --- | --- |
+| ChordPro, catálogo, repertorios, importar, imprimir (sin interfaz, con tests) | `src/motor/` |
+| La canción abierta: un documento y un historial de deshacer para todas las vistas | `src/estado.ts` |
+| Pantallas | `src/ui/`; el menú y las rutas en `src/App.tsx` y `src/navegar.ts` |
+| Colores, medidas y todas las clases | `src/estilos.css` |
+
+- Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
+- La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps. `scripts/hoja.mjs` lo copia de `scripts/admin/static/`.
+- `src/motor/app.ts` repite lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.

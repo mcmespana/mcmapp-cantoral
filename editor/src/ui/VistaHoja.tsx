@@ -1,14 +1,10 @@
 /** La hoja de verdad: el mismo código que MCM Cantoral, en el tamaño de cada aparato. */
 import { useEffect, useRef, useState } from 'react';
-import { apuntar, mesa, recordar, useMesa } from '../estado';
-import { paraLaApp, type Aparece } from '../motor/app';
-import { dato } from '../motor/cancion';
+import { apuntar, recordar } from '../almacen';
+import { mesa, useMesa } from '../estado';
+import type { Aparece } from '../motor/app';
 import type { Notacion } from '../motor/acordes';
-
-interface Hoja {
-  render(cho: string, o: Record<string, unknown>): { html: string; error?: unknown };
-}
-const hoja = () => (globalThis as { MCMSheet?: Hoja }).MCMSheet;
+import { cargarHoja, pintarHoja } from './Hoja';
 
 const APARATOS = {
   movil: { nombre: 'Móvil', w: 390, h: 844 },
@@ -18,10 +14,10 @@ const APARATOS = {
 type Aparato = keyof typeof APARATOS;
 
 export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: boolean }) {
-  const { texto, linea, quien, cancion } = useMesa();
+  const { texto, linea, quien, apertura } = useMesa();
   const [aparato, setAparato] = useState<Aparato>(() => recordar('aparato', 'movil'));
   const [app, setApp] = useState<Aparece>(() => recordar('app', 'cantoral'));
-  const [listo, setListo] = useState(!!hoja());
+  const [listo, setListo] = useState(false);
   const [fallo, setFallo] = useState('');
   const [escala, setEscala] = useState(1);
   const hueco = useRef<HTMLDivElement>(null);
@@ -29,16 +25,11 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
   const [delante, setDelante] = useState(0);
   const cual = useRef(0);
   const origen = useRef<number[]>([]);
-  const pintada = useRef('');
+  const pintada = useRef(0);
   const { w, h } = APARATOS[aparato];
 
   useEffect(() => {
-    if (hoja()) return;
-    const s = document.createElement('script');
-    s.src = '/mcm-sheet.js';
-    s.onload = () => setListo(true);
-    s.onerror = () => setFallo('No se ha podido cargar la hoja. Recarga la página.');
-    document.head.append(s);
+    cargarHoja().then(() => setListo(true), (e: Error) => setFallo(e.message));
   }, []);
 
   useEffect(() => {
@@ -56,15 +47,10 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
     if (!listo) return;
     let vale = true;
     const id = setTimeout(() => {
-      const { cuerpo, origen: o } = paraLaApp(texto, app);
       let html = '';
+      let o: number[] = [];
       try {
-        const r = hoja()?.render(cuerpo, {
-          notation: notacion, dark: oscuro, lineNumbers: true, flow: aparato !== 'movil' && app === 'cantoral',
-          author: dato(texto, 'artist') || dato(texto, 'composer') || undefined,
-          title: dato(texto, 'title') || undefined, key: dato(texto, 'key') || undefined, capo: Number(dato(texto, 'capo')) || 0,
-        });
-        html = r?.html ?? '';
+        ({ html, origen: o } = pintarHoja(texto, app, { notation: notacion, dark: oscuro, lineNumbers: true, flow: aparato !== 'movil' && app === 'cantoral' }));
         setFallo('');
       } catch {
         setFallo('La hoja no entiende algo del texto. Mira los avisos.');
@@ -74,14 +60,14 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
       const marco = marcos.current[atras];
       const viejo = marcos.current[cual.current];
       if (!marco) return;
-      const misma = pintada.current === cancion?.path;
+      const misma = pintada.current === apertura;
       const y = misma ? (viejo?.contentWindow?.scrollY ?? 0) : 0;
       marco.onload = () => {
         if (!vale) return;
         const d = marco.contentDocument;
         if (!d) return;
         origen.current = o;
-        pintada.current = cancion?.path ?? '';
+        pintada.current = apertura;
         const st = d.createElement('style');
         st.textContent = '[data-line]{cursor:pointer}.mcm-aqui{outline:2px solid rgba(255,190,46,.65);outline-offset:3px;border-radius:4px}';
         d.head.append(st);
@@ -100,7 +86,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
       vale = false;
       clearTimeout(id);
     };
-  }, [listo, texto, app, notacion, oscuro, aparato, cancion]);
+  }, [listo, texto, app, notacion, oscuro, aparato, apertura]);
 
   useEffect(() => {
     const d = marcos.current[delante]?.contentDocument;
