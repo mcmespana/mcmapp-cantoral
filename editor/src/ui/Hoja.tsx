@@ -38,21 +38,34 @@ export function pintarHoja(texto: string, app: Aparece, o: Record<string, unknow
   return { html: r?.html ?? '', origen };
 }
 
+/** Se pinta en el marco de atrás y se cambia al estar lista, para pasar de una a otra sin parpadeo. */
 export function Hoja({ texto }: { texto: string }) {
   const [notacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro] = useAjuste('oscuro', false);
-  const [html, setHtml] = useState('');
+  const [marcos, setMarcos] = useState(['', '']);
+  const [delante, setDelante] = useState(0);
+  const cual = useRef(0);
   const [fallo, setFallo] = useState('');
-  const marco = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let vale = true;
     cargarHoja().then(() => {
       if (!vale) return;
-      setHtml(pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro }).html);
+      const { html } = pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro });
+      const atras = 1 - cual.current;
+      setMarcos((m) => {
+        // Si es la que ya está delante, no hay nada que cambiar.
+        if (m[cual.current] === html) return m;
+        return m.map((x, i) => (i === atras ? html : x));
+      });
       setFallo('');
     }).catch((e: Error) => vale && setFallo(e.message));
     return () => { vale = false; };
   }, [texto, notacion, oscuro]);
   if (fallo) return <p className="aviso-hoja" role="alert">{fallo}</p>;
-  return <iframe ref={marco} className="hoja-fija" title="Hoja de la canción" srcDoc={html} />;
+  return (
+    <div className="hoja-fija">
+      {marcos.map((html, i) => <iframe key={i} title={i === delante ? 'Hoja de la canción' : ''} aria-hidden={i !== delante} tabIndex={i === delante ? 0 : -1} srcDoc={html} style={i === delante ? undefined : { visibility: 'hidden' }}
+        onLoad={() => { if (html && i !== cual.current) { cual.current = i; setDelante(i); } }} />)}
+    </div>
+  );
 }

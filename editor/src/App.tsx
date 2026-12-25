@@ -150,6 +150,7 @@ export function App() {
   return (
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
+        {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" width={40} height={40} /></a>}
         {!movil && <button type="button" onClick={() => setPaleta(true)} title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /><span>Buscar</span></button>}
         {SITIOS.filter(([s]) => !movil || !['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => (
           <a key={s} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}><Icono size={21} /><span>{n}</span></a>
@@ -171,13 +172,13 @@ export function App() {
         ) : (
           <>
             <span className="hueco-flex" />
-            <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`} aria-label={nombreP}>
+            <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}>
               <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>Publicar</span>
             </button>
           </>
         )}
       </nav>
-      <div className="pantalla"><Suspense fallback={<div className="cargando" />}>{pantalla}</Suspense></div>
+      <main className="pantalla"><Suspense fallback={<div className="cargando" />}>{pantalla}</Suspense></main>
       {paleta && <Paleta acciones={acciones} cerrar={() => setPaleta(false)} />}
       {publica && <Publicar cerrar={() => setPublica(false)} />}
       <Dicho dicho={dicho} />

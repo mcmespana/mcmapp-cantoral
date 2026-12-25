@@ -16,7 +16,8 @@ export function Etiquetas({ elegida }: { elegida: string }) {
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const k = llano(q.trim());
   const salen = todas.filter((e) => (!k || llano([e.label, e.slug, ...e.alias].join(' ')).includes(k)) && (solo !== 'destacadas' || e.destacada) && (solo !== 'sueltas' || e.canciones.length < 2));
-  const e = todas.find((x) => x.slug === elegida || x.alias.includes(elegida));
+  // Con sitio para las dos partes, siempre hay una abierta.
+  const e = todas.find((x) => x.slug === elegida || x.alias.includes(elegida)) ?? (estrecho || elegida ? undefined : salen[0]);
   const nueva = slug(q);
   const elegidas = todas.filter((x) => marcadas.has(x.slug));
   const sueltas = todas.filter((x) => x.canciones.length < 2).length;

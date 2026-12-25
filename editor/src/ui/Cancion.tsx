@@ -9,6 +9,7 @@ import { mostrar, type Notacion, transportarTono } from '../motor/acordes';
 import { dato, tienePartitura, transportarCancion } from '../motor/cancion';
 import { ESTADOS, moverACategoria, numerar } from '../motor/catalogo';
 import { leerPartituras, transportarPartituras } from '../motor/partituras';
+import { luzDe } from '../motor/colores';
 import { revisar } from '../motor/revisar';
 import { reservas } from '../fuentes';
 import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho } from '../navegar';
@@ -78,6 +79,7 @@ export function Cancion({ path }: { path: string }) {
   const graves = avisos.filter((a) => a.grave).length;
   const tono = dato(texto, 'key');
   const flota = ancho < 1200;
+  const ancha = ancho >= 1400;
   const alternar = (v: Vista) => setVistas(caben === 1 ? [...vistas.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : vistas) : [...visibles, v]);
   const transportar = async (n: number) => {
     if (!n) return;
@@ -100,8 +102,15 @@ export function Cancion({ path }: { path: string }) {
   };
   const copiar = () => navigator.clipboard.writeText(texto).then(() => avisar('ChordPro copiado.'), () => avisar('El navegador no ha dejado copiar.', undefined, true));
 
+  const vistasBotones = (
+    <div className="vistas" role="group" aria-label="Vistas">
+      {ORDEN.filter((v) => v !== 'original' || original).map((v) => <button type="button" key={v} aria-pressed={visibles.includes(v)} onClick={() => alternar(v)}>{NOMBRES[v]}</button>)}
+    </div>
+  );
+  const aRepertorio = <MenuRepertorio filas={[f]} clase="con-texto" />;
+
   return (
-    <div className={junta ? 'editor junta' : 'editor'}>
+    <div className={junta ? 'editor junta' : 'editor'} data-luz style={luzDe(cat, f.letra)}>
       <header className="cabecera">
         <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
         <div className="titulo">
@@ -120,10 +129,13 @@ export function Cancion({ path }: { path: string }) {
         {cola.length > 1 && (
           <div className="grupo pasar">
             <button type="button" className="icono" aria-label="Anterior" title="Anterior (Alt+RePág)" disabled={en <= 0} onClick={() => salto(-1)}><ChevronLeft size={20} /></button>
-            <span className="tenue">{en + 1} de {cola.length}</span>
+            <Menu clase="cuantas" ancho={320} etiqueta="Ir a otra de la lista" boton={<>{en + 1} de {cola.length}</>}>
+              {(cerrar) => cola.map((p) => { const o = cat.porPath.get(p); return o && <Opcion key={p} elegida={p === path} nota={o.autor} onClick={() => { cerrar(); abrirCancion(p); }}>{o.numero !== null && `${o.numero}. `}{o.titulo}</Opcion>; })}
+            </Menu>
             <button type="button" className="icono" aria-label="Siguiente" title="Siguiente (Alt+AvPág)" disabled={en >= cola.length - 1} onClick={() => salto(1)}><ChevronRight size={20} /></button>
           </div>
         )}
+        {ancha && vistasBotones}
         <div className="grupo historia">
           <button type="button" className="icono" aria-label="Deshacer" disabled={!m.puedeDeshacer} onClick={mesa.deshacer}><Undo2 size={19} /></button>
           <button type="button" className="icono" aria-label="Rehacer" disabled={!m.puedeRehacer} onClick={mesa.rehacer}><Redo2 size={19} /></button>
@@ -142,6 +154,7 @@ export function Cancion({ path }: { path: string }) {
           <button type="button" className={graves ? 'con-avisos grave' : 'con-avisos'} aria-expanded={panel === 'avisos'} aria-label={`${avisos.length} avisos`} onClick={() => setPanel(panel === 'avisos' ? '' : 'avisos')}><AlertTriangle size={17} />{avisos.length}</button>
         )}
         <button type="button" className="con-texto" aria-pressed={ficha} aria-label="Datos" onClick={() => setFicha(!ficha)}><FileText size={17} /><span>Datos</span></button>
+        {ancha && aRepertorio}
         <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
           {(cerrar) => {
             const y = (g: () => void) => () => { cerrar(); g(); };
@@ -170,13 +183,13 @@ export function Cancion({ path }: { path: string }) {
       </header>
 
       <div className="cuerpo">
-        <main className="paneles">
+        <div className="paneles">
           {visibles.map((v) => (
             <section key={v} className={`panel p-${v}`} aria-label={NOMBRES[v]}>
               {v === 'acordes' ? <VistaAcordes notacion={notacion} /> : v === 'texto' ? <VistaTexto /> : v === 'hoja' ? <VistaHoja notacion={notacion} oscuro={oscuro} /> : <Suspense><Originales slug={f.slug} /></Suspense>}
             </section>
           ))}
-        </main>
+        </div>
         {ficha && <Ficha fila={f} cerrar={cerrarFicha} flota={flota} />}
         {panel === 'historial' && <Suspense><Historial path={path} cerrar={() => setPanel('')} /></Suspense>}
         {panel === 'ia' && <Suspense><Corregir original={original?.texto ?? ''} cerrar={() => setPanel('')} /></Suspense>}
@@ -193,14 +206,12 @@ export function Cancion({ path }: { path: string }) {
         )}
       </div>
 
-      <footer className="pie">
-        <div className="vistas" role="group" aria-label="Vistas">
-          {ORDEN.filter((v) => v !== 'original' || original).map((v) => <button type="button" key={v} aria-pressed={visibles.includes(v)} onClick={() => alternar(v)}>{NOMBRES[v]}</button>)}
-        </div>
+      {!ancha && <footer className="pie">
+        {vistasBotones}
         <span className="hueco-flex" />
         {leerPartituras(texto).length > 0 && ancho >= 760 && <span className="nota">{leerPartituras(texto).length === 1 ? 'Lleva una partitura' : `Lleva ${leerPartituras(texto).length} partituras`}</span>}
-        <MenuRepertorio filas={[f]} clase="con-texto" />
-      </footer>
+        {aRepertorio}
+      </footer>}
     </div>
   );
 }

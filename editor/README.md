@@ -29,7 +29,11 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | La canción abierta: un documento y un historial de deshacer para todas las vistas | `src/estado.ts` |
 | Pantallas | `src/ui/`; el menú y las rutas en `src/App.tsx` y `src/navegar.ts` |
 | Colores, medidas y todas las clases | `src/estilos.css` |
+| El color de cada categoría (la vidriera) | `src/motor/colores.ts` |
+| La portada de entrada | `src/ui/portada/` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
+- El editor tiene su propio estilo, distinto al del cantoral: una pared blanca con la luz de una vidriera. Cada categoría es un vidrio, y su color va en lo que lleve `data-luz` (`--luz`, `--vidrio`). Los botones y enlaces son siempre `--accion`, y los avisos `--aviso`.
+- En el escritorio (desde 1240 px) la lista enseña la hoja al pasar por encima o con las flechas. Intro abre y `x` elige.
 - La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps. `scripts/hoja.mjs` lo copia de `scripts/admin/static/`.
 - `src/motor/app.ts` repite lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.

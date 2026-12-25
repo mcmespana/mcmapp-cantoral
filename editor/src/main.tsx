@@ -2,6 +2,7 @@ import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
 import '@fontsource/atkinson-hyperlegible-next/latin-400-italic.css';
 import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
 import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+import '@fontsource/marcellus/latin-400.css';
 import { createRoot } from 'react-dom/client';
 import { almacen } from './almacen';
 import { App } from './App';

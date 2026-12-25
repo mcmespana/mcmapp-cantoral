@@ -38,7 +38,7 @@ export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
   }, [abierto]);
   return (
     <>
-      <button ref={b} type="button" className={clase} aria-label={etiqueta} title={etiqueta} aria-haspopup="true" aria-expanded={abierto} disabled={disabled}
+      <button ref={b} type="button" className={clase} title={etiqueta} aria-haspopup="true" aria-expanded={abierto} disabled={disabled}
         onClick={(e) => { e.stopPropagation(); setAbierto(!abierto); }}>{boton}</button>
       {abierto && (
         <div ref={p} popover="auto" className="menu" style={ancho ? { width: `min(${ancho}px, calc(100vw - 16px))` } : undefined}

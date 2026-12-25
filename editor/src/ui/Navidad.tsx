@@ -72,11 +72,13 @@ function Repertorios({ ed, eds, playlist, nueva }: { ed: Edicion | undefined; ed
           const n = p.items.filter((i) => i.tipo === 'cancion').length;
           const sin = p.items.filter((i) => i.tipo === 'cancion' && !b.fila(i)).length;
           const obj = p.targetMinutes * 60;
+          const canta = p.items.flatMap((i) => (i.tipo === 'cancion' ? [b.fila(i)?.titulo ?? ''] : [])).filter(Boolean);
           return (
             <li key={p.slug} className="repertorio">
               <Numero valor={p.order ?? null} etiqueta={`Orden de ${p.title}`} poner={(k) => hacer(guardarPack({ ...p, order: k }, `«${p.title}» es el ${k}`))} />
               <a href={enlace('repertorio', p.slug)} className="abre">
                 <span className="tit">{p.title}<small>{cuantas(n)}{esEnsayo(p) && ', ensayo'}{p.date && `, ${p.date.split('-').reverse().slice(0, 2).join('/')}`}{p.start && ` a las ${p.start}`}{sin > 0 && `, ${sin} sin encontrar`}</small></span>
+                {canta.length > 1 && <span className="de-que-va">Empieza con {canta[0]} y acaba con {canta.at(-1)}</span>}
                 <span className="barra-tiempo" title={`Objetivo: ${p.targetMinutes} min`}><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
                 <span className="tiempo">{t.aprox && 'unos '}{reloj(t.total)}</span>
               </a>
