@@ -457,7 +457,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   .repertorio .barra-tiempo { display: none; } .repertorio .tiempo { width: auto; font-size: 14px; } .tema-datos, .tema > .fila-campos { padding-left: 12px; } .empieza { width: 40px; } .tema .num { width: 24px; }
   .atajos { display: none; } .ajuste { flex-wrap: wrap; padding: 6px 0; } .ajuste > :first-child { flex: 1 1 150px; } .ajuste > :last-child { max-width: 100%; }
   .cabecera:has(.tiempo-total) { flex-wrap: nowrap; } .cancion .tipo-boton { display: none; }
-  .veces { width: auto; } .candidata > .fila-campos { grid-template-columns: 1fr; }
+  .veces { width: auto; } .candidata > .fila-campos { grid-template-columns: 1fr; } .pegar .candidata > .fila-campos { grid-template-columns: 1.4fr 1fr; } .pegar .candidata > footer .fila-mandos { flex-wrap: nowrap; gap: 4px; } .pegar .candidata > footer .fila-mandos button { padding-inline: 9px; gap: 6px; font-size: 15px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
