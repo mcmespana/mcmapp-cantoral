@@ -321,7 +321,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
         <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={f.busca} onChange={(e) => cambia({ busca: e.target.value })} placeholder="Título, autor o un trozo de letra" aria-label="Buscar canción"
           onKeyDown={(e) => { if (e.key === 'Enter' && salen[0] && !conHoja) abrir(salen[0].path); }} /></label>
         {!conColumna && <select aria-label="Categoría" value={f.letra} onChange={(e) => cambia({ letra: e.target.value })}>
-          <option value="">Todas las categorías</option>
+          <option value="">Todas</option>
           {cat.categorias.map((c) => <option key={c.letra} value={c.letra}>{c.letra}. {c.nombre} ({cat.de(c.letra).length})</option>)}
         </select>}
         <a className="boton principal" aria-label="Añadir canciones" href={enlace('traer')} onClick={(e) => { if (f.letra) { e.preventDefault(); ir('traer', `en-${f.letra}`); } }}><Plus size={18} /><span>Añadir</span></a>

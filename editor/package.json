@@ -20,7 +20,7 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
-    "@fontsource/bagel-fat-one": "^5.3.1",
+    "@fontsource-variable/gabarito": "^5.3.1",
     "@fontsource/rubik": "^5.3.1",
     "abcjs": "^6.7.3",
     "lucide-react": "^1.96.0",
