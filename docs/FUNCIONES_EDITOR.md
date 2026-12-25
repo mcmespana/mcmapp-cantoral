@@ -6,10 +6,10 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 
 | En el gestor | En el editor |
 | --- | --- |
-| Catálogo, filtros y búsqueda | Canciones: busca por título, autor o letra. Ctrl K salta a cualquiera desde cualquier sitio |
+| Catálogo, filtros y búsqueda | Canciones: busca por título, autor o letra. En «Filtrar», el orden: por categoría, por número todas seguidas, título o autor, y del revés. Ctrl K salta a cualquiera desde cualquier sitio |
 | Cambiar número, categoría, etiquetas o estado de varias | Canciones: se eligen y salen las acciones. «Editar en fila» las pasa una tras otra |
-| Reordenar y huecos de numeración | Canciones: se arrastran, o se toca el número. «Quitar todos los huecos» |
-| Vídeos y audios desde la lista | Canciones, columna Enlaces: pegar y listo |
+| Reordenar y huecos de numeración | Canciones: se arrastran, o se toca el número. «Quitar todos los huecos». Para abrir uno: se elige la canción y «Hueco antes» |
+| Vídeos y audios desde la lista | Canciones, columna Enlaces: pegar y listo; también el nombre, qué es y quitarlos |
 | Peticiones de la gente y fallos | Buzón, con «Añadirla» y «Arreglarla» |
 | Etiquetas: nombre, dibujo, alias, fundir, borrar | Etiquetas |
 
@@ -22,7 +22,7 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | Repetir o añadir el estribillo | «Repetir el estribillo», entre dos versos |
 | Estrofa, estribillo, puente, rótulos y arreglos | Al marcar versos |
 | Raw | Texto, con el ChordPro entero |
-| Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato |
+| Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato. En «Cómo se ve»: sin acordes, compacta y el estilo del estribillo |
 | Transportar y cejilla | Arriba en la canción, y en Datos |
 | Partituras ABC, tono y MusicXML | «Partitura» entre dos versos; se edita en su sitio |
 | Datos extra y Dónde sale | Datos |
@@ -36,7 +36,9 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | Añadir canción: pegar, enlace, foto, PDF, en blanco | Añadir: se pega o se suelta lo que sea y él reconoce qué es |
 | Importar del cantoral (Word) y Words sueltos | Añadir, Word: las que faltan |
 | LaTeX | Añadir, LaTeX: las que faltan |
-| Importar de doceacordes | Añadir, doceacordes. Si una canción está en varios sitios se comparan las versiones y se elige |
+| Sobrescribir una que ya está | En Word, LaTeX, doceacordes o al pegar: «Cambiar la que hay por esta». Conserva número, etiquetas, enlaces y repertorios. «Añadirla aparte» la mete como otra |
+| Etiquetas al importar varias | Se eligen y «Etiquetas»: las de todas y las que le van a cada una |
+| Importar de doceacordes | Añadir, doceacordes. Si una canción está en varios sitios se comparan las versiones y se elige. «Verla en la web» y «Bajarla otra vez» |
 | Ignorar una canción | «No la quiero»; se recuperan en Ajustes |
 
 ## Eventos y repertorios
@@ -45,8 +47,8 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | --- | --- |
 | Packs: evento, edición, orden, tono, duración, veces cantada | Eventos: cada uno con su color, sus años y sus repertorios |
 | Solo Navidad | Cualquier evento. Los que no son de Navidad ofrecen todo el cantoral |
-| Villancicos: tipos, traer del cantoral, número al final | Eventos, Villancicos Solidarios, pestaña Villancicos |
-| Word de canciones nuevas y cantoral de 2008, con el papel al lado | Añadir, Villancicos. El de 2008 se lee con IA, de una en una o en lote |
+| Villancicos: tipos, traer del cantoral, número al final | Eventos, Villancicos Solidarios, pestaña Villancicos: «Traer del cantoral», y al final las que ocupan el número de otra |
+| Word de canciones nuevas y cantoral de 2008, con el papel al lado | Añadir, Villancicos. El de 2008 se lee con IA, de una en una o en lote, y sigue aunque se cierre la pestaña. Las que están fuera de Navidad salen también allí o se añaden aparte |
 | Actualizar el Word desde Google Docs | Añadir, Villancicos, «Actualizar el Word» |
 | Desde una playlist, copiar otro, listado general, ensayo | Dentro del evento, encima de sus repertorios |
 | WhatsApp, Markdown, lista, hoja y cancionero impresos | Repertorio, menú de compartir |

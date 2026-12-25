@@ -289,6 +289,20 @@ export function colocar(cat: Catalogo, path: string, n: number): Lote {
   return l;
 }
 
+/** Al final de su categoría, una detrás de otra: para las que ocupan el número de otra. */
+export function alFinal(cat: Catalogo, paths: string[], reservas: Reservas): Lote {
+  const l = lote('');
+  const n = new Map<string, number>();
+  const fs = paths.flatMap((p) => cat.porPath.get(p) ?? []);
+  for (const f of fs) {
+    const k = n.get(f.letra) ?? numeroFinal(cat, f.letra, reservas);
+    n.set(f.letra, k + 1);
+    mover(l, f, f.categoria.carpeta, conNumero(f.archivo, k));
+  }
+  l.titulo = fs.length === 1 ? `${nombreFila(fs[0])} pasa al final` : `${cuantas(fs.length)} al final`;
+  return l;
+}
+
 /** Abre un hueco en `n`: las de detrás corren hasta el primer hueco. */
 export function abrirHueco(cat: Catalogo, letra: string, n: number): Lote {
   const l = lote(`Hueco en el ${n}`);
@@ -520,8 +534,11 @@ export function renombrarEtiqueta(cat: Catalogo, s: string, nuevo: string): Lote
 const VACIAS = new Set('de del la el los las un una y o a al en con por para que es mi tu su se no senor dios canto cancion'.split(' '));
 const palabras = (s: string) => new Set(slug(s).split('-').filter((w) => w.length > 2 && !VACIAS.has(w)));
 
-/** Etiquetas que ya existen y pegan con esta canción: por el título, la categoría o la letra. */
-export function sugerirTags(todas: Etiqueta[], titulo: string, letra: string, texto: string, max = 6): Etiqueta[] {
+/**
+ * Etiquetas que ya existen y pegan con esta canción: por el título, la letra o,
+ * si no es `soloTexto`, porque casi todas las suyas son de esta categoría.
+ */
+export function sugerirTags(todas: Etiqueta[], titulo: string, letra: string, texto: string, max = 6, soloTexto = false): Etiqueta[] {
   const pt = palabras(titulo);
   const pl = palabras(texto.replace(/\[[^\]]*\]|\{[^}]*\}/g, ''));
   return todas
@@ -531,8 +548,10 @@ export function sugerirTags(todas: Etiqueta[], titulo: string, letra: string, te
       let puntos = 0;
       if (pe.some((w) => pt.has(w))) puntos += 10;
       const en = e.canciones.filter((f) => f.letra === letra).length;
-      if (en) puntos += (4 * en) / e.canciones.length + Math.min(en, 5) * 0.4;
-      if (pe.some((w) => pl.has(w))) puntos += 2;
+      // En la letra, el nombre entero: «justo» suelto no es «M. Teresa González Justo».
+      if ([e.slug, e.label, ...e.alias].some((n) => { const p = [...palabras(n)]; return p.length > 0 && p.every((w) => pl.has(w)); })) puntos += 2;
+      const deAqui = en >= 2 && en * 2 >= e.canciones.length;
+      if (soloTexto ? puntos : deAqui || puntos) puntos += (4 * en) / e.canciones.length + Math.min(en, 5) * 0.4;
       return { e, puntos };
     })
     .filter((x) => x.puntos > 0)

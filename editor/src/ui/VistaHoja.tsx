@@ -1,10 +1,12 @@
 /** La hoja de verdad: el mismo código que MCM Cantoral, en el tamaño de cada aparato. */
+import { SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apuntar, recordar } from '../almacen';
 import { mesa, useMesa } from '../estado';
 import type { Aparece } from '../motor/app';
 import type { Notacion } from '../motor/acordes';
-import { cargarHoja, pintarHoja } from './Hoja';
+import { cargarHoja, estilosEstribillo, pintarHoja } from './Hoja';
+import { Menu, Opcion } from './piezas';
 
 const APARATOS = {
   movil: { nombre: 'Móvil', w: 390, h: 844 },
@@ -12,11 +14,16 @@ const APARATOS = {
   ipad: { nombre: 'iPad horizontal', w: 1180, h: 820 },
 } as const;
 type Aparato = keyof typeof APARATOS;
+/** Lo que cada cual puede cambiar en la app: aquí, para ver cómo queda. */
+const NORMAL = { acordes: true, compacta: false, estribillo: 'negrita' };
 
 export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: boolean }) {
   const { texto, linea, quien, apertura } = useMesa();
   const [aparato, setAparato] = useState<Aparato>(() => recordar('aparato', 'movil'));
   const [app, setApp] = useState<Aparece>(() => recordar('app', 'cantoral'));
+  const [modo, setModo] = useState(() => ({ ...NORMAL, ...recordar<Partial<typeof NORMAL>>('modoHoja', {}) }));
+  const cambia = (x: Partial<typeof NORMAL>) => setModo((m) => { const n = { ...m, ...x }; apuntar('modoHoja', n); return n; });
+  const distinta = modo.acordes !== NORMAL.acordes || modo.compacta !== NORMAL.compacta || modo.estribillo !== NORMAL.estribillo;
   const [listo, setListo] = useState(false);
   const [fallo, setFallo] = useState('');
   const [escala, setEscala] = useState(1);
@@ -50,7 +57,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
       let html = '';
       let o: number[] = [];
       try {
-        ({ html, origen: o } = pintarHoja(texto, app, { notation: notacion, dark: oscuro, lineNumbers: true, flow: aparato !== 'movil' && app === 'cantoral' }));
+        ({ html, origen: o } = pintarHoja(texto, app, { notation: notacion, dark: oscuro, lineNumbers: true, chordsVisible: modo.acordes, compact: modo.compacta, chorusStyle: modo.estribillo, flow: aparato !== 'movil' && app === 'cantoral' }));
         setFallo('');
       } catch {
         setFallo('La hoja no entiende algo del texto. Mira los avisos.');
@@ -86,7 +93,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
       vale = false;
       clearTimeout(id);
     };
-  }, [listo, texto, app, notacion, oscuro, aparato, apertura]);
+  }, [listo, texto, app, notacion, oscuro, aparato, apertura, modo]);
 
   useEffect(() => {
     const d = marcos.current[delante]?.contentDocument;
@@ -113,6 +120,18 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
           <option value="cantoral">Texto de MCM Cantoral</option>
           <option value="mcmapp">Texto de MCM App</option>
         </select>
+        <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} />Cómo se ve</>}>
+          {() => (
+            <>
+              <button type="button" className="opcion" role="menuitemcheckbox" aria-checked={modo.acordes} onClick={() => cambia({ acordes: !modo.acordes })}><span className="casilla" /><span>Con acordes</span></button>
+              <button type="button" className="opcion" role="menuitemcheckbox" aria-checked={modo.compacta} onClick={() => cambia({ compacta: !modo.compacta })}><span className="casilla" /><span>Compacta<small>Las repeticiones, plegadas</small></span></button>
+              <hr />
+              <p className="nota">Estribillo</p>
+              {estilosEstribillo().map((e) => <Opcion key={e.id} elegida={modo.estribillo === e.id} onClick={() => cambia({ estribillo: e.id })}>{e.nombre}</Opcion>)}
+              {distinta && <><hr /><Opcion onClick={() => cambia(NORMAL)}>Como sale de entrada</Opcion></>}
+            </>
+          )}
+        </Menu>
       </div>
       {fallo && <p className="aviso-hoja" role="alert">{fallo}</p>}
       <div className="hueco" ref={hueco}>

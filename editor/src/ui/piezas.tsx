@@ -33,7 +33,7 @@ export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
       el.style.bottom = arriba ? `${innerHeight - r.top + 5}px` : 'auto';
     };
     colocar();
-    (el.querySelector<HTMLElement>('input:not([type=checkbox]),[aria-checked=true]') ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+    (el.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('input:not([type=checkbox]),[aria-checked=true]') ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
     const o = new ResizeObserver(colocar);
     o.observe(el);
     return () => o.disconnect();
@@ -48,7 +48,7 @@ export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
           onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || (e.target as Element).matches('select')) return;
             const bs = [...(p.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input') ?? [])];
             const i = bs.indexOf(document.activeElement as HTMLElement);
             e.preventDefault();
