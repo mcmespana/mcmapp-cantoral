@@ -5,7 +5,7 @@ import { useAlmacen } from '../almacen';
 import { buscada, buscar, buscarTodas, noEs, pararBusqueda, propuesta, siEra, useGrabaciones } from '../grabaciones';
 import { type Fila, ponerCampo } from '../motor/catalogo';
 import { adivinar, escuchable, incrustar, valorEnlace } from '../motor/enlaces';
-import { direccion, enYoutube, foto, type Hallazgo, ponerGrabaciones, sinGrabacion, soloLetra, type Video } from '../motor/grabaciones';
+import { deQuien, direccion, enYoutube, foto, type Hallazgo, ponerGrabaciones, sinGrabacion, soloLetra, type Video } from '../motor/grabaciones';
 import { avisar, avisarFallo, enlace, hacer, useAncho } from '../navegar';
 import { mandaAqui, useSesion } from '../sesion';
 import { Proponer } from './escucha/Proponer';
@@ -26,7 +26,7 @@ export function Grabaciones() {
     // `propuesta` sale de `g`.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [cat, g]);
-  const lista = useMemo(() => [...seguras, ...dudosas, ...nada], [seguras, dudosas, nada]);
+  const lista = useMemo(() => (g.cargado ? [...seguras, ...dudosas, ...nada] : []), [g.cargado, seguras, dudosas, nada]);
 
   const [path, setPath] = useState('');
   /** Hasta que no se pide oír una, no se carga YouTube. Luego suenan solas al pasar. */
@@ -120,7 +120,7 @@ export function Grabaciones() {
         return (
           <div key={f.path} role="option" id={`g-${f.path}`} aria-selected={f === una?.f} tabIndex={-1} className="una-sin" onClick={() => elegir({ f, h }, true)}>
             {v ? <img src={foto(v)} alt="" loading="lazy" width={96} height={54} /> : <i><Headphones size={19} /></i>}
-            <span><strong>{f.titulo}</strong><small>{v ? v.canal : f.autor || f.categoria.nombre}</small></span>
+            <span><strong>{f.titulo}</strong><small>{v ? deQuien(v) : f.autor || f.categoria.nombre}</small></span>
           </div>
         );
       })}
@@ -148,12 +148,12 @@ export function Grabaciones() {
                   : <button type="button" className="video poster" aria-label={`Escuchar ${video.titulo}`} onClick={() => setOir(true)}><img src={foto(video).replace('mqdefault', 'hqdefault')} alt="" /><i><Play size={30} /></i></button>)}
                 <header><h2>{una.f.titulo}</h2><small>{[una.f.autor, una.f.categoria.nombre].filter(Boolean).join(', ')}</small><a className="boton icono" href={enlace('cancion', una.f.path.replace(/^songs\//, ''))} aria-label="Abrir la canción" title="Abrir la canción"><ArrowUpRight size={20} /></a></header>
                 {video ? <Proponer texto={una.f.texto} video={video} hallada={una.h} esEsta={esEsta} noEs={quitar} ver={(v) => { setOtra(v.id); setOir(true); }} teclas={!movil} />
-                  : <p className="nota">{busca ? 'Buscándola en YouTube…' : 'No hay ninguna que proponer.'}</p>}
-                <div className="a-mano">
-                  <input key={una.f.path} placeholder="Pega el enlace de otra" aria-label="Pegar un enlace" inputMode="url"
+                  : busca && <p className="nota">Buscándola en YouTube…</p>}
+                <div className={video ? 'a-mano' : 'a-mano sola'}>
+                  <input key={una.f.path} placeholder={video ? 'Pega el enlace de otra' : 'Pega aquí el enlace'} aria-label="Pegar un enlace" inputMode="url"
                     onPaste={(e) => { if (pegar(e.clipboardData.getData('text/plain'))) e.preventDefault(); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !pegar(e.currentTarget.value)) avisar('Ese enlace no se puede escuchar aquí.'); }} />
-                  <a className="boton" href={enYoutube(una.f.texto, una.f.titulo, una.h.letras)} target="_blank" rel="noreferrer"><Search size={17} />Buscar en YouTube</a>
+                  <a className={video ? 'boton' : 'boton principal'} href={enYoutube(una.f.texto, una.f.titulo, una.h.letras)} target="_blank" rel="noreferrer"><Search size={17} />Buscar en YouTube</a>
                 </div>
               </div>
               <pre className="su-letra" tabIndex={0} aria-label="La letra">{soloLetra(una.f.texto)}</pre>

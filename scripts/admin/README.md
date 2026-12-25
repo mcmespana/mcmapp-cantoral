@@ -912,6 +912,13 @@ de vez en cuando.
 - **Google**: hace falta un cliente OAuth de tipo web, con la dirección de vuelta que enseña Ajustes. Solo entran correos dados de alta.
 - La sesión dura 60 días y se corta al quitar el acceso o cambiar la contraseña. Tests: `python -m pytest scripts/admin/test_acceso.py`.
 
+## La grabación de cada canción (`grabaciones.py`)
+
+- Con la letra se busca en LRCLIB (abierto, sin clave) quién la canta y cuánto dura, y con eso el vídeo en YouTube. Un vídeo es `seguro` cuando lo es del artista y se llama igual; el resto hay que oírlo.
+- **Clave de YouTube**: gratuita, de Google (YouTube Data API v3), 100 búsquedas al día. Se pone en Ajustes → Grabaciones o en `CANTORAL_YOUTUBE_KEY`. Sin ella solo sale lo de `editor/src/grabaciones.json`, buscado a mano el 25/12/2026.
+- Lo que contesta YouTube se guarda 30 días como mucho, que es lo que permiten sus condiciones. Va en `.grabaciones.json` (fuera de git) o en la base de datos.
+- Tests: `python scripts/admin/test_grabaciones.py`.
+
 ## Rendimiento (por qué va rápido y qué no tocar)
 
 La app iba muy lenta y se arreglaron cuatro cosas. Si vuelve a ir lenta,

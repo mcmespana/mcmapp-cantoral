@@ -1,6 +1,6 @@
 /** «¿Es esta?»: la grabación que suena, por qué se propone y las otras que podrían ser. */
 import { Check, X } from 'lucide-react';
-import { aporta, foto, type Hallazgo, motivo, type Video } from '../../motor/grabaciones';
+import { aporta, deQuien, foto, type Hallazgo, motivo, type Video } from '../../motor/grabaciones';
 import { escribirDuracion } from '../../motor/repertorios';
 import './grabaciones.css';
 
@@ -15,7 +15,7 @@ export function Proponer({ texto, video, hallada, esEsta, noEs, ver, teclas }: {
     <div className="proponer">
       <div className="cual">
         <strong>{video.titulo}</strong>
-        <small>{video.canal}{video.segundos ? `, ${escribirDuracion(video.segundos)}` : ''}</small>
+        <small>{deQuien(video)}{video.segundos ? `, ${escribirDuracion(video.segundos)}` : ''}</small>
         {porque && <small className="porque"><Check size={15} />{porque}</small>}
       </div>
       <div className="decidir">
@@ -26,7 +26,7 @@ export function Proponer({ texto, video, hallada, esEsta, noEs, ver, teclas }: {
       {otras.length > 0 && (
         <ul aria-label="Otras que podrían ser">
           {otras.map((v) => (
-            <li key={v.id}><button type="button" onClick={() => ver(v)}><img src={foto(v)} alt="" loading="lazy" width={80} height={45} /><span>{v.titulo}<small>{v.canal}</small></span></button></li>
+            <li key={v.id}><button type="button" onClick={() => ver(v)}><img src={foto(v)} alt="" loading="lazy" width={80} height={45} /><span>{v.titulo}<small>{deQuien(v)}</small></span></button></li>
           ))}
         </ul>
       )}

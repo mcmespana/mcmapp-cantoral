@@ -9,7 +9,7 @@ nunca. Da para 100 búsquedas al día; lo encontrado se guarda para no repetirla
 
   GET  /api/grabaciones          {clave: bool, agotada: bool, halladas, no}
   POST /api/grabaciones/buscar   {slug, titulo, autor, letra} → {letras, videos}
-  POST /api/grabaciones/no       {slug, id}: ese vídeo no es
+  POST /api/grabaciones/no       {slug, id, si?}: ese vídeo no es; con `si`, se deshace
   PUT  /api/grabaciones/clave    {clave}: la prueba y la guarda; vacía, la quita
                                  (administradores)
 

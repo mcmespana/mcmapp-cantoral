@@ -38,6 +38,9 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | El correo del Buzón | `src/ui/Correos.tsx`; en el servidor, `scripts/admin/correo.py` |
 | La portada de entrada | `src/ui/portada/` |
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
+| Oír lo escrito con guitarra | Qué suena y cuándo, `src/motor/guitarra.ts`; el sonido, `src/ui/escucha/guitarra.ts` |
+| Poner una progresión clic a clic | `src/motor/fila.ts` y `src/ui/VistaAcordes.tsx` |
+| Proponer la grabación de las que no tienen | `src/grabaciones.ts`, `src/motor/grabaciones.ts` y `src/ui/Grabaciones.tsx`; las ya buscadas, en `src/grabaciones.json`; en el servidor, `scripts/admin/grabaciones.py` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
 - El estilo se llama «Siete notas» y es distinto al del cantoral. Los colores tienen dos trabajos: `--acento` (frambuesa) es lo que se pulsa, lo elegido y los acordes, siempre el mismo; `--c` dice dónde estás, y lo pone `tinte()` en cada sección, categoría y evento. Un acorde nunca lleva el color de su nota. La cabecera de cada sección lleva su ficha de color, el título en tinta y un tono suave de fondo: nunca una banda maciza. Los títulos van en Gabarito y todo lo demás en Rubik.

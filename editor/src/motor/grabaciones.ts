@@ -29,6 +29,10 @@ export const sinGrabacion = ({ medios: m }: Fila) => !m.video && !m.youtube && !
 export const direccion = (v: Video) => `https://www.youtube.com/embed/${v.id}`;
 export const foto = (v: Video) => `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
 
+/** «X - Topic» es como llama YouTube al canal que hace con los discos de X. */
+export const delDisco = (v: Video) => v.canal.endsWith(' - Topic');
+export const deQuien = (v: Video) => v.canal.replace(/ - Topic$/, '');
+
 /** Los versos, sin acordes ni datos. Entre estrofas, una línea en blanco. */
 export function soloLetra(texto: string): string {
   const lineas = texto.split('\n');
@@ -51,8 +55,9 @@ export function letraDe(v: Video, letras: Letra[]): Letra | undefined {
 }
 
 export function motivo(v: Video, letras: Letra[]): string {
-  const l = letraDe(v, letras);
-  return l ? `Tiene esta misma letra${v.segura ? ' y es de su canal' : ''}` : v.segura ? 'De su propio canal' : '';
+  const suya = delDisco(v) ? 'es la del disco' : v.segura ? 'es de su canal' : '';
+  if (letraDe(v, letras)) return `Tiene esta misma letra${suya && ` y ${suya}`}`;
+  return suya && suya[0].toUpperCase() + suya.slice(1);
 }
 
 /** Lo que además se sabe al aceptarla. Lo que la canción ya diga no se toca. */

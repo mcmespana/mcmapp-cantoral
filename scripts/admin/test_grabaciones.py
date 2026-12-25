@@ -162,6 +162,8 @@ def test_no_es():
         for v in ("video000001", "video000002", "video000001"):
             assert c.post("/api/grabaciones/no", json={"slug": "caminamos", "id": v}).status_code == 200
         assert c.get("/api/grabaciones").json["no"] == {"caminamos": ["video000001", "video000002"]}
+        c.post("/api/grabaciones/no", json={"slug": "caminamos", "id": "video000001", "si": True})
+        assert c.get("/api/grabaciones").json["no"] == {"caminamos": ["video000002"]}
         assert c.post("/api/grabaciones/no", json={"slug": "caminamos", "id": "<script>"}).status_code == 400
 
 

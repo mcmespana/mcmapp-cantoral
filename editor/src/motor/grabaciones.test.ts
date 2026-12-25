@@ -17,7 +17,8 @@ describe('grabaciones', () => {
     expect(letraDe({ ...v, canal: 'MarcelaGandaraVEVO' }, letras)?.artista).toBe('Marcela Gándara');
     expect(letraDe({ ...v, canal: 'Otra gente' }, letras)).toBeUndefined();
     expect(motivo(v, letras)).toBe('Tiene esta misma letra y es de su canal');
-    expect(motivo(v, [])).toBe('De su propio canal');
+    expect(motivo(v, [])).toBe('Es de su canal');
+    expect(motivo({ ...v, canal: 'Marcela Gandara - Topic' }, letras)).toBe('Tiene esta misma letra y es la del disco');
     expect(motivo({ ...v, segura: undefined }, [])).toBe('');
   });
   it('al aceptarla pone vídeo, autor y duración, y nada más', () => {

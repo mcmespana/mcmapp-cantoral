@@ -43,7 +43,12 @@ export function propuesta(f: Fila): Hallazgo {
   const h = e.halladas[f.slug];
   const s = semilla[f.slug];
   const no = e.no[f.slug] ?? [];
-  const videos = (h?.videos.length ? h.videos : s?.videos ?? []).filter((v) => !no.includes(v.id));
+  // El mismo disco subido dos veces es una sola propuesta.
+  const vistas = new Set<string>();
+  const videos = (h?.videos.length ? h.videos : s?.videos ?? []).filter((v) => {
+    const k = `${v.titulo}|${v.canal}`.toLowerCase();
+    return !vistas.has(k) && vistas.add(k) && !no.includes(v.id);
+  });
   return { letras: h?.letras.length ? h.letras : s?.letras ?? [], videos };
 }
 export const buscada = (f: Fila) => !!e.halladas[f.slug]?.cuando;
