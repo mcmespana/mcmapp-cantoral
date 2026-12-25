@@ -2,14 +2,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { apuntar, type ErrorServidor, pedir } from '../../almacen';
 import { useRuta } from '../../navegar';
+import { despertar } from './sonido';
 import { entrar, estrenar, FALLOS_GOOGLE, pasar, type Sesion, ultimoUsuario, type Usuario } from '../../sesion';
-
-const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export type Paso = '' | 'mirando' | 'mal' | 'bien';
 
-/** `salida` son los milisegundos que tarda en irse la escena cuando se entra. */
-export function usePortada(sesion: Sesion, salida: number) {
+export function usePortada(sesion: Sesion) {
   const { sitio, resto } = useRuta();
   const codigo = sitio === 'invitacion' ? resto : '';
   const [invitado, setInvitado] = useState<{ nombre: string; usuario: string } | null>(null);
@@ -30,19 +28,18 @@ export function usePortada(sesion: Sesion, salida: number) {
   const dentro = (yo: Usuario | null) => {
     if (yo) apuntar('usuario', yo.usuario);
     setVa('bien');
-    setTimeout(() => {
-      const ir = new URLSearchParams(location.search).get('ir');
-      if (ir === '/' && yo) location.href = '/';
-      else {
-        if (location.search || codigo) history.replaceState(null, '', location.pathname + (codigo ? '' : location.hash));
-        if (codigo) dispatchEvent(new HashChangeEvent('hashchange'));
-        pasar(yo);
-      }
-    }, quieto() ? 0 : salida);
+    if (new URLSearchParams(location.search).get('ir') === '/' && yo) {
+      location.href = '/';
+      return;
+    }
+    if (location.search || codigo) history.replaceState(null, '', location.pathname + (codigo ? '' : location.hash));
+    if (codigo) dispatchEvent(new HashChangeEvent('hashchange'));
+    pasar(yo);
   };
   const manda = (e: FormEvent) => {
     e.preventDefault();
     if (va === 'mirando' || va === 'bien') return;
+    despertar();
     if (sesion.prueba) return dentro(null);
     if (!usuario.trim()) return quien.current?.focus();
     if (!clave) return con.current?.focus();
@@ -57,8 +54,5 @@ export function usePortada(sesion: Sesion, salida: number) {
   };
   const google = `/api/acceso/google/ir?${new URLSearchParams({ ...(codigo && invitado ? { c: codigo } : {}), ...(new URLSearchParams(location.search).get('ir') === '/' ? { ir: '/' } : {}) })}`;
   const escribe = (v: string) => { setClave(v); if (!codigo || invitado) setDicho(''); };
-  /** De 0 a 1, cuánto del formulario está puesto. */
-  const lleno = va === 'bien' ? 1 : (Math.min(usuario.length, 3) / 3 + Math.min(clave.length, 8) / 8) / 2;
-  return { sesion, invitado, usuario, setUsuario, clave, escribe, va, dicho, quien, con, manda, google, lleno };
+  return { invitado, usuario, setUsuario, clave, escribe, va, dicho, quien, con, manda, google };
 }
-export type Entrada = ReturnType<typeof usePortada>;

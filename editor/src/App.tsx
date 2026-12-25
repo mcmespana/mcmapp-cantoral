@@ -1,5 +1,5 @@
 import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
 import { tinte } from './colores';
@@ -28,7 +28,6 @@ const Grabaciones = lazy(() => import('./ui/Grabaciones').then((m) => ({ default
 const Publicaciones = lazy(() => import('./ui/Publicaciones').then((m) => ({ default: m.Publicaciones })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
-const Bienvenida = lazy(() => import('./ui/portada/Bienvenida').then((m) => ({ default: m.Bienvenida })));
 const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default: m.Portada })));
 
 // En el móvil caben tres abajo; lo demás está en «Más».
@@ -82,6 +81,7 @@ export function App() {
   const [fallo, setFallo] = useState('');
   const [paleta, setPaleta] = useState(false);
   const [publica, setPublica] = useState(false);
+  const [portada, setPortada] = useState(false);
 
   const { gente, propuestas, envio, otra } = useCompaneros();
   const propone = sesion.yo?.rol === 'colaborador';
@@ -241,11 +241,14 @@ export function App() {
   }, [a.cargado]);
 
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
-  if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
-  if (sesion.estado === 'dentro' && seLeOfrece(sesion.yo)) return <Suspense fallback={null}><Bienvenida sesion={sesion} /></Suspense>;
-  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
-  if (otra) return <main className="cargando"><p>Estás en el editor en otra pestaña.</p><button type="button" className="principal">Seguir aquí</button></main>;
-  if (!a.cargado) return <main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>;
+  const pide = sesion.estado === 'fuera' ? 'entrar' : sesion.estado === 'dentro' && seLeOfrece(sesion.yo) ? 'mio' : '';
+  if (pide && !portada) setPortada(true);
+  // La portada se queda encima mientras el editor se abre, y se va ella sola.
+  const con = (x: ReactNode) => <>{portada && <Suspense fallback={null}><Portada sesion={sesion} pide={pide} listo={a.cargado || !!fallo || otra} cerrar={() => setPortada(false)} /></Suspense>}{x}</>;
+  if (pide) return con(null);
+  if (fallo) return con(<main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>);
+  if (otra) return con(<main className="cargando"><p>Estás en el editor en otra pestaña.</p><button type="button" className="principal">Seguir aquí</button></main>);
+  if (!a.cargado) return con(<main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>);
 
   const activo = DE[sitio] ?? sitio;
   const pantalla = (() => {
@@ -275,7 +278,7 @@ export function App() {
   };
   const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
   const salud = envio && <span className="con-punto"><Rocket size={21} />{(vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span>;
-  return (
+  return con(
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
         {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><Laminas /></a>}
