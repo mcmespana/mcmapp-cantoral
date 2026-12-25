@@ -94,15 +94,17 @@ export function pegarEnVerso(raw: string, valor: string, desde: number, hasta: n
 export function correrAcordes(raw: string, dir: -1 | 1): string {
   const l = leerLinea(raw);
   const sitios = [...new Set([...silabas(l), l.letras.length])];
-  const nuevas = l.acordes.map((a) => (dir > 0 ? sitios.find((s) => s > a.pos) : sitios.findLast((s) => s < a.pos)) ?? a.pos);
-  // Dos que estaban separados no acaban en la misma sílaba.
-  const orden = dir > 0 ? nuevas.map((_, i) => nuevas.length - 1 - i) : nuevas.map((_, i) => i);
-  for (const i of orden) {
-    const vecino = i + dir;
-    if (vecino in nuevas && l.acordes[vecino].pos !== l.acordes[i].pos && nuevas[vecino] === nuevas[i]) nuevas[i] = l.acordes[i].pos;
+  // Los que van juntos se mueven juntos. Se empieza por el que va delante: si se queda, el de detrás no lo adelanta.
+  const ocupados = [...new Set(l.acordes.map((a) => a.pos))].sort((a, b) => (b - a) * dir);
+  const nuevas = new Map<number, number>();
+  let tope = Infinity * dir;
+  for (const p of ocupados) {
+    const q = (dir > 0 ? sitios.find((s) => s > p) : sitios.findLast((s) => s < p)) ?? p;
+    tope = (tope - q) * dir > 0 ? q : p;
+    nuevas.set(p, tope);
   }
-  const limpia = sinAcordes(raw);
-  return aplicar(limpia, l.acordes.flatMap((a, i) => ponerAcorde(limpia, nuevas[i], a.nombre)));
+  const limpia = raw.replace(/\[[^\]]*\]/g, '');
+  return aplicar(limpia, l.acordes.flatMap((a) => ponerAcorde(limpia, nuevas.get(a.pos) ?? a.pos, a.nombre)));
 }
 
 /** El verso sin acordes. Las notas (`[*palmas]`) se quedan. */

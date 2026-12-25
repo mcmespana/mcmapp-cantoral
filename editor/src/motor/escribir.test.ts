@@ -8,10 +8,10 @@ const CANCION = '{title: x}\n\n{soc}\n[G]uno\n{eoc}\n\n[C]dos\n[D]tres\n\n[Em]cu
 
 describe('acordes escritos deprisa', () => {
   it('en minúscula o en castellano se ponen bien', () => {
-    expect(['em', 'am7/g', 'c#m', 'bb7', 'dsus4', 'Lam', 'do', 'gmaj7', 'f#m7(b5)'].map(ponerBien)).toEqual(['Em', 'Am7/G', 'C#m', 'Bb7', 'Dsus4', 'Am', 'C', 'Gmaj7', 'F#m7(b5)']);
+    expect(['(em)', 'em', 'am7/g', 'c#m', 'bb7', 'dsus4', 'Lam', 'do', 'gmaj7', 'f#m7(b5)'].map(ponerBien)).toEqual(['(Em)', 'Em', 'Am7/G', 'C#m', 'Bb7', 'Dsus4', 'Am', 'C', 'Gmaj7', 'F#m7(b5)']);
   });
   it('lo que no es un acorde no se toca', () => {
-    for (const x of ['silencio', '*palmas', 'coro', 'solo', 'Em', 'G7(b9)', 'N.C.', 'bis']) expect(ponerBien(x)).toBe(x);
+    for (const x of ['silencio', '*palmas', 'coro', 'solo', 'Em', '(Em)', 'G7(b9)', 'N.C.', 'bis']) expect(ponerBien(x)).toBe(x);
   });
   it('en un texto entero, sin entrar en las partituras', () => {
     expect(ponerBienTexto('[em]hola [g]tú\n{start_of_abc}\n[ce]\n{end_of_abc}')).toBe('[Em]hola [G]tú\n{start_of_abc}\n[ce]\n{end_of_abc}');

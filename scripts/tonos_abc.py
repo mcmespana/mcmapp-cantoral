@@ -117,6 +117,8 @@ def song_chords(content: str) -> list[str]:
 
 
 def _chord_info(chord: str):
+    # «(Em)», de paso: cuenta como el acorde que lleva dentro.
+    chord = re.sub(r"^\((.+)\)$", r"\1", chord)
     m = re.match(r"^([A-G])([#b]?)(.*)$", chord.replace("♯", "#").replace("♭", "b"))
     if not m:
         return None

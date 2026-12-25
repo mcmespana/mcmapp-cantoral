@@ -1,5 +1,5 @@
 /** «Lista para cantar»: lo que conviene mirar antes de dar por buena la canción. */
-import { aIngles, esAcorde, esNota } from './acordes';
+import { aIngles, dePaso, esAcorde, esNota } from './acordes';
 import { borrarLineas, clasificar, inicios, type Seccion } from './cancion';
 import type { Cambio } from './linea';
 
@@ -79,13 +79,13 @@ export function revisar(texto: string): Aviso[] {
       add(i, { grave: true, texto: 'Llave «{» sin cerrar' });
     } else if (t.tipo === 'dato' && t.nombre === 'x_mcm_revisar') {
       add(i, { grave: false, texto: `Pendiente: ${t.valor.replace(/^TO DO:\s*/i, '').toLowerCase()}` });
-    } else if (t.tipo === 'dato' && t.nombre === 'key' && t.valor && !esAcorde(t.valor)) {
+    } else if (t.tipo === 'dato' && t.nombre === 'key' && t.valor && (!esAcorde(t.valor) || dePaso(t.valor) !== null)) {
       add(i, { grave: true, texto: `«${t.valor}» no es un tono` });
     }
   });
   if (abierta) sinCerrar(abierta, lineas.length - 1);
   const hay = (n: string) => tipos.some((t) => t.tipo === 'dato' && t.nombre === n && t.valor);
   if (!hay('title') && !hay('t')) add(0, { grave: true, texto: 'Falta el título' });
-  if (!hay('key') && /\[[A-G]/.test(texto)) add(0, { grave: false, texto: 'Falta el tono' });
+  if (!hay('key') && /\[\(?[A-G]/.test(texto)) add(0, { grave: false, texto: 'Falta el tono' });
   return avisos.sort((x, y) => x.from - y.from);
 }

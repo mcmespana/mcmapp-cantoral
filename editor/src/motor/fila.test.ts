@@ -27,6 +27,11 @@ describe('leer la fila', () => {
   it('un acorde con paréntesis no se rompe', () => {
     expect(de('C(add9) G7(b9)')).toEqual(['C(add9)', 'G7(b9)']);
   });
+  it('uno solo entre paréntesis es de paso', () => {
+    expect(de('Sol (Re) Mim')).toEqual(['G', '(D)', 'Em']);
+    expect(de('[(Em)][C]')).toEqual(['(Em)', 'C']);
+    expect(sonVarios('(Sol)')).toBe(false);
+  });
   it('dice lo que no entiende', () => {
     expect(leerFila('Sol hola Do')).toEqual({ acordes: ['G', 'C'], raros: ['hola'] });
     expect(leerFila('')).toEqual({ acordes: [], raros: [] });

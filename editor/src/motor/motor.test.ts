@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acordesDelTono, aIngles, esAcorde, mostrar, transportar, transportarTono } from './acordes';
+import { acordesDelTono, aIngles, alternarPaso, dePaso, esAcorde, mostrar, transportar, transportarTono } from './acordes';
 import { armonizar, clasificar, leerDatos, marcarSeccion, moverLineas, ponerDato, transportarCancion } from './cancion';
 import { cambiarLetra, copiarArmonia, leerLinea, moverAcorde, paradas, ponerAcorde, quitarAcorde, silabasDePalabra, textoDe } from './linea';
 import { revisar } from './revisar';
@@ -25,6 +25,14 @@ describe('acordes', () => {
     expect(mostrar('F#m7/C#', 'ES')).toBe('Fa#m7/Do#');
     expect(mostrar('*palmas', 'ES')).toBe('palmas');
     expect(['G', 'Dsus4', 'C#m7(b5)', 'Do', 'Xyz', ''].map(esAcorde)).toEqual([true, true, true, false, false, false]);
+  });
+  it('entre paréntesis son de paso, y siguen siendo acordes', () => {
+    expect(['(em)', '(Lam)', '(do/mi)', '(G7(b9))', 'C(add9)'].map(aIngles)).toEqual(['(Em)', '(Am)', '(C/E)', '(G7(b9))', 'C(add9)']);
+    expect(['(Em)', '(D/F#)', '(G7(b9))', '(x2)', '()', '(Em', '(Do)'].map(esAcorde)).toEqual([true, true, true, false, false, false, false]);
+    expect(['(Em)', '(D/F#)', 'C(add9)'].map((a) => mostrar(a, 'ES'))).toEqual(['(Mim)', '(Re/Fa#)', 'Do(add9)']);
+    expect(['(Em)', '(D/F#)', 'C(add9)'].map((a) => transportar(a, 2, false))).toEqual(['(F#m)', '(E/G#)', 'D(add9)']);
+    expect([dePaso('(Em)'), dePaso('C(add9)'), dePaso('(C)(D)')]).toEqual(['Em', null, null]);
+    expect([alternarPaso('Em'), alternarPaso('(Em)')]).toEqual(['(Em)', 'Em']);
   });
   it('se transportan con sostenidos o bemoles según el tono', () => {
     expect(transportarTono('G', 3)).toEqual({ tono: 'Bb', bemoles: true });
