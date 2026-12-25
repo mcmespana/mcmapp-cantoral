@@ -33,8 +33,11 @@ Si los dos han cambiado la misma canción, gana el editor y lo del repositorio q
 2. En las variables del proyecto, `CANTORAL_ADMIN_USERS` (`puente:<contraseña larga>`, marcada como sensible) y `FIREBASE_URL`. Volver a desplegar.
 3. Llenarla con el cantoral y su historial:
    `EDITOR_CLAVE=puente:<contraseña> python scripts/estrenar_base.py https://cantoral-editor.vercel.app`
+   Necesita los paquetes de `scripts/admin/requirements.txt`.
 4. Entrar con ese usuario y dar de alta a las personas en Ajustes, Quién entra.
 5. Tener esta rama en `main`, para que corra el puente.
+
+Hecho el 25/12/2026. Neon trae también Neon Auth (Better Auth), que el editor **no usa**: su registro con correo está cerrado y sus claves de Google son compartidas y solo para pruebas. La entrada es la de `scripts/admin/acceso.py`.
 
 Mientras el NAS y la nube convivan, se publica en uno de los dos: lo del NAS llega a la nube por el repositorio.
 
