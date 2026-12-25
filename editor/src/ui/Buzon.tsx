@@ -5,6 +5,7 @@ import { pedir, useAlmacen } from '../almacen';
 import { useFuentes } from '../fuentes';
 import { dato } from '../motor/cancion';
 import type { Fila } from '../motor/catalogo';
+import { sinGrabacion } from '../motor/grabaciones';
 import { leerPartituras, revisarTono } from '../motor/partituras';
 import { PorTitulo } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, ir, useAjuste } from '../navegar';
@@ -163,6 +164,7 @@ export function Buzon({ parte }: { parte: string }) {
             <Linea a={enlace('canciones', 'acordes')} n={n('acordes')} t="Con los acordes por revisar" />
             <Linea a={enlace('traer', 'word')} n={faltan} t="Del Word que aún no están" />
             <Linea a={enlace('traer', 'latex')} n={latex} t="De LaTeX que aún no están" />
+            <Linea a={enlace('grabaciones')} n={nada(sinGrabacion)} t="Sin ninguna grabación: escuchar las propuestas" />
             <Linea a={enlace('canciones', 'sin-video')} n={nada((f) => !f.medios.video && !f.medios.youtube)} t="Sin vídeo" />
             <Linea a={enlace('canciones', 'sin-audio')} n={nada((f) => !f.medios.audio && !f.medios.spotify)} t="Sin audio" />
             <Linea a={enlace('canciones', 'etiqueta-sin')} n={nada((f) => !f.tags.length)} t="Sin etiquetas" />
