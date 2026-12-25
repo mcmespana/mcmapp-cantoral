@@ -4,6 +4,8 @@ export interface Reproductor {
   parar(): void;
   suena(): boolean;
   ahora(): number;
+  /** Lo que dura entera, o 0 si aún no se sabe. */
+  dura(): number;
   ir(segundo: number): void;
   ritmo(r: number): void;
 }
@@ -13,6 +15,7 @@ export const deAudio = (a: HTMLAudioElement): Reproductor => ({
   parar: () => a.pause(),
   suena: () => !a.paused,
   ahora: () => a.currentTime,
+  dura: () => a.duration || 0,
   ir: (s) => { a.currentTime = Math.max(0, s); },
   ritmo: (r) => { a.playbackRate = r; },
 });
@@ -22,6 +25,7 @@ interface VideoYT {
   pauseVideo(): void;
   getPlayerState(): number;
   getCurrentTime(): number;
+  getDuration(): number;
   seekTo(s: number, ya: boolean): void;
   setPlaybackRate(r: number): void;
   destroy(): void;
@@ -73,6 +77,7 @@ export function abrirVideo(caja: HTMLElement, id: string, desde: number, al: { l
           parar: () => video.pauseVideo(),
           suena: () => video.getPlayerState() === 1 || video.getPlayerState() === 3,
           ahora: () => video.getCurrentTime() || 0,
+          dura: () => video.getDuration?.() || 0,
           ir: (s) => video.seekTo(Math.max(0, s), true),
           ritmo: (r) => video.setPlaybackRate(r),
         }),

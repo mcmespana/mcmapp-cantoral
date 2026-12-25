@@ -1,12 +1,15 @@
 /** Corregir los acordes con la grabación sonando: más despacio, repitiendo un trozo y sin soltar el teclado. */
-import { CheckCheck, ChevronRight, FolderOpen, Pause, Play, Repeat, RotateCcw, RotateCw, X } from 'lucide-react';
+import { CheckCheck, ChevronRight, FolderOpen, Pause, Play, Repeat, RotateCcw, RotateCw, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almacen } from '../../almacen';
 import { mesa, useMesa } from '../../estado';
 import { leerDatos, ponerDato } from '../../motor/cancion';
 import { type Fila, ponerEstado } from '../../motor/catalogo';
 import { adivinar, type Enlace, escuchable, incrustar, leerEnlaces, TIPOS, valorEnlace } from '../../motor/enlaces';
+import { buscada, buscar, noEs, propuesta, siEra, useGrabaciones } from '../../grabaciones';
+import { conGrabacion, direccion, enYoutube, type Video } from '../../motor/grabaciones';
 import { avisar, hacer, useAjuste, useAncho } from '../../navegar';
+import { Proponer } from './Proponer';
 import { abrirVideo, deAudio, type Reproductor } from './reproductor';
 import { dejarTurno, grabacion, tomarTurno } from './turno';
 
@@ -17,6 +20,8 @@ const REFLEJOS = 0.35;
 
 interface Fuente extends Enlace {
   suelto?: boolean;
+  /** Aún no es de la canción: hay que decir si es esta. */
+  propuesta?: Video;
 }
 
 export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerrar: () => void; siguiente: (() => void) | null }) {
@@ -24,7 +29,13 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
   const movil = useAncho() < 760;
   const enlaces = useMemo(() => leerEnlaces(leerDatos(texto)).filter((e) => incrustar(e)), [texto]);
   const [suelto, setSuelto] = useState<Fuente | null>(null);
-  const fuentes: Fuente[] = suelto ? [suelto, ...enlaces] : enlaces;
+  // Si no tiene ninguna, suenan las que se proponen hasta que se diga cuál es.
+  const g = useGrabaciones();
+  const hallada = propuesta(fila);
+  const sinNada = !suelto && !enlaces.length;
+  const [busca, setBusca] = useState(false);
+  const fuentes: Fuente[] = suelto ? [suelto, ...enlaces] : enlaces.length ? enlaces
+    : hallada.videos.map((v) => ({ tipo: 'video', nombre: v.titulo, url: direccion(v), propuesta: v }));
   const [url, setUrl] = useState('');
   // De entrada, la primera que se puede frenar y repetir.
   const puesta = fuentes.find((e) => e.url === url) ?? fuentes.find((e) => e.suelto || escuchable(e)) ?? fuentes[0];
@@ -80,6 +91,15 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
   // El archivo de otra canción no vale para esta.
   useEffect(() => () => { if (suelto) URL.revokeObjectURL(suelto.url); }, [suelto]);
   useEffect(() => { setSuelto(null); setUrl(''); }, [fila.slug]);
+  const porBuscar = g.cargado && sinNada && !hallada.videos.length && !buscada(fila) && !g.halladas[fila.slug];
+  useEffect(() => {
+    if (!porBuscar || almacen.modo === 'prueba') return;
+    let vale = true;
+    setBusca(true);
+    buscar(fila).catch(() => {}).finally(() => vale && setBusca(false));
+    return () => { vale = false; setBusca(false); };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [fila.slug, porBuscar]);
 
   useEffect(() => {
     if (!trozo?.b) return;
@@ -139,6 +159,17 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
     setUrl(e.url);
     return true;
   };
+  const esEsta = (v: Video) => {
+    // La dirección es la misma: sigue sonando.
+    setUrl(direccion(v));
+    mesa.reemplazar(conGrabacion(mesa.texto, v, hallada.letras, r.current?.dura()));
+    avisar('Ya tiene grabación.', { titulo: 'Deshacer', hacer: () => mesa.deshacer() });
+  };
+  const noEra = (v: Video) => {
+    noEs(fila, v);
+    setUrl('');
+    avisar('Esa ya no se propone.', { titulo: 'Deshacer', hacer: () => { siEra(fila, v); setUrl(direccion(v)); } });
+  };
   const abrirArchivo = (f: File | undefined) => {
     if (!f) return;
     const s: Fuente = { tipo: 'audio', nombre: f.name, url: URL.createObjectURL(f), suelto: true };
@@ -164,7 +195,10 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
         {que?.tipo === 'audio' && <audio ref={audio} src={que.url} controls onPlay={() => setSuena(true)} onPause={() => setSuena(false)} onError={() => setFallo('No se ha podido abrir este audio.')} />}
         {marco && <iframe className={puesta?.tipo === 'spotify' ? 'video de-spotify' : 'video'} src={marco.url} title={puesta?.nombre || (puesta && TIPOS[puesta.tipo])} allow="autoplay; encrypted-media" />}
         {fallo && <p className="nota" role="alert">{fallo}{puesta && !puesta.suelto && <> <a href={puesta.url.replace('/embed/', '/watch?v=')} target="_blank" rel="noreferrer">Abrirlo fuera</a></>}</p>}
-
+        {puesta?.propuesta && <Proponer texto={texto} video={puesta.propuesta} hallada={hallada} esEsta={esEsta} noEs={noEra} ver={(v) => setUrl(direccion(v))} />}
+        {sinNada && !fuentes.length && g.cargado && (
+          <p className="sin-grabacion"><strong>{busca ? 'Buscándola…' : 'No tiene grabación'}</strong><a className="boton" href={enYoutube(texto, fila.titulo, hallada.letras)} target="_blank" rel="noreferrer"><Search size={17} />Buscarla en YouTube</a></p>
+        )}
 
         {que && !fallo && (
           <>
@@ -186,13 +220,13 @@ export default function Escucha({ fila, cerrar, siguiente }: { fila: Fila; cerra
             {!movil && <button type="button" className={trozo ? 'repetir puesto' : 'repetir'} aria-pressed={!!trozo} disabled={!listo} title="Tecla T" onClick={repetir}><Repeat size={17} />{queRepite}</button>}
           </>
         )}
-        {fuentes.length > 1 && elegirFuente}
+        {fuentes.length > 1 && !puesta?.propuesta && elegirFuente}
         {marco && <p className="nota">{puesta?.tipo === 'spotify' ? 'Spotify' : 'Drive'} no deja frenarlo ni repetir un trozo. Con un vídeo de YouTube, o el audio descargado, sí.</p>}
 
         <label className="ajuste"><span>Oír cada acorde al ponerlo</span><input type="checkbox" checked={oir} onChange={(e) => setOir(e.target.checked)} /></label>
 
         <div className="mas-fuentes">
-          <input placeholder={fuentes.length ? 'Pega otro enlace' : 'Pega un enlace de YouTube'} aria-label="Añadir una grabación" inputMode="url"
+          <input placeholder={fuentes.length ? 'Pega otro enlace' : 'Pega aquí el enlace'} aria-label="Añadir una grabación" inputMode="url"
             onPaste={(e) => { if (pegar(e.clipboardData.getData('text/plain'))) e.preventDefault(); }}
             onKeyDown={(e) => { if (e.key !== 'Enter') return; if (pegar(e.currentTarget.value)) e.currentTarget.value = ''; else avisar('Ese enlace no se puede escuchar aquí.'); }} />
           <button type="button" onClick={() => archivo.current?.click()}><FolderOpen size={17} />Un audio de este aparato</button>

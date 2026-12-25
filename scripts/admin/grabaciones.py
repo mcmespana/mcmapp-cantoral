@@ -289,7 +289,9 @@ def register(app, solo_admin) -> None:
             abort(400, "Falta qué vídeo no es.")
         with _doc.cambiar() as guardado:
             no = guardado.setdefault("no", {}).setdefault(slug, [])
-            if v not in no:
+            if d.get("si"):  # Se ha deshecho.
+                no[:] = [x for x in no if x != v]
+            elif v not in no:
                 no.append(v)
                 del no[:-20]
         return jsonify({"ok": True})

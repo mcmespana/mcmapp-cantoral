@@ -1,4 +1,4 @@
-import { CalendarHeart, CloudUpload, Rocket, Download, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CloudUpload, Rocket, Download, Headphones, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, soyLaUnica, useCompaneros, usarAqui } from './companeros';
@@ -22,6 +22,7 @@ const Eventos = lazy(() => import('./ui/Eventos').then((m) => ({ default: m.Even
 const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
+const Grabaciones = lazy(() => import('./ui/Grabaciones').then((m) => ({ default: m.Grabaciones })));
 const Publicaciones = lazy(() => import('./ui/Publicaciones').then((m) => ({ default: m.Publicaciones })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
@@ -30,7 +31,7 @@ const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default
 // En el móvil caben tres abajo; lo demás está en «Más».
 const ABAJO: Seccion[] = ['canciones', 'eventos', 'traer'];
 const ARRIBA: Seccion[] = ['canciones', 'eventos', 'etiquetas', 'traer', 'buzon'];
-const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos' };
+const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos', grabaciones: 'buzon' };
 
 /** Los enlaces de cuando solo había Navidad. */
 function deAntes(sitio: string, resto: string) {
@@ -177,6 +178,7 @@ export function App() {
     { titulo: 'Word de villancicos y cantoral de 2008', icono: <Download size={18} />, mas: 'navidad pdf importar', hacer: () => ir('traer', 'navidad') },
     { titulo: 'Etiquetas', icono: <Tags size={18} />, hacer: () => ir('etiquetas') },
     { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
+    { titulo: 'Buscar las grabaciones que faltan', icono: <Headphones size={18} />, mas: 'video youtube audio sin', hacer: () => ir('grabaciones') },
     { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'menu cuenta tema', hacer: () => ir('ajustes') },
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
     ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
@@ -200,6 +202,7 @@ export function App() {
       case 'repertorio': return <Repertorio key={resto} slug={resto} />;
       case 'etiquetas': return <Etiquetas elegida={resto} />;
       case 'buzon': return <Buzon parte={resto} />;
+      case 'grabaciones': return <Grabaciones />;
       case 'publicaciones': return <Publicaciones />;
       case 'ajustes': return <Ajustes parte={resto} />;
       default: return <Catalogo filtro={resto} />;
