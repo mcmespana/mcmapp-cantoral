@@ -81,6 +81,8 @@ export function Dialogo({ titulo, cerrar, children, pie, ancho = 560, clase = ''
   useEffect(() => {
     const el = d.current;
     el?.showModal();
+    // El navegador se va al primer botón, que es el de cerrar: mejor a donde se escribe.
+    el?.querySelector<HTMLElement>('[data-foco]')?.focus();
     return () => el?.close();
   }, []);
   return (

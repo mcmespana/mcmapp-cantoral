@@ -130,7 +130,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
           <option value="cantoral">Texto de MCM Cantoral</option>
           <option value="mcmapp">Texto de MCM App</option>
         </select>
-        <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} />Cómo se ve</>}>
+        <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} /><span>Cómo se ve</span></>}>
           {() => (
             <>
               <button type="button" className="opcion" role="menuitemcheckbox" aria-checked={modo.acordes} onClick={() => cambia({ acordes: !modo.acordes })}><span className="casilla" /><span>Con acordes</span></button>

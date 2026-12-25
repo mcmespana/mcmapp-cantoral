@@ -58,7 +58,7 @@ export function Villancicos({ ed }: { ed: Edicion | undefined }) {
         <button type="button" className="pildora" onClick={() => setTrae(true)}><Plus size={15} />Traer del cantoral</button>
         <span className="cuenta">{cuantas(salen.length)}</span>
       </div>
-      <div className="rollo">
+      <div className="rollo de-navidad">
         {!salen.length && <Vacio titulo="No hay ninguno así" />}
         {grupos.map((g) => (
           <section key={g.t} className="grupo-cat">
@@ -75,7 +75,7 @@ export function Villancicos({ ed }: { ed: Edicion | undefined }) {
                   <span className="veces" title={v ? v.en.join(', ') : undefined}>{v ? `${v.n} ${v.n === 1 ? 'vez' : 'veces'}` : ''}</span>
                   {!estrecho && <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>}
                   <MenuEstado filas={[f]} clase="icono" boton={<i className={`punto-estado e-${f.estado || 'lista'}`} />} />
-                  <MenuNavidad filas={[f]} clase="tipo-boton" boton={<><i className="punto-tipo" style={{ background: nav.subs.find((s) => s.slug === sub(f))?.color }} />{!estrecho && (nav.subs.find((s) => s.slug === sub(f))?.corto || nav.subs.find((s) => s.slug === sub(f))?.titulo || 'Sin tipo')}</>} />
+                  <MenuNavidad filas={[f]} clase={nav.subs.some((s) => s.slug === sub(f)) ? 'tipo-boton' : 'tipo-boton falta'} boton={<><i className="punto-tipo" style={{ background: nav.subs.find((s) => s.slug === sub(f))?.color }} />{!estrecho && (nav.subs.find((s) => s.slug === sub(f))?.corto || nav.subs.find((s) => s.slug === sub(f))?.titulo || 'Sin tipo')}</>} />
                   {ed?.eventId && ed.year && <button type="button" className="icono" aria-pressed={no} aria-label={no ? `Que se cante en ${ed.year}` : `No cantarla en ${ed.year}`} title={no ? `No se canta en ${ed.year}` : `Se canta en ${ed.year}`}
                     onClick={() => hacer(apagar(b, ed.eventId as string, ed.year as number, temaDe(f), !no))}>{no ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
                 </li>
@@ -100,7 +100,7 @@ function TraerDelCantoral({ cerrar }: { cerrar: () => void }) {
   return (
     <Dialogo titulo="Traer del cantoral" cerrar={cerrar}>
       <div className="campos-dialogo">
-        <label><span>Canción</span><input type="search" autoFocus value={q} placeholder="Título o autor" onChange={(e) => setQ(e.target.value)} /></label>
+        <label><span>Canción</span><input type="search" data-foco value={q} placeholder="Título o autor" onChange={(e) => setQ(e.target.value)} /></label>
         <label><span>Qué es en Navidad</span><select value={sub} onChange={(e) => setSub(e.target.value)}><option value="">Sin tipo</option>{nav?.subs.map((s) => <option key={s.slug} value={s.slug}>{s.titulo}</option>)}</select></label>
       </div>
       <p className="nota">Se queda en su categoría y sale también aquí.</p>

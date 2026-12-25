@@ -108,7 +108,7 @@ function DialogoEvento({ id, cerrar }: { id?: string; cerrar: () => void }) {
       {id && <button type="button" className="peligro" disabled={conPacks} title={conPacks ? 'Primero hay que borrar sus repertorios' : undefined} onClick={() => { hacer(borrarEvento(a, id)); cerrar(); ir('eventos'); }}><Trash2 size={17} />Borrar</button>}
       <span className="hueco-flex" /><button type="button" className="principal" disabled={!vale} onClick={guardar}>{ev ? 'Guardar' : 'Crear'}</button></>}>
       <form className="campos-dialogo" onSubmit={(e) => { e.preventDefault(); guardar(); }}>
-        <label className="entero"><span>Cómo se llama</span><input value={f.titulo} autoFocus placeholder="Vigilia Pascual, Concierto de fin de curso…" onChange={(e) => pon({ titulo: e.target.value })} /></label>
+        <label className="entero"><span>Cómo se llama</span><input value={f.titulo} data-foco placeholder="Vigilia Pascual, Concierto de fin de curso…" onChange={(e) => pon({ titulo: e.target.value })} /></label>
         <div className="entero campo-suelto" role="radiogroup" aria-label="Color"><span>Color</span>
           <div className="muestras">{DE_EVENTO.map(([c, n]) => <button type="button" key={c} role="radio" aria-checked={f.color === c} aria-label={n} title={n} className="tinte" style={tinte(c)} onClick={() => pon({ color: c })}>{f.color === c && <Check size={20} />}</button>)}</div></div>
         {!ev && <><label><span>Fecha</span><input type="date" value={f.fecha} onChange={(e) => pon({ fecha: e.target.value })} /></label>
@@ -143,7 +143,7 @@ function DialogoEdicion({ id, year, cerrar }: { id: string; year?: number; cerra
       {year && <button type="button" className="peligro" disabled={conPacks} title={conPacks ? 'Primero hay que borrar sus repertorios' : undefined} onClick={() => { hacer(borrarEdicion(a, id, year)); cerrar(); ir('eventos'); }}><Trash2 size={17} />Borrar este año</button>}
       <span className="hueco-flex" /><button type="button" className="principal" disabled={!vale} onClick={guardar}>{year ? 'Guardar' : 'Crear'}</button></>}>
       <form className="campos-dialogo" onSubmit={(e) => { e.preventDefault(); guardar(); }}>
-        {!year && <label><span>{repe ? 'Ese año ya está' : 'Año'}</span><input value={f.anio} inputMode="numeric" autoFocus aria-invalid={repe} onChange={(e) => setF({ ...f, anio: e.target.value })} /></label>}
+        {!year && <label><span>{repe ? 'Ese año ya está' : 'Año'}</span><input value={f.anio} inputMode="numeric" data-foco aria-invalid={repe} onChange={(e) => setF({ ...f, anio: e.target.value })} /></label>}
         <label><span>Fecha</span><input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value, ...(year || !e.target.value ? {} : { anio: e.target.value.slice(0, 4) }) })} /></label>
         <label className={year ? undefined : 'entero'}><span>Lugar</span><input value={f.sitio} onChange={(e) => setF({ ...f, sitio: e.target.value })} /></label>
         <button type="submit" hidden />
@@ -301,7 +301,7 @@ function DePlaylist({ ed, cerrar }: { ed: Edicion | undefined; cerrar: () => voi
   };
   return (
     <Dialogo titulo="Desde una playlist de la app" cerrar={cerrar} ancho={420} pie={<><span className="hueco-flex" /><button type="button" className="principal" disabled={!codigo.trim() || va} onClick={traer}>{va ? 'Buscándola…' : 'Traerla'}</button></>}>
-      <div className="campos-dialogo"><label className="entero"><span>El código de cuatro cifras, o el enlace</span><input value={codigo} inputMode="text" autoFocus onChange={(e) => setCodigo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && codigo.trim()) void traer(); }} /></label></div>
+      <div className="campos-dialogo"><label className="entero"><span>El código de cuatro cifras, o el enlace</span><input value={codigo} inputMode="text" data-foco onChange={(e) => setCodigo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && codigo.trim()) void traer(); }} /></label></div>
     </Dialogo>
   );
 }
