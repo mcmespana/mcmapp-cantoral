@@ -1,8 +1,8 @@
 /** Todas las canciones: buscarlas, ordenarlas arrastrando y cambiarlas de muchas en muchas. */
 import { type Persona, useCompaneros } from '../companeros';
-import { BetweenHorizontalStart, CircleDot, FoldVertical, GripVertical, Link2, ListPlus, ListTree, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { almacen, apuntar, useAlmacen } from '../almacen';
+import { BetweenHorizontalStart, CircleDot, FoldVertical, GripVertical, Link2, ListPlus, MoreHorizontal, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { almacen, useAlmacen } from '../almacen';
 import { tinteCategoria } from '../colores';
 import { reservas, useFuentes } from '../fuentes';
 import { mostrar, type Notacion } from '../motor/acordes';
@@ -12,8 +12,8 @@ import {
 } from '../motor/catalogo';
 import { leerDatos } from '../motor/cancion';
 import { TIPOS, type TipoEnlace } from '../motor/enlaces';
-import { buscable, type Filtro, filtrar, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
-import { abrirCancion, avisar, enlace, hacer, ir, ponerCola, useAjuste, useAncho } from '../navegar';
+import { buscable, conDe, type Filtro, filtrar, filtroDe, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
+import { abrirCancion, avisar, dejarCatalogo, enlace, hacer, ir, ponerCola, ponerCon, useAjuste, useAncho, useRuta } from '../navegar';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
 import { Categorias, LetraColor } from './Categorias';
 import { Escalera } from './Escalera';
@@ -22,9 +22,9 @@ import { Hoja } from './Hoja';
 import { Caras } from './Gente';
 import { Cabecera, cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
 
-/** Se queda como estaba al volver de una canción. */
-let filtroVivo: Filtro = SIN_FILTRO;
-let scrollVivo = 0;
+/** Al volver, cada filtro sigue por donde iba. */
+const alturas = new Map<string, number>();
+const deFiltro = (f: Filtro) => enlace('canciones', '', conDe(f));
 let miradaViva = '';
 
 const DIRECTOS: Record<string, Partial<Filtro>> = { revisar: { estado: 'revisar' }, acordes: { estado: 'acordes' }, cambios: { solo: 'cambios' }, 'sin-video': { medio: 'sin-video' }, 'sin-audio': { medio: 'sin-audio' } };
@@ -66,7 +66,7 @@ const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marca
       {suelta && <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
       <Numero valor={f.numero} etiqueta={`Número de ${f.titulo}`} poner={(k) => hacer(numerar(almacen.cat, f.path, k))} />
       <a className="abre" href={enlace('cancion', f.path.replace(/^songs\//, ''))} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrir(f.path); }}>
-        <span className="tit"><span>{f.titulo}</span>{f.autor && <small>{f.autor}</small>}{principio && <small className="principio">{buscable(f).empieza}</small>}</span>
+        <span className="tit"><span className="nombre"><span>{f.titulo}</span><Caras gente={con} /></span>{f.autor && <small>{f.autor}</small>}{principio && <small className="principio">{buscable(f).empieza}</small>}</span>
       </a>
       {!estrecho && (
         <span className="cosas">
@@ -79,7 +79,6 @@ const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marca
       {!estrecho && <EnlaceRapido f={f} boton={<span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}{!enlaces && <Plus size={15} className="mas" />}</span>} />}
       <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>
       <MenuEstado filas={[f]} clase={`estado-fila${f.estado ? '' : ' lista'}`} boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} />{!estrecho && <span>{ESTADOS[f.estado]}</span>}</>} />
-      <Caras gente={con} />
       {tocada && <span className="tocada" title="Con cambios sin publicar" />}
     </li>
   );
@@ -114,7 +113,8 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
   const conColumna = ancho >= 1080;
   const conHoja = ancho >= 1240;
   const [notacion] = useAjuste<Notacion>('notacion', 'ES');
-  const [f, setF] = useState<Filtro>(filtroVivo);
+  const { con } = useRuta();
+  const f = useMemo(() => filtroDe(con), [con]);
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const ultimaMarca = useRef('');
   const [soltar, setSoltar] = useState<Soltar | null>(null);
@@ -122,22 +122,18 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
   const columna = useRef<HTMLDivElement>(null);
   const [mirada, setMirada] = useState(miradaViva);
   const cambia = (x: Partial<Filtro>) => {
-    filtroVivo = { ...f, ...x };
-    setF(filtroVivo);
-    scrollVivo = 0;
-    caja.current?.scrollTo(0, 0);
+    const y = { ...f, ...x };
+    alturas.delete(deFiltro(y));
+    ponerCon(conDe(y), 'busca' in x && x !== SIN_FILTRO ? 'teclea' : 'paso');
   };
 
-  useEffect(() => {
-    apuntar('filtro', pedido);
+  // Los atajos de otras pantallas, y los enlaces de antes: `#/canciones/revisar`, `#/canciones/A`.
+  useLayoutEffect(() => {
     if (!pedido) return;
-    const d = DIRECTOS[pedido] ?? (cat.porLetra.has(pedido) ? { letra: pedido } : pedido.startsWith('etiqueta-') ? { tag: pedido.slice(9) } : null);
-    if (d) setF((filtroVivo = { ...SIN_FILTRO, ...d }));
-    ir('canciones', '', true);
-    // Solo cuando se llega con un filtro en la dirección.
+    const d = DIRECTOS[pedido] ?? (cat.porLetra.has(pedido) ? { letra: pedido } : pedido.startsWith('etiqueta-') ? { tag: pedido.slice(9) } : {});
+    ir('canciones', '', true, conDe({ ...SIN_FILTRO, ...d }));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [pedido]);
-  useEffect(() => { caja.current?.scrollTo(0, scrollVivo); }, []);
 
   const todas = useMemo(() => etiquetas(cat), [cat]);
   const tags = useMemo(() => new Map(todas.flatMap((e) => [e.slug, ...e.alias].map((s) => [s, e] as const))), [todas]);
@@ -148,6 +144,10 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
     () => filtrar(cat, x, { alias: new Map(todas.flatMap((e) => e.alias.map((s) => [s, e.slug] as const))), cambios, mano: (y) => !enWord.has(y.path) }),
     [cat, x, todas, cambios, enWord],
   );
+  useEffect(() => {
+    dejarCatalogo(deFiltro(x));
+    caja.current?.scrollTo(0, alturas.get(deFiltro(x)) ?? 0);
+  }, [x]);
   const agrupa = x.orden === 'numero' && !x.busca;
   // Con filtros que se saltan canciones, arrastrar entre dos no diría dónde.
   const ordenable = agrupa && !x.baja && !x.estado && !x.medio && !x.tag && !x.solo;
@@ -295,10 +295,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
     return m;
   }, [cat, x, todas, cambios, enWord, salen]);
   const elegirLetra = useCallback((letra: string) => {
-    filtroVivo = { ...filtroVivo, letra };
-    setF(filtroVivo);
-    scrollVivo = 0;
-    caja.current?.scrollTo(0, 0);
+    ponerCon({ categoria: letra || undefined });
   }, []);
   const pildora = (n: string, puesta: boolean, x2: Partial<Filtro>, quita: Partial<Filtro>) => <button type="button" className="pildora" aria-pressed={puesta} onClick={() => cambia(puesta ? quita : x2)}>{n}</button>;
   const masFiltros = [f.medio, f.tag, f.solo === 'mano', f.orden !== 'numero' || f.baja].filter(Boolean).length;
@@ -345,7 +342,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
 
       <div className="tres">
       {conColumna && <div className="tres-cat" ref={columna}><Categorias cat={cat} elegida={f.letra} cuantas={porCategoria} recibe={soltar && !soltar.fila && columna.current ? soltar.letra : null} elegir={elegirLetra} /></div>}
-      <div className={marcadas.size ? 'rollo eligiendo' : 'rollo'} ref={caja} onScroll={(e) => { scrollVivo = e.currentTarget.scrollTop; }}>
+      <div className={marcadas.size ? 'rollo eligiendo' : 'rollo'} ref={caja} onScroll={(e) => { if (x === f) alturas.set(deFiltro(f), e.currentTarget.scrollTop); }}>
         {!salen.length && hayFiltro(f) && <Vacio titulo="No hay ninguna así">{f.busca && <a className="boton principal" href={enlace('traer')}>Añadirla</a>}</Vacio>}
         {grupos.map(({ c, filas }) => {
           let espera = 1;
@@ -357,7 +354,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                   <LetraColor letra={c.letra} grande /><h2>{c.nombre}</h2><span className="tenue">{filas.length}</span>
                   <span className="hueco-flex" />
                   {!hayFiltro({ ...f, letra: '' }) && <Escalera hechas={filas.filter((y) => !y.estado).length} total={filas.length} />}
-                  <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<ListTree size={18} />}>
+                  <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<MoreHorizontal size={20} />}>
                     {(cerrar) => (
                       <>
                         <Opcion icono={<Plus size={17} />} onClick={() => { cerrar(); ir('traer', `en-${c.letra}`); }}>Añadir aquí</Opcion>

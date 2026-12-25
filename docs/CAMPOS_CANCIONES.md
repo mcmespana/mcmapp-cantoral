@@ -208,6 +208,11 @@ La app los muestra **sobre** la letra y **sin** corchetes.
 EL [G]SEÑOR ES MI [D]PASTOR NADA ME [Em]FALTA
 ```
 
+**Acordes de paso**: con paréntesis dentro de los corchetes, `[(Em)]`, que es la
+forma de ChordPro. Es un acorde como los demás: se transporta, se traduce
+(«(mim)»), suena y cuenta para el tono; solo que se ve entre paréntesis. Los
+paréntesis van siempre dentro y enteros: ni `([Em])` ni `[(Em]`.
+
 ### 4.2 Estribillos: `{soc}` … `{eoc}`
 Marcadores estándar de inicio/fin de estribillo (*start/end of chorus*). Todo lo
 que quede entre ellos se renderiza como estribillo (resaltado / sangrado).

@@ -12,7 +12,7 @@ import { MenuNavidad, PanelEtiquetas } from './Acciones';
 import { Menu, Opcion } from './piezas';
 
 const CAMPOS: [string, string, string?][] = [
-  ['title', 'Título'], ['artist', 'Autor o intérprete'], ['composer', 'Compositor'], ['key', 'Tono', 'Sol, Lam…'], ['capo', 'Cejilla', '0'],
+  ['title', 'Título'], ['artist', 'Autor o intérprete'], ['composer', 'Compositor'], ['key', 'Tono', 'SOL, lam…'], ['capo', 'Cejilla', '0'],
   ['duration', 'Duración', '3:30'], ['ritmo', 'Ritmo', '4x4'], ['album', 'Álbum'], ['tiempo', 'Tiempo litúrgico'], ['fuente', 'Fuente'], ['comentario', 'Comentario'],
 ];
 const CORTOS = new Set(['key', 'capo', 'duration', 'ritmo']);

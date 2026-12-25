@@ -4644,7 +4644,7 @@ function serializeCho(parsed) {
 const ES_NOTE_LEAK_RE = /^(Do|Fa)[#b]?m?[0-9]*$/;
 
 function isKnownChord(tok) {
-  const t = String(tok || '').trim();
+  const t = String(tok || '').trim().replace(/^\((.+)\)$/, '$1'); // «(Em)»: acorde de paso
   if (!t) return false;
   if (ES_NOTE_LEAK_RE.test(t)) return false;
   const parts = t.split('/');
@@ -4863,6 +4863,9 @@ function transposeNoteName(note, semis, useFlats) {
 // Transpone el texto de un acorde (ej. "Dm7/F#" → "Cm7/E"). Conserva todo lo no-nota.
 function transposeChordText(text, semis, useFlats) {
   if (!text) return text;
+  // «(Em)», de paso: se transporta lo de dentro.
+  const paso = /^\((.+)\)$/.exec(text);
+  if (paso) return `(${transposeChordText(paso[1], semis, useFlats)})`;
   // Acordes con barras (NC, x, etc) o textos no estándar — los dejamos intactos.
   const reChord = /^([A-G])([#b]?)([^\/\s]*)(\/([A-G])([#b]?)(.*))?$/;
   const m = text.match(reChord);

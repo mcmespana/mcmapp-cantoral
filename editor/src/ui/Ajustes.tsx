@@ -1,11 +1,12 @@
 /** Los ajustes, cada cosa en su sitio: `#/ajustes/<parte>`. */
-import { Archive, ArrowLeft, CloudUpload, Download, Keyboard, type LucideIcon, Mail, Palette, RefreshCw, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
+import { Archive, ArrowLeft, CloudUpload, Download, Headphones, Keyboard, type LucideIcon, Mail, Palette, RefreshCw, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { almacen, pedir, useAlmacen } from '../almacen';
 import { cargarFuentes, ignoradas, useFuentes } from '../fuentes';
+import { cargarGrabaciones, useGrabaciones } from '../grabaciones';
 import type { Notacion } from '../motor/acordes';
 import { tinte } from '../colores';
-import { avisar, avisarFallo, enlace, type Tema, useAjuste, useAncho } from '../navegar';
+import { avisar, avisarFallo, enlace, ir, type Tema, useAjuste, useAncho } from '../navegar';
 import { SECCIONES } from '../secciones';
 import { archivar } from './Importar';
 import { mandaAqui, useSesion } from '../sesion';
@@ -37,12 +38,13 @@ interface Git {
 const mb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', high: 'A fondo', xhigh: 'Muy a fondo', max: 'Todo lo que pueda' };
 
-type Parte = 'cuenta' | 'aspecto' | 'gente' | 'ia' | 'correo' | 'publicar' | 'copias' | 'atajos';
+type Parte = 'cuenta' | 'aspecto' | 'gente' | 'ia' | 'grabaciones' | 'correo' | 'publicar' | 'copias' | 'atajos';
 const PARTES: Record<Parte, { nombre: string; de: string; Icono: LucideIcon }> = {
   cuenta: { nombre: 'Tu cuenta', de: 'Contraseña y salir', Icono: UserRound },
   aspecto: { nombre: 'Aspecto', de: 'Tema, acordes y tamaño', Icono: Palette },
   gente: { nombre: 'Quién entra', de: 'Usuarios, permisos y Google', Icono: Users },
   ia: { nombre: 'Inteligencia artificial', de: 'Clave de Claude y modelo', Icono: Sparkles },
+  grabaciones: { nombre: 'Grabaciones', de: 'Clave de YouTube', Icono: Headphones },
   correo: { nombre: 'Correo', de: 'La dirección del buzón', Icono: Mail },
   publicar: { nombre: 'Publicar', de: 'Cómo llega a las apps', Icono: CloudUpload },
   copias: { nombre: 'Copias', de: 'Descargar y recuperar', Icono: Archive },
@@ -55,7 +57,7 @@ export function Ajustes({ parte }: { parte: string }) {
   const movil = useAncho() < 760;
   const propone = sesion.yo?.rol === 'colaborador';
   const manda = mandaAqui(sesion);
-  const hay = (Object.keys(PARTES) as Parte[]).filter((k) => (k === 'gente' || k === 'correo' ? manda : k === 'ia' ? !propone : k === 'cuenta' ? !!sesion.yo || sesion.prueba : k !== 'atajos' || !movil));
+  const hay = (Object.keys(PARTES) as Parte[]).filter((k) => (k === 'gente' || k === 'correo' || k === 'grabaciones' ? manda : k === 'ia' ? !propone : k === 'cuenta' ? !!sesion.yo || sesion.prueba : k !== 'atajos' || !movil));
   const pedida = hay.find((k) => k === parte);
   const cual = pedida ?? (movil ? undefined : hay[0]);
   return (
@@ -69,7 +71,7 @@ export function Ajustes({ parte }: { parte: string }) {
         )}
         {cual && (
           <div className="rollo ajustes" key={cual}>
-            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} />
+            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} /> : cual === 'grabaciones' ? <Youtube prueba={sesion.prueba} />
               : cual === 'correo' ? <Correo prueba={sesion.prueba} /> : cual === 'publicar' ? <AlPublicar propone={propone} /> : cual === 'copias' ? <LasCopias propone={propone} /> : <Atajos />}
           </div>
         )}
@@ -84,6 +86,7 @@ function Aspecto() {
   const [letra, setLetra] = useAjuste<'normal' | 'grande'>('letra', 'normal');
   const [junta, setJunta] = useAjuste('junta', false);
   const [oir, setOir] = useAjuste('oir-acordes', true);
+  const [melodia, setMelodia] = useAjuste('melodia', true);
   return (
     <section>
       <h2>Aspecto</h2>
@@ -93,6 +96,7 @@ function Aspecto() {
       <div className="ajuste"><span>Letra de la canción</span><Pestanas nombre="Letra de la canción" valor={letra} cambiar={setLetra} opciones={[['normal', 'Normal'], ['grande', 'Grande']]} /></div>
       <label className="ajuste"><span>Líneas más juntas<small className="debajo">Para ver más canción de una vez al editar.</small></span><input type="checkbox" checked={junta} onChange={(e) => setJunta(e.target.checked)} /></label>
       <label className="ajuste"><span>Que suenen los acordes al ponerlos<small className="debajo">Mientras corriges con la grabación.</small></span><input type="checkbox" checked={oir} onChange={(e) => setOir(e.target.checked)} /></label>
+      <label className="ajuste"><span>Melodía al entrar<small className="debajo">La del xilófono, después de la contraseña.</small></span><input type="checkbox" checked={melodia} onChange={(e) => setMelodia(e.target.checked)} /></label>
     </section>
   );
 }
@@ -149,7 +153,7 @@ const Atajos = () => (
   <section>
     <h2>Atajos</h2>
     <dl className="atajos">
-      {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra)'], ['1 a 9', 'Poner en la sílaba ese acorde de los de abajo'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C y Ctrl V', 'Copiar y pegar versos, también de otra web']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
+      {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra), o todos los de lo marcado'], ['1 a 9', 'Poner en la sílaba ese acorde de los de abajo'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C, X y V', 'Copiar, cortar y pegar versos, secciones o un acorde, también de otra web'], ['Mayús ↑ ↓', 'Marcar versos (Ctrl A, todos)'], ['Mayús Intro', 'Escribiendo la letra, partir el verso'], ['Retroceso al principio', 'Escribiendo la letra, juntarlo con el de arriba']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
     </dl>
   </section>
 );
@@ -255,6 +259,42 @@ function AjustesIa({ manda, prueba }: { manda: boolean; prueba: boolean }) {
 const CLAVE_GITHUB = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'Editor del cantoral', description: 'Avisar a GitHub al publicar', target_name: 'mcmespana', expires_in: '366', actions: 'write',
 })}`;
+
+/** La clave con la que se buscan solas las grabaciones que faltan. */
+function Youtube({ prueba }: { prueba: boolean }) {
+  const g = useGrabaciones();
+  const [cambia, setCambia] = useState(false);
+  const [clave, setClave] = useState('');
+  const [va, setVa] = useState(false);
+  const pon = (nueva: string) => {
+    setVa(true);
+    pedir('/api/grabaciones/clave', { clave: nueva }, 'PUT').then(async () => {
+      await cargarGrabaciones(true);
+      setCambia(false);
+      setClave('');
+      avisar(nueva ? 'Funciona. Ya se pueden buscar las que faltan.' : 'Clave quitada.', nueva ? { titulo: 'Buscarlas', hacer: () => ir('grabaciones') } : undefined);
+    }).catch(avisarFallo).finally(() => setVa(false));
+  };
+  return (
+    <section>
+      <h2>Buscar las grabaciones que faltan</h2>
+      <div className="ajuste"><span>{!g.cargado ? 'Mirando…' : g.clave ? 'YouTube está conectado' : 'Falta la clave de YouTube'}<small className="debajo">{g.clave ? 'Busca hasta 100 canciones al día, sin pagar nada.' : 'Sin ella solo salen las que ya vienen buscadas.'}</small></span>
+        <span className="botones">{g.clave && !cambia && <button type="button" onClick={() => setCambia(true)}>Cambiar la clave</button>}<a className="boton" href={enlace('grabaciones')}>Ver las que faltan</a></span></div>
+      {prueba ? <p className="nota">En la prueba no se puede poner.</p> : g.cargado && (!g.clave || cambia) && (
+        <form className="campos-dialogo una" onSubmit={(e) => { e.preventDefault(); pon(clave); }}>
+          <ol className="pasos">
+            <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">Abre esta página de Google</a> y pulsa «Habilitar». Si te pide un proyecto, crea uno con cualquier nombre.</li>
+            <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Abre las credenciales</a>, pulsa «Crear credenciales» y elige «Clave de API».</li>
+            <li>Cópiala y pégala aquí.</li>
+          </ol>
+          <label><span>Clave de Google</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" placeholder="AIza…" /></label>
+          <p className="nota">Es gratis y no pide tarjeta. Solo se usa para buscar vídeos.</p>
+          <div className="botones"><button type="submit" className="principal" disabled={va || clave.trim().length < 20}>{va ? 'Probando…' : 'Probar y guardar'}</button>{cambia && <><button type="button" onClick={() => setCambia(false)}>Dejar la que hay</button><button type="button" className="peligro" disabled={va} onClick={() => pon('')}>Quitarla</button></>}</div>
+        </form>
+      )}
+    </section>
+  );
+}
 
 /** La clave con la que Publicar pone en marcha el envío a las apps. */
 function GitHub() {

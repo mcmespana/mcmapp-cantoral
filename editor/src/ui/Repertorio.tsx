@@ -1,6 +1,6 @@
 /** Montar un repertorio: la lista a un lado y de dónde escoger al otro. */
 import {
-  ArrowLeft, BookOpen, ChevronDown, Clock, Copy, Eye, EyeOff, ExternalLink, FileDown, GripVertical, ListOrdered, MessageCircle, MoreHorizontal, Pause, Plus, Printer, Search, Settings2, Trash2, X,
+  ArrowLeft, BookOpen, ChevronDown, Clock, Copy, Eye, EyeOff, ExternalLink, FileDown, GripVertical, Link2, ListOrdered, MessageCircle, MoreHorizontal, Pause, Plus, Printer, Search, Settings2, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, useAlmacen } from '../almacen';
@@ -12,7 +12,7 @@ import {
   apagadas, Buscador, claveEdicion, claveItem, conFijas, deReferencia, ediciones, enlazar, escribirDuracion, esEnsayo, esFijo, eventos, faltanEnListado, guardarPack, type Item, leerDuracion, letraDe, mezcla, numeroItem, packDeNavidad, porNumero, racha, reloj, type Repertorio as Pack, repertorios, rutaPack, seCanta, slugLibre, subDe, tandas, type Tema, temaDe, textoMarkdown, textoWhatsApp, tiempos, veces,
 } from '../motor/repertorios';
 import { llano } from '../motor/titulos';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, useAjuste, useAncho } from '../navegar';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, copiarEnlace, useAjuste, useAncho, useEnRuta } from '../navegar';
 import { LetraColor } from './Categorias';
 import { rutaEdicion } from './Eventos';
 import { cargarHoja, pintarHoja } from './Hoja';
@@ -49,7 +49,7 @@ export function Repertorio({ slug }: { slug: string }) {
   const p = todos.find((x) => x.slug === slug);
   /** La fila abierta. Lo que se añade va detrás; sin ninguna, al final. */
   const [abierta, setAbierta] = useState<number | null>(null);
-  const [parte, setParte] = useState<'lista' | 'escoger'>('lista');
+  const [parte, setParte] = useEnRuta<'lista' | 'escoger'>('ver', 'lista');
   const [datos, setDatos] = useState(false);
   const [enlaza, setEnlaza] = useState<number | null>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -149,11 +149,11 @@ export function Repertorio({ slug }: { slug: string }) {
         <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('eventos', vuelta)}><ArrowLeft size={20} /></button>
         <div className="titulo">
           <h1 className="solo-voz">{p.title}</h1><input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-          <button type="button" className="sitio" onClick={() => setDatos(true)}>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}<Settings2 size={14} /></button>
+          <button type="button" className="sitio" onClick={() => setDatos(true)}><span>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}</span><Settings2 size={14} /></button>
         </div>
         <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
-          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Unos '}{reloj(t.total)}</strong>
-          <span>{t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
+          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Sobre '}{reloj(t.total)}</strong>
+          <span>{Math.abs(t.total - obj) < 60 ? 'justo lo previsto' : t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
           <span className="barra-tiempo"><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
         </div>
         <Menu boton={<><Printer size={18} /><span>Sacar</span></>} clase="con-texto" etiqueta="Imprimir o compartir" ancho={300}>
@@ -180,6 +180,7 @@ export function Repertorio({ slug }: { slug: string }) {
           {(cerrar) => (
             <>
               <Opcion icono={<Settings2 size={17} />} onClick={() => { cerrar(); setDatos(true); }}>Datos del repertorio</Opcion>
+              <Opcion icono={<Link2 size={17} />} nota="Para otro editor" onClick={() => { cerrar(); void copiarEnlace(); }}>Copiar el enlace</Opcion>
               <Opcion icono={<BookOpen size={17} />} onClick={() => { cerrar(); const ps = items.flatMap((i) => b.fila(i)?.path ?? []); if (ps[0]) abrirCancion(ps[0], [...new Set(ps)]); }}>Repasar sus canciones</Opcion>
               <Opcion icono={<Copy size={17} />} onClick={() => {
                 cerrar();

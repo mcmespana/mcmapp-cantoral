@@ -72,11 +72,11 @@ MAX_TEXTO = 400_000
 PRUEBA_LIBRES = {
     "/api/health", "/api/editor/estado", "/api/editor/fuentes", "/api/editor/latido", "/api/editor/adios",
     "/api/song/import/preview", "/api/song/fetch-url", "/api/doce/preview",
-    "/api/abc/musicxml", "/api/ai/status", "/api/acceso",
+    "/api/abc/musicxml", "/api/ai/status", "/api/acceso", "/api/grabaciones",
 }
 PDF_RX = r"/api/villancicos/pdf/page/\d+"
-COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|{PDF_RX})$")
-NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|correo|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
+COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|/api/grabaciones(?:/buscar)?|{PDF_RX})$")
+NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|correo|grabaciones|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 
 _escribir = threading.Lock()

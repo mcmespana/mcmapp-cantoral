@@ -18,7 +18,7 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | En el gestor | En el editor |
 | --- | --- |
 | Visual | Acordes: se escriben, se arrastran o se mueven con el teclado sobre la letra |
-| Copiar y pegar patrones de acordes | Se marca un verso y «Copiar acordes» y «Poner acordes», o «Acordes de arriba» |
+| Copiar y pegar patrones de acordes | Se marcan versos y, en «Acordes», «Copiar solo los acordes» o «Poner los de arriba»; luego «Poner acordes» |
 | Repetir o añadir el estribillo | «Repetir el estribillo», entre dos versos |
 | Estrofa, estribillo, puente, rótulos y arreglos | Al marcar versos |
 | Raw | Texto, con el ChordPro entero |
@@ -59,12 +59,20 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | --- | --- |
 | Subir y bajar de la nube | Se guarda solo. Publicar enseña lo que cambia, deja elegir qué sale y avisa a GitHub; en Publicaciones se ve si ya está en las apps |
 | Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
-| Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google o enlace de invitación |
+| Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google, enlace de invitación o el usuario para repartir |
 | Generar songs.json | Ajustes, Publicar |
 
 ## Lo que antes no había
 
 - Varios a la vez: se ve quién está y en qué canción, y lo de los dos se junta solo.
+- Todo tiene su dirección: cada canción, búsqueda, filtro, repertorio o candidata. Vale para volver con atrás y adelante, tener varias pestañas y mandársela a otro editor («Copiar el enlace», en Más). Si aún no ha entrado, al entrar llega ahí.
+- Un usuario para repartir: quien entra con él propone cambios, y el editor le ofrece crearse el suyo con un nombre corto y una contraseña, o con Google. Se pone en Ajustes, Quién entra.
 - Colaboradores: proponen cambios, y quien edita los acepta o no en el Buzón.
 - Correo: lo que se manda a una cuenta de Gmail sale en el Buzón y se añade con un toque. Se pone en Ajustes, Correo.
 - Corregir con la grabación sonando al lado, más lenta y repitiendo un trozo.
+- Acordes en fila: con una sílaba elegida se escribe la progresión entera (`Sol Re Mim Do`) y cada clic pone el siguiente. Las teclas 1 a 9 cambian cuál toca y Esc la suelta.
+- Editar sin abrir el ChordPro. Doble clic en la letra la escribe: Mayús+Intro parte el verso, Retroceso al principio lo junta con el de arriba, y se pueden pegar varias líneas. Con versos marcados (se arrastra por el margen; doble clic, la estrofa entera; clic en «Estribillo», esa sección): Ctrl+C, X y V, subir y bajar bloques enteros, «Escribir» para tenerlos como texto con los acordes entre corchetes, y en «Acordes», «Recolocarlos todos» o correrlos una sílaba.
+- Los acordes se pueden escribir en minúscula (`em`, `am7/g`) o en castellano en cualquier sitio, también en ChordPro y al pegar: se ponen bien al salir del acorde. Lo que ya estaba escrito en la canción no cambia solo.
+- Acordes de paso, `[(Em)]`: con el acorde elegido, el botón de los paréntesis o la tecla `(` los pone y los quita. También se pueden escribir: `(lam)`.
+- Oír lo que se ha escrito, con guitarra, desde el verso en el que se está. Sirve también sin grabación.
+- Buscar la grabación sola: Buzón, Por mirar, «Sin ninguna grabación», o al pulsar «Escuchar» en una que no tiene. Propone el vídeo, y al aceptarlo pone también quién la canta y cuánto dura si faltaba. 90 canciones vienen ya buscadas; para el resto hace falta una clave gratuita de Google en Ajustes, Grabaciones.

@@ -3,7 +3,7 @@
 export type Notacion = 'ES' | 'EN';
 
 const NOTA_ES: Record<string, string> = {
-  C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si',
+  C: 'DO', D: 'RE', E: 'MI', F: 'FA', G: 'SOL', A: 'LA', B: 'SI',
 };
 const SOSTENIDOS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const BEMOLES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -11,9 +11,16 @@ const SEMITONO: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B
 
 const FUGA_ES = /^(Do|Fa)[#b]?m?[0-9]*$/;
 
+/** `(Em)` es un acorde de paso, como en ChordPro: lo de dentro, o `null` si no lo es. */
+export const dePaso = (raw: string): string | null =>
+  /^\(\s*([^()]+(?:\([^()]*\)[^()]*)*)\)$/.exec(raw.trim())?.[1].trim() ?? null;
+
+/** Le pone los paréntesis a un acorde, o se los quita. */
+export const alternarPaso = (acorde: string) => dePaso(acorde) ?? `(${acorde})`;
+
 /** ¿Parece un acorde? La misma regla que las apps (`utils/chordProLint.ts`). */
 export function esAcorde(raw: string): boolean {
-  const t = raw.trim();
+  const t = dePaso(raw) ?? raw.trim();
   if (!t || FUGA_ES.test(t)) return false;
   const partes = t.split('/');
   if (partes.length > 2) return false;
@@ -24,11 +31,13 @@ export function esAcorde(raw: string): boolean {
 /** `[*palmas]` es una nota, no un acorde: ni se transporta ni se revisa. */
 export const esNota = (raw: string) => raw.startsWith('*');
 
-/** Como se enseña: «Am7/G» → «Lam7/Sol». */
+/** Como se enseña, igual que en las apps: los mayores «DO7/SOL», los menores «lam7/sol». */
 export function mostrar(acorde: string, notacion: Notacion): string {
   if (esNota(acorde)) return acorde.slice(1);
   if (notacion === 'EN' || !esAcorde(acorde)) return acorde;
-  return acorde.replace(/(^|\/)([A-G])/g, (_, antes: string, n: string) => antes + NOTA_ES[n]);
+  const menor = /^\(?[A-G][#b]?m(?!aj)/.test(acorde);
+  // Solo cambia la nota: lo de detrás («M7», «sus4») se queda como está escrito.
+  return acorde.replace(/(^\(?|\/)([A-G])/g, (_, antes: string, n: string) => antes + (menor ? NOTA_ES[n].toLowerCase() : NOTA_ES[n]));
 }
 
 const RAICES_ES: [string, string][] = [
@@ -47,6 +56,8 @@ function parteAIngles(parte: string): string {
 /** Lo que se teclea («Sol7», «lam», «do/mi», «g») → cifrado inglés, que es como se guarda. */
 export function aIngles(entrada: string): string {
   const limpio = entrada.trim().replace(/[[\]{}\n]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b');
+  const paso = dePaso(limpio);
+  if (paso !== null) return `(${aIngles(paso)})`;
   return esNota(limpio) ? limpio : limpio.split('/').map(parteAIngles).join('/');
 }
 
@@ -61,7 +72,7 @@ export function transportar(acorde: string, semitonos: number, bemoles: boolean)
   if (esNota(acorde) || !esAcorde(acorde)) return acorde;
   const notas = bemoles ? BEMOLES : SOSTENIDOS;
   return acorde.replace(
-    /(^|\/)([A-G][#b]?)/g,
+    /(^\(?|\/)([A-G][#b]?)/g,
     (_, antes: string, nota: string) => antes + notas[(altura(nota) + semitonos + 120) % 12],
   );
 }

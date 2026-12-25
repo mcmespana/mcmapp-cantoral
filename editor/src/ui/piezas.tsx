@@ -31,6 +31,8 @@ export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
       el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
       el.style.top = arriba ? 'auto' : `${r.bottom + 5}px`;
       el.style.bottom = arriba ? `${innerHeight - r.top + 5}px` : 'auto';
+      // Sale del botón, no de la nada.
+      el.style.transformOrigin = `${r.left + r.width / 2 - el.offsetLeft}px ${arriba ? '100%' : '0'}`;
     };
     colocar();
     (el.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('input:not([type=checkbox]),[aria-checked=true]') ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
@@ -79,6 +81,8 @@ export function Dialogo({ titulo, cerrar, children, pie, ancho = 560, clase = ''
   useEffect(() => {
     const el = d.current;
     el?.showModal();
+    // El navegador se va al primer botón, que es el de cerrar: mejor a donde se escribe.
+    el?.querySelector<HTMLElement>('[data-foco]')?.focus();
     return () => el?.close();
   }, []);
   return (

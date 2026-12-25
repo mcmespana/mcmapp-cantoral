@@ -256,7 +256,7 @@ function toneSongChords(content) {
 }
 
 function toneChordInfo(chord) {
-  const m = /^([A-G])([#b]?)(.*)$/.exec(String(chord).replace(/♯/g, '#').replace(/♭/g, 'b'));
+  const m = /^([A-G])([#b]?)(.*)$/.exec(String(chord).replace(/^\((.+)\)$/, '$1').replace(/♯/g, '#').replace(/♭/g, 'b'));
   if (!m) return null;
   const rest = m[3].split('/')[0];
   const q = /^(dim|°|o(?![a-z]))/.test(rest) ? 'dim' : /^m(?!aj)/.test(rest) ? 'min' : /^(5|sus)/.test(rest) ? 'any' : 'maj';

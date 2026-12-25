@@ -20,14 +20,20 @@ quitarle el acceso, las sesiones abiertas dejan de valer.
   POST /api/acceso/entrar                {usuario, clave}
   POST /api/acceso/salir
   POST /api/acceso/clave                 {actual, nueva}: la mía
+  POST /api/acceso/mio                   {nombre, usuario, clave}: del común, a uno propio
   GET  /api/acceso/invitacion?c=         de quién es un enlace de invitación
   POST /api/acceso/estrenar              {codigo, clave}: aceptarlo
   GET  /api/acceso/google/ir y /vuelta   entrar con Google
   POST /api/acceso/google                {id, secreto, url}   (administradores)
   *    /api/acceso/usuarios[/<id>[/invitacion]]              (administradores)
 
-Con Google solo entra quien ya está dado de alta con ese correo, o quien llega
-con una invitación: nadie se da de alta solo.
+Con Google solo entra quien ya está dado de alta con ese correo, quien llega
+con una invitación, o quien viene del usuario común.
+
+El usuario común (`comun`) es uno para repartir: lo pone un administrador, solo
+propone, y a quien entra con él se le ofrece crearse el suyo, que también empieza
+proponiendo. Su contraseña la sabe mucha gente: por eso no puede cambiarla ni
+vincularse a nada, y tiene un tope de cuentas al día.
 """
 from __future__ import annotations
 
@@ -63,6 +69,8 @@ INVITACION = 7 * DIAS
 ROLES = ("admin", "editor", "colaborador")
 CLAVE_MIN = 8
 CLAVE_MAX = 200
+PROPIAS_AL_DIA = 30
+RECIENTE = 14 * DIAS
 USUARIO_RX = re.compile(r"^[a-z0-9][a-z0-9._-]{1,39}$")
 CORREO_RX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 GOOGLE_ID_RX = re.compile(r"^[\w.-]+\.apps\.googleusercontent\.com$")
@@ -72,7 +80,7 @@ GOOGLE_ID_RX = re.compile(r"^[\w.-]+\.apps\.googleusercontent\.com$")
 PUBLICAS = {"/api/health", "/mcm-sheet.js", "/favicon.ico", "/nuevo"}
 SIN_SESION = {"/api/acceso", "/api/acceso/entrar", "/api/acceso/salir", "/api/acceso/invitacion",
               "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta",
-              "/api/editor/puente"}  # el puente mira él quién llama
+              "/api/editor/puente", "/api/editor/puente/paso"}  # el puente mira él quién llama
 
 # Una huella cualquiera, para que un usuario que no existe tarde lo mismo.
 _HUELLA_FALSA = generate_password_hash(secrets.token_hex(16))
@@ -121,12 +129,14 @@ def _abre(sal: str, texto: Optional[str], dura: int):
 def _ficha(uid: str, u: dict) -> dict:
     return {"id": uid, "usuario": uid, "nombre": u.get("nombre") or uid, "correo": u.get("correo") or "",
             "rol": u["rol"], "clave": bool(u.get("clave")), "activo": u.get("activo", True),
-            "ultimo": u.get("ultimo"), "deServidor": False}
+            "ultimo": u.get("ultimo"), "deServidor": False, "comun": bool(u.get("comun")),
+            # Se la ha creado sola hace poco, y nadie ha mirado todavía qué puede hacer.
+            "nueva": bool(u.get("propia")) and u["rol"] == "colaborador" and u.get("creado", 0) > time.time() - RECIENTE}
 
 
 def _ficha_servidor(nombre: str) -> dict:
     return {"id": f"servidor:{nombre}", "usuario": nombre, "nombre": nombre, "correo": "", "rol": "admin",
-            "clave": True, "activo": True, "ultimo": None, "deServidor": True}
+            "clave": True, "activo": True, "ultimo": None, "deServidor": True, "comun": False, "nueva": False}
 
 
 def _marca_clave(clave: str) -> str:
@@ -311,7 +321,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
     @app.route("/api/acceso")
     def acceso():
         return jsonify({"abierto": abierto(), "yo": g.yo, "google": bool(_google()),
-                        "prueba": os.environ.get("CANTORAL_PRUEBA") == "1"})
+                        "prueba": os.environ.get("CANTORAL_PRUEBA") == "1", "base": base.hay()})
 
     @app.route("/api/acceso/entrar", methods=["POST"])
     def entrar():
@@ -345,6 +355,8 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         b = _cuerpo()
         if not g.yo or g.yo["deServidor"]:
             abort(400, "La contraseña de este usuario se cambia en el servidor.")
+        if g.yo["comun"]:
+            abort(403, "Este usuario es de todos: su contraseña la cambia un administrador.")
         u = _usuarios()[g.yo["id"]]
         ip = _frena(g.yo["id"])
         if u.get("clave") and not check_password_hash(u["clave"], str(b.get("actual") or "")[:CLAVE_MAX]):
@@ -355,6 +367,35 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             u = d["usuarios"][g.yo["id"]]
             u.update(clave=nueva, v=u["v"] + 1)
         return _con_sesion(jsonify({"ok": True}), g.yo, servidor())
+
+    # ── Del usuario común a uno propio ──
+
+    def crear_propia(d: dict, uid: str, nombre: str, **mas) -> None:
+        hoy = sum(1 for u in d["usuarios"].values() if u.get("propia") and u.get("creado", 0) > time.time() - DIAS)
+        if hoy >= PROPIAS_AL_DIA:
+            abort(429, "Hoy se han creado demasiadas cuentas. Prueba mañana, o pide un enlace.")
+        d["usuarios"][uid] = {"nombre": nombre, "correo": "", "clave": "", "rol": "colaborador", "v": 1,
+                              "activo": True, "creado": int(time.time()), "propia": True, **mas}
+
+    def cogido(d: dict, uid: str) -> bool:
+        return uid in d["usuarios"] or uid in {n.lower() for n in servidor()}
+
+    @app.route("/api/acceso/mio", methods=["POST"])
+    def mio():
+        if not g.yo or not g.yo["comun"]:
+            abort(403, "Ya tienes tu propio usuario.")
+        b = _cuerpo()
+        nombre = _texto(b, "nombre", 60)
+        uid = _texto(b, "usuario").lower() or _usuario_de(nombre)
+        if not USUARIO_RX.match(uid):
+            abort(400, "El nombre tiene que tener al menos dos letras.")
+        huella = generate_password_hash(_clave_buena(b.get("clave")))
+        with _cambiar() as d:
+            if cogido(d, uid):
+                abort(409, f"Ya hay alguien con el usuario «{uid}». Añade algo, como la inicial del apellido.")
+            crear_propia(d, uid, nombre or uid, clave=huella)
+        ficha = _ficha(uid, _usuarios()[uid])
+        return _con_sesion(jsonify({"yo": ficha}), ficha, servidor())
 
     # ── Invitaciones ──
 
@@ -418,7 +459,8 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             abort(404, "Aquí no se entra con Google todavía.")
         verificador = secrets.token_urlsafe(48)
         e = {"estado": secrets.token_urlsafe(16), "nonce": secrets.token_urlsafe(16), "ver": verificador,
-             "c": request.args.get("c") or "", "ir": "/" if request.args.get("ir") == "/" else "/nuevo/"}
+             "c": request.args.get("c") or "", "mio": _texto(request.args, "nombre", 60),
+             "enlaza": g.yo["id"] if request.args.get("enlaza") and g.yo else "", "ir": "/" if request.args.get("ir") == "/" else "/nuevo/"}
         reto = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
         r = redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
             "client_id": c["id"], "redirect_uri": c["url"] + "/api/acceso/google/vuelta", "response_type": "code",
@@ -449,6 +491,24 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             print(f"   (Google no ha dejado entrar: {type(x).__name__})")
             return fuera("google")
         uid = next((k for k, u in _usuarios().items() if u.get("correo") == correo), None)
+        if e.get("enlaza"):
+            # Ya está dentro y quiere entrar también con Google.
+            if not g.yo or g.yo["id"] != e["enlaza"] or g.yo["deServidor"] or g.yo["comun"]:
+                return fuera("google")
+            if uid and uid != g.yo["id"]:
+                return fuera("otra-cuenta")
+            with _cambiar() as d:
+                d["usuarios"][g.yo["id"]]["correo"] = correo
+            r = redirect("/nuevo/?hecho=google")
+            r.delete_cookie(COOKIE_GOOGLE, path="/")
+            return r
+        if not uid and g.yo and g.yo["comun"]:
+            nombre = e.get("mio") or correo.split("@")[0]
+            raiz = _usuario_de(nombre) or _usuario_de(correo.split("@")[0]) or "editor"
+            raiz = raiz if USUARIO_RX.match(raiz) else f"editor.{raiz}"
+            with _cambiar() as d:
+                uid = next(x for x in (raiz, *(f"{raiz[:36]}{i}" for i in range(2, 1000))) if not cogido(d, x))
+                crear_propia(d, uid, nombre, correo=correo)
         por_invitacion = invitado(e["c"])
         if not uid and por_invitacion and not _usuarios()[por_invitacion].get("correo"):
             uid = por_invitacion
@@ -487,13 +547,18 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             abort(400, "El usuario va en minúsculas, sin espacios ni acentos, y con dos letras al menos.")
         if primero and not b.get("clave"):
             abort(400, "La primera persona necesita contraseña: es quien podrá entrar a dar acceso a las demás.")
+        comun = bool(b.get("comun")) and not primero
+        if comun and not b.get("clave"):
+            abort(400, "El usuario para repartir necesita contraseña.")
         huella = generate_password_hash(_clave_buena(b["clave"])) if b.get("clave") else ""
         with _cambiar() as d:
-            if uid in d["usuarios"] or uid in {n.lower() for n in servidor()}:
+            if cogido(d, uid):
                 abort(409, f"Ya hay alguien con el usuario «{uid}».")
-            d["usuarios"][uid] = {"nombre": nombre or uid, "correo": _correo(b, d["usuarios"]), "clave": huella,
-                                  "rol": "admin" if primero else _rol(b), "v": 1, "activo": True,
-                                  "creado": int(time.time())}
+            if comun and any(u.get("comun") for u in d["usuarios"].values()):
+                abort(409, "Ya hay un usuario para repartir.")
+            d["usuarios"][uid] = {"nombre": nombre or uid, "correo": "" if comun else _correo(b, d["usuarios"]),
+                                  "clave": huella, "rol": "admin" if primero else "colaborador" if comun else _rol(b),
+                                  "v": 1, "activo": True, "creado": int(time.time()), **({"comun": True} if comun else {})}
         ficha = _ficha(uid, _usuarios()[uid])
         r = jsonify({"usuario": ficha, "codigo": "" if huella else invitacion(uid)})
         # El primero cierra la puerta: que no se quede fuera quien lo acaba de crear.
@@ -514,6 +579,8 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             if request.method == "DELETE":
                 del d["usuarios"][uid]
             else:
+                if u.get("comun") and (b.get("correo") or b.get("rol", "colaborador") != "colaborador"):
+                    abort(409, "El usuario para repartir lo sabe mucha gente: solo propone, y no va con ningún correo.")
                 if "nombre" in b:
                     u["nombre"] = _texto(b, "nombre", 60) or uid
                 if "correo" in b:
@@ -538,4 +605,6 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         admin()
         if uid not in _usuarios():
             abort(404, "Ese usuario ya no está.")
+        if _usuarios()[uid].get("comun"):
+            abort(409, "A este usuario se entra con su contraseña.")
         return jsonify({"codigo": invitacion(uid)})

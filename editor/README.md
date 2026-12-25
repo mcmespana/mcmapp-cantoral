@@ -24,6 +24,12 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 ⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
 
+## Direcciones y pestañas
+
+Todo lo que se ve tiene su dirección: `#/sitio/lo-que-sea?filtro=esto` (`navegar.ts`). Lo que una pantalla enseña según se elige (filtros, búsqueda, qué está abierto) va en la dirección con `useEnRuta` o `ponerCon`, no en un `useState`: elegir deja un paso atrás, teclear no. `#/abrir/<categoría>/<fichero>` es el enlace fijo de las apps y no se cambia.
+
+Con base de datos se puede tener el editor en varias pestañas: cada una guarda lo suyo aparte (`companeros.ts`, `trabajo:<pestaña>`) y se ven los cambios unas a otras. Sin ella, o proponiendo, trabaja solo la que se está mirando.
+
 ## Dónde está cada cosa
 
 | Qué | Dónde |
@@ -36,11 +42,18 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | El color de cada categoría y de cada evento | `src/colores.ts` |
 | Quién más está, juntar lo de dos personas y las propuestas | `src/companeros.ts`, `src/motor/juntar.ts`, `src/propuestas.ts` |
 | El correo del Buzón | `src/ui/Correos.tsx`; en el servidor, `scripts/admin/correo.py` |
-| La portada de entrada | `src/ui/portada/` |
+| La portada de entrada: el sonido del xilófono en `sonido.ts` y cómo se mueve en `baile.ts` | `src/ui/portada/` |
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
+| Oír lo escrito con guitarra | Qué suena y cuándo, `src/motor/guitarra.ts`; el sonido, `src/ui/escucha/guitarra.ts` |
+| Poner una progresión clic a clic | `src/motor/fila.ts` y `src/ui/VistaAcordes.tsx` |
+| Proponer la grabación de las que no tienen | `src/grabaciones.ts`, `src/motor/grabaciones.ts` y `src/ui/Grabaciones.tsx`; las ya buscadas, en `src/grabaciones.json`; en el servidor, `scripts/admin/grabaciones.py` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
 - El estilo se llama «Siete notas» y es distinto al del cantoral. Los colores tienen dos trabajos: `--acento` (frambuesa) es lo que se pulsa, lo elegido y los acordes, siempre el mismo; `--c` dice dónde estás, y lo pone `tinte()` en cada sección, categoría y evento. Un acorde nunca lleva el color de su nota. La cabecera de cada sección lleva su ficha de color, el título en tinta y un tono suave de fondo: nunca una banda maciza. Los títulos van en Gabarito y todo lo demás en Rubik.
+- Lo que se pulsa es redondo; lo que se rellena, las filas y las teclas de los acordes tienen esquinas. Las casillas, los desplegables y la equis de buscar son nuestros, no los del navegador: basta con usar `input`, `select` y `details` normales. Un `input` de casilla suelto dentro de `.ajuste` sale como interruptor.
+- Un solo botón `principal` a la vista. En escritorio, lo que solo hace falta con el ratón encima no se ve el resto del tiempo.
+- Al pulsar, el botón se hunde al momento y vuelve despacio (`--sale`). Los menús salen de su botón y los diálogos suben un poco. Lo que se abre con el teclado, como la paleta, no se anima. En un diálogo, `data-foco` dice dónde se empieza a escribir.
+- Antes de dar por buena una pantalla: 1280×720, 1440×900 y 2560×1440, claro y oscuro, y luego iPad y móvil; y con títulos, etiquetas y nombres larguísimos.
 - En el escritorio (desde 1240 px) la lista enseña la hoja al pasar por encima o con las flechas. Intro abre y `x` elige.
 - La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps. `scripts/hoja.mjs` lo copia de `scripts/admin/static/`.
 - `src/motor/app.ts` repite lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.

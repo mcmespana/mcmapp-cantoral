@@ -1,0 +1,38 @@
+/* Lo de la vista de acordes que se añade a `estilos.css`: la fila y la guitarra. */
+
+/* El acorde que viene, asomado donde caería. No mueve la letra. */
+.destino[data-asoma]::after {
+  content: attr(data-asoma); position: absolute; left: -2px; bottom: 100%; z-index: 2; margin-bottom: 4px; padding: 0 7px; border-radius: 8px;
+  background: var(--acento-suave); color: var(--acento-hondo); font: 600 17px/25px var(--letra); white-space: nowrap; pointer-events: none;
+}
+.fila-mandos .otro-acorde { transition: width .16s ease-out; }
+.fila-mandos .otro-acorde.ancho { width: 250px; }
+.en-fila button { min-width: 52px; }
+.en-fila .icono { min-width: 44px; width: 44px; background: none; color: var(--texto2); position: sticky; left: 0; }
+@media (max-width: 759px) { .fila-mandos .otro-acorde.ancho { flex: 1 1 170px; } }
+
+/* Al tocar, los mandos cambian sin que la letra se mueva. */
+.mandos .fila-mandos .vistas { padding: 2px; }
+.mandos .fila-mandos .vistas button { min-height: 36px; }
+.fila-mandos .otro-acorde input { outline-offset: -2px; }
+@media (max-width: 520px) {
+  .fila-mandos > button[aria-haspopup].con-texto { width: 40px; padding: 0; justify-content: center; }
+  .fila-mandos > button[aria-haspopup].con-texto span { display: none; }
+  .fila-mandos:has(.otro-acorde.ancho:focus-within) > :not(form) { display: none; }
+}
+/* Con tres paneles en un portátil, «Añadir» se queda en su icono antes que gastar otra línea. */
+.mandos { container: mandos / inline-size; }
+@container mandos (max-width: 450px) {
+  .fila-mandos > button[aria-haspopup].con-texto { width: 40px; padding: 0; justify-content: center; }
+  .fila-mandos > button[aria-haspopup].con-texto span { display: none; }
+}
+
+/* Escribir unas líneas como texto, con los acordes entre corchetes. */
+.fila > .campo-libre.campo-libre { flex: 1; min-width: 0; margin: 4px 0 4px -8px; padding: 10px 14px; border-radius: 14px !important; outline-offset: -2px; font: 16px/1.7 var(--mono, ui-monospace, Menlo, Consolas, monospace); resize: none; field-sizing: content; background: var(--carta); border-color: var(--acento); }
+.fila-mandos > .nota { flex: 0 1 auto; min-width: 0; padding-left: 8px; }
+.cabeza-seccion { cursor: pointer; }
+/* Lo que se hace con lo marcado, en una sola línea aunque haya tres paneles. */
+@container mandos (max-width: 800px) {
+  .de-bloque > .corte { display: none; }
+  .de-bloque > button:not(.icono) { padding-inline: 10px; }
+}

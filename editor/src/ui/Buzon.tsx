@@ -5,6 +5,7 @@ import { pedir, useAlmacen } from '../almacen';
 import { useFuentes } from '../fuentes';
 import { dato } from '../motor/cancion';
 import type { Fila } from '../motor/catalogo';
+import { sinGrabacion } from '../motor/grabaciones';
 import { leerPartituras, revisarTono } from '../motor/partituras';
 import { PorTitulo } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, ir, useAjuste } from '../navegar';
@@ -52,9 +53,10 @@ export function Buzon({ parte }: { parte: string }) {
   const elegida = (['gente', 'correo', 'propuestas', 'cantoral'] as const).find((x) => x === parte) ?? suya;
   // A quien propone no le llega lo de la gente, y la prueba no tiene propuestas.
   const cual = propone && (elegida === 'gente' || elegida === 'correo') ? 'propuestas' : modo === 'prueba' && elegida === 'propuestas' ? 'gente' : elegida;
+  useEffect(() => { if (parte !== cual) ir('buzon', cual, true); }, [parte, cual]);
   const setCual = (v: Cual) => {
     recuerda(v);
-    ir('buzon', v, true);
+    ir('buzon', v);
   };
   const [bandeja, setBandeja] = useState<Bandeja | null>(null);
   const [falloC, setFalloC] = useState('');
@@ -133,7 +135,7 @@ export function Buzon({ parte }: { parte: string }) {
           ['cantoral', 'Por mirar'],
         ]} />
         <span className="hueco-flex" />
-        {(cual === 'gente' || cual === 'correo') && modo === 'servidor' && <button type="button" aria-label="Mirar otra vez" disabled={va} onClick={cual === 'gente' ? mirar : mirarCorreo}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
+        {(cual === 'gente' || cual === 'correo') && modo === 'servidor' && <button type="button" className="refresca" aria-label="Mirar otra vez" disabled={va} onClick={cual === 'gente' ? mirar : mirarCorreo}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
       </Cabecera>
       {cual === 'propuestas' ? <div className="rollo con-margen"><Propuestas /></div> : cual === 'correo' ? (
         <div className="rollo con-margen">
@@ -145,7 +147,7 @@ export function Buzon({ parte }: { parte: string }) {
           {modo === 'prueba' ? <Vacio titulo="En la prueba no se ven"><p>Aquí salen las canciones que pide la gente y los fallos que avisan desde las apps.</p></Vacio>
             : !b ? <p className="nota">{fallo || 'Mirando qué hay…'}</p> : (
               <>
-                {fallo && <p className="malo-texto">{fallo}</p>}
+                {fallo && <p className="malo-texto aviso-arriba">{fallo}</p>}
                 <div className="de-gente">
                 <section><h2>Fallos en canciones</h2>
                 {abiertos(b.fallitos).length ? <ul>{abiertos(b.fallitos).map(una('fallitos'))}</ul> : <p className="nota">Ninguno pendiente.</p>}</section>
@@ -163,6 +165,7 @@ export function Buzon({ parte }: { parte: string }) {
             <Linea a={enlace('canciones', 'acordes')} n={n('acordes')} t="Con los acordes por revisar" />
             <Linea a={enlace('traer', 'word')} n={faltan} t="Del Word que aún no están" />
             <Linea a={enlace('traer', 'latex')} n={latex} t="De LaTeX que aún no están" />
+            <Linea a={enlace('grabaciones')} n={nada(sinGrabacion)} t="Sin ninguna grabación: escuchar las propuestas" />
             <Linea a={enlace('canciones', 'sin-video')} n={nada((f) => !f.medios.video && !f.medios.youtube)} t="Sin vídeo" />
             <Linea a={enlace('canciones', 'sin-audio')} n={nada((f) => !f.medios.audio && !f.medios.spotify)} t="Sin audio" />
             <Linea a={enlace('canciones', 'etiqueta-sin')} n={nada((f) => !f.tags.length)} t="Sin etiquetas" />

@@ -9,7 +9,7 @@ import { type Estado, ESTADOS, type Etiqueta, etiquetas, type Fila, lote, NAVIDA
 import { IGNORADAS } from '../motor/fuentes';
 import { llano } from '../motor/titulos';
 import { anadir, type Candidata, conTags, entreTonos, enTono, type Entrada, type Original, reemplazar, sinLetra, type Traida } from '../motor/traer';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, useAjuste, useAncho } from '../navegar';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, ponerCon, useAjuste, useAncho, useEnRuta, useRuta } from '../navegar';
 import { MapaNumeros } from './Acciones';
 import { Hoja } from './Hoja';
 import { VerOriginal } from './Originales';
@@ -216,9 +216,10 @@ export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, 
 }) {
   useFuentes();
   const estrecho = useAncho() < 900;
-  const [q, setQ] = useState('');
-  const [cual, setCual] = useState<Cual>('falta');
-  const [abierta, setAbierta] = useState('');
+  const [q, setQ] = useEnRuta('busca', '', 'teclea');
+  const { con } = useRuta();
+  const cual: Cual = con.ver && con.ver in SITUACION ? con.ver as Cual : 'falta';
+  const abierta = con.abierta ?? '';
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const [hechas, setHechas] = useState<string[]>([]);
   const [va, setVa] = useState('');
@@ -244,7 +245,7 @@ export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, 
   const siguiente = (paths: string[]) => {
     if (paths.length) setHechas((h) => [...h, ...paths]);
     const i = salen.findIndex((x) => x.id === c?.id);
-    setAbierta(estrecho ? '' : (salen[i + 1] ?? salen[i - 1])?.id ?? '');
+    ponerCon({ abierta: estrecho ? '' : (salen[i + 1] ?? salen[i - 1])?.id }, 'calla');
   };
   const marcar = (id: string, rango: boolean) => {
     const s = new Set(marcadas);
@@ -298,7 +299,7 @@ export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, 
         <div className="traer-lista">
           <div className="filtros">
             <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder={`Buscar en ${nombre}`} aria-label={`Buscar en ${nombre}`} onChange={(e) => { setQ(e.target.value); caja.current?.scrollTo(0, 0); }} /></label>
-            {(Object.keys(SITUACION) as Cual[]).filter((s) => cuentas.get(s) || s === cual).map((s) => <button type="button" key={s} className="pildora" aria-pressed={cual === s} onClick={() => { setCual(s); setAbierta(''); setMarcadas(new Set()); }}>{SITUACION[s]} {cuentas.get(s) ?? 0}</button>)}
+            {(Object.keys(SITUACION) as Cual[]).filter((s) => cuentas.get(s) || s === cual).map((s) => <button type="button" key={s} className="pildora" aria-pressed={cual === s} onClick={() => { ponerCon({ ver: s === 'falta' ? '' : s, abierta: '' }); setMarcadas(new Set()); }}>{SITUACION[s]} {cuentas.get(s) ?? 0}</button>)}
             {extra}
           </div>
           {vivas.length > 0 && <div className="hechas"><span>{cuantas(vivas.length, 'puesta', 'puestas')}</span><button type="button" onClick={() => abrirCancion(vivas[0], vivas)}><Pencil size={16} />Repasarlas una a una</button></div>}
@@ -321,7 +322,7 @@ export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, 
                 <ul>{salen.filter((x) => x.grupo === g).slice(0, siempre && !k ? 300 : 1000).map((x) => (
                   <li key={x.id} className={`cancion${marcadas.has(x.id) ? ' marcada-c' : ''}`} aria-current={x === c || undefined}>
                     {seEligen && <label className="marca"><input type="checkbox" checked={marcadas.has(x.id)} aria-label={`Elegir ${x.titulo}`} onChange={(e) => marcar(x.id, (e.nativeEvent as MouseEvent).shiftKey)} /></label>}
-                    <button type="button" className="abre" onClick={() => setAbierta(x.id)}><span className="tit">{x.titulo}{x.autor && <small>{x.autor}</small>}</span></button>
+                    <button type="button" className="abre" onClick={() => ponerCon({ abierta: x.id })}><span className="tit">{x.titulo}{x.autor && <small>{x.autor}</small>}</span></button>
                     <span className="tenue sitio-c">{x.sitio}</span>
                   </li>
                 ))}</ul>
@@ -344,7 +345,7 @@ export function ListaCandidatas({ todas, nombre, siempre = false, alVer, vacio, 
           )}
         </div>
       )}
-      {c ? <PanelCandidata key={c.id} c={c} volver={estrecho ? () => setAbierta('') : undefined} hecho={siguiente} /> : !estrecho && <div className="candidata" />}
+      {c ? <PanelCandidata key={c.id} c={c} volver={estrecho ? () => ponerCon({ abierta: '' }) : undefined} hecho={siguiente} /> : !estrecho && <div className="candidata" />}
       {etiqueta && <EtiquetasDelLote canciones={elegidas} bulto={bulto} tags={tags} suyas={suyas} setTags={setTags} setSuyas={setSuyas} cerrar={() => setEtiqueta(false)} />}
     </div>
   );

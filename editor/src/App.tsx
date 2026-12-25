@@ -1,14 +1,16 @@
-import { CalendarHeart, CloudUpload, Rocket, Download, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
-import { acompanar, deCamino, soyLaUnica, useCompaneros, usarAqui } from './companeros';
+import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
 import { tinte } from './colores';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
+import { etiquetas } from './motor/catalogo';
+import { eventos, repertorios } from './motor/repertorios';
 import { cargarFuentes } from './fuentes';
-import { abrirCancion, abrirDeFuera, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
+import { abrirCancion, abrirDeFuera, alCatalogo, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
 import { type Seccion, SECCIONES } from './secciones';
-import { mirarSesion, useSesion } from './sesion';
+import { comparteAqui, FALLOS_GOOGLE, mirarSesion, seLeOfrece, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
 import { Laminas } from './ui/Escalera';
 import { Caras } from './ui/Gente';
@@ -22,6 +24,7 @@ const Eventos = lazy(() => import('./ui/Eventos').then((m) => ({ default: m.Even
 const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
+const Grabaciones = lazy(() => import('./ui/Grabaciones').then((m) => ({ default: m.Grabaciones })));
 const Publicaciones = lazy(() => import('./ui/Publicaciones').then((m) => ({ default: m.Publicaciones })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
@@ -30,7 +33,7 @@ const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default
 // En el móvil caben tres abajo; lo demás está en «Más».
 const ABAJO: Seccion[] = ['canciones', 'eventos', 'traer'];
 const ARRIBA: Seccion[] = ['canciones', 'eventos', 'etiquetas', 'traer', 'buzon'];
-const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos' };
+const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos', grabaciones: 'buzon' };
 
 /** Los enlaces de cuando solo había Navidad. */
 function deAntes(sitio: string, resto: string) {
@@ -78,19 +81,44 @@ export function App() {
   const [fallo, setFallo] = useState('');
   const [paleta, setPaleta] = useState(false);
   const [publica, setPublica] = useState(false);
+  const [portada, setPortada] = useState(false);
 
   const { gente, propuestas, envio, otra } = useCompaneros();
   const propone = sesion.yo?.rol === 'colaborador';
 
   const abrir = async () => {
     setFallo('');
-    if (!(await soyLaUnica())) return;
+    if (!(await tomarSitio(comparteAqui(sesion)))) return;
     almacen.abrir().then((r) => {
       if (r) contar(r, null);
       // Lo que se puede traer tarda más: se va cargando mientras se trabaja.
       setTimeout(() => void cargarFuentes(), 400);
     }, (e: Error) => setFallo(e.message));
   };
+  // Al volver de vincular la cuenta de Google.
+  useEffect(() => {
+    if (sesion.estado !== 'dentro' || !location.search) return;
+    const q = new URLSearchParams(location.search);
+    const porque = FALLOS_GOOGLE[q.get('fallo') ?? ''];
+    if (q.get('hecho') === 'google') avisar('Hecho. Ya puedes entrar con tu cuenta de Google.');
+    else if (porque) avisar(porque, undefined, true);
+    else return;
+    history.replaceState(null, '', location.pathname + location.hash);
+  }, [sesion.estado]);
+  // Se trabaja en la pestaña que se mira.
+  useEffect(() => {
+    if (!otra) return;
+    let va = false;
+    const aqui = () => { if (!va && !document.hidden) { va = true; void usarAqui().then(abrir); } };
+    window.addEventListener('focus', aqui);
+    window.addEventListener('pointerdown', aqui);
+    document.addEventListener('visibilitychange', aqui);
+    return () => {
+      window.removeEventListener('focus', aqui);
+      window.removeEventListener('pointerdown', aqui);
+      document.removeEventListener('visibilitychange', aqui);
+    };
+  }, [otra]);
   const mirar = () => {
     setFallo('');
     mirarSesion().catch((e: Error) => setFallo(e.message));
@@ -115,7 +143,12 @@ export function App() {
     iba.current = deCamino(envio);
   }, [envio]);
   useEffect(() => { if (a.guardado === 'no' && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
-  useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    // La barra del navegador del móvil, del mismo color que la página.
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(raiz).getPropertyValue('--fondo').trim());
+  }, [oscuro]);
   useEffect(() => { document.documentElement.dataset.letra = letra; }, [letra]);
   useEffect(() => { deAntes(sitio, resto); }, [sitio, resto]);
   useEffect(() => { if (a.cargado && sitio === 'abrir') abrirDeFuera(resto); }, [a.cargado, sitio, resto]);
@@ -167,9 +200,9 @@ export function App() {
 
   const acciones = useMemo((): Accion[] => [
     { titulo: 'Añadir una canción', icono: <Plus size={18} />, mas: 'nueva traer pegar foto pdf enlace importar', hacer: () => ir('traer') },
-    { titulo: 'Volver a la última canción', mas: 'seguir editando', hacer: () => { const p = recordar('ultima', ''); if (almacen.leer(p)) abrirCancion(p); } },
-    { titulo: 'Canciones por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'revisar') },
-    { titulo: 'Canciones con acordes por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'acordes') },
+    { titulo: 'Volver a la última canción', icono: <History size={18} />, mas: 'seguir editando', hacer: () => { const p = recordar('ultima', ''); if (almacen.leer(p)) abrirCancion(p); } },
+    { titulo: 'Canciones por revisar', icono: <i className="punto-estado e-revisar" />, mas: 'pendientes estado', hacer: () => ir('canciones', 'revisar') },
+    { titulo: 'Canciones con acordes por revisar', icono: <i className="punto-estado e-acordes" />, mas: 'pendientes estado', hacer: () => ir('canciones', 'acordes') },
     { titulo: 'Las que faltan del Word', icono: <Download size={18} />, mas: 'importar cantoral docx', hacer: () => ir('traer', 'word') },
     { titulo: 'LaTeX', icono: <Download size={18} />, mas: 'importar tex', hacer: () => ir('traer', 'latex') },
     { titulo: 'Buscar en doceacordes', icono: <Download size={18} />, mas: 'importar', hacer: () => ir('traer', 'doce') },
@@ -177,18 +210,45 @@ export function App() {
     { titulo: 'Word de villancicos y cantoral de 2008', icono: <Download size={18} />, mas: 'navidad pdf importar', hacer: () => ir('traer', 'navidad') },
     { titulo: 'Etiquetas', icono: <Tags size={18} />, hacer: () => ir('etiquetas') },
     { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
+    { titulo: 'Buscar las grabaciones que faltan', icono: <Headphones size={18} />, mas: 'video youtube audio sin', hacer: () => ir('grabaciones') },
     { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'menu cuenta tema', hacer: () => ir('ajustes') },
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
     ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
-    { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
+    { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion, a.comparte]);
 
+  // Lo que se ve en la pestaña y en el historial del navegador.
+  useEffect(() => {
+    const nombre = !a.cargado || otra ? '' : sitio === 'cancion' ? a.cat.porPath.get(`songs/${resto}`)?.titulo
+      : sitio === 'repertorio' ? repertorios(a.cat.archivos).find((p) => p.slug === resto)?.title
+        : sitio === 'eventos' && resto.includes('/') ? `${eventos(a.cat.archivos)[resto.split('/')[0]]?.title ?? 'Evento'} ${resto.split('/')[1]}`
+          : sitio === 'etiquetas' && resto ? etiquetas(a.cat).find((e) => e.slug === resto)?.label
+            : SECCIONES[sitio as Seccion]?.nombre;
+    document.title = nombre ? `${nombre} - Cantoral` : 'Editor del cantoral';
+  }, [a.cargado, a.cat, otra, sitio, resto]);
+  useEffect(() => {
+    const f = () => { setPaleta(false); setPublica(false); };
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+
+  // Las demás pantallas se traen sin prisa: la primera vez que se abren, ya están.
+  useEffect(() => {
+    if (!a.cargado) return;
+    const id = setTimeout(() => { for (const trae of [() => import('./ui/Cancion'), () => import('./ui/Eventos'), () => import('./ui/Repertorio'), () => import('./ui/Traer')]) trae().catch(() => {}); }, 1200);
+    return () => clearTimeout(id);
+  }, [a.cargado]);
+
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
-  if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
-  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
-  if (otra) return <main className="cargando"><p>Tienes el editor abierto en otra pestaña. Lo que tengas a medias está allí.</p><button type="button" className="principal" onClick={() => void usarAqui().then(abrir)}>Traerlo aquí</button></main>;
-  if (!a.cargado) return <main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>;
+  const pide = sesion.estado === 'fuera' ? 'entrar' : sesion.estado === 'dentro' && seLeOfrece(sesion.yo) ? 'mio' : '';
+  if (pide && !portada) setPortada(true);
+  // La portada se queda encima mientras el editor se abre, y se va ella sola.
+  const con = (x: ReactNode) => <>{portada && <Suspense fallback={null}><Portada sesion={sesion} pide={pide} listo={a.cargado || !!fallo || otra} cerrar={() => setPortada(false)} /></Suspense>}{x}</>;
+  if (pide) return con(null);
+  if (fallo) return con(<main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>);
+  if (otra) return con(<main className="cargando"><p>Estás en el editor en otra pestaña.</p><button type="button" className="principal">Seguir aquí</button></main>);
+  if (!a.cargado) return con(<main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>);
 
   const activo = DE[sitio] ?? sitio;
   const pantalla = (() => {
@@ -200,6 +260,7 @@ export function App() {
       case 'repertorio': return <Repertorio key={resto} slug={resto} />;
       case 'etiquetas': return <Etiquetas elegida={resto} />;
       case 'buzon': return <Buzon parte={resto} />;
+      case 'grabaciones': return <Grabaciones />;
       case 'publicaciones': return <Publicaciones />;
       case 'ajustes': return <Ajustes parte={resto} />;
       default: return <Catalogo filtro={resto} />;
@@ -210,14 +271,14 @@ export function App() {
   const boton = (s: Seccion) => {
     const { nombre, Icono, color } = SECCIONES[s];
     return (
-      <a key={s} className="tinte" style={tinte(color)} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}>
+      <a key={s} className="tinte" style={tinte(color)} href={s === 'canciones' && sitio !== s ? alCatalogo() : enlace(s)} aria-current={activo === s ? 'page' : undefined}>
         <Icono size={21} /><span>{nombre}</span>{s === 'buzon' && propuestas > 0 && <b className="cuantos" title="Propuestas por mirar">{propuestas}</b>}
       </a>
     );
   };
   const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
   const salud = envio && <span className="con-punto"><Rocket size={21} />{(vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span>;
-  return (
+  return con(
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
         {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><Laminas /></a>}
@@ -265,14 +326,18 @@ export function App() {
 /** En la capa de arriba, para que también se vea con un diálogo abierto. */
 function Dicho({ dicho }: { dicho: ReturnType<typeof useDicho> }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
+  // Mientras se va, sigue diciendo lo mismo.
+  const ultimo = useRef(dicho);
+  if (dicho) ultimo.current = dicho;
+  const d = ultimo.current;
   useEffect(() => {
     if (!el) return;
     if (el.matches(':popover-open')) el.hidePopover();
     if (dicho) el.showPopover();
   }, [el, dicho]);
   return (
-    <div ref={setEl} popover="manual" className={dicho?.malo ? 'dicho malo' : 'dicho'} role="status">
-      {dicho && <><span>{dicho.texto}</span>{dicho.accion && <button type="button" onClick={() => { const f = dicho.accion?.hacer; callar(); f?.(); }}>{dicho.accion.titulo}</button>}</>}
+    <div ref={setEl} popover="manual" className={d?.malo ? 'dicho malo' : 'dicho'} role="status">
+      {d && <><span>{d.texto}</span>{d.accion && <button type="button" onClick={() => { const f = d.accion?.hacer; callar(); f?.(); }}>{d.accion.titulo}</button>}</>}
     </div>
   );
 }

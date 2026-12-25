@@ -4,6 +4,8 @@
  * ChordPro (`Cambio`), así lo que no se toca no cambia ni un carácter.
  */
 
+import { parejas } from './diferencias';
+
 export interface Cambio {
   from: number;
   to: number;
@@ -97,10 +99,47 @@ export function moverAcorde(raw: string, i: number, pos: number): Cambio[] {
   ].sort((x, y) => x.from - y.from);
 }
 
+/** Dónde empieza y acaba cada palabra. */
+function trozosDe(xs: string[]): { ini: number; fin: number; txt: string }[] {
+  const out: { ini: number; fin: number; txt: string }[] = [];
+  xs.forEach((c, k) => {
+    if (/\s/.test(c)) return;
+    const u = out.at(-1);
+    if (u?.fin === k) {
+      u.fin++;
+      u.txt += c;
+    } else out.push({ ini: k, fin: k + 1, txt: c });
+  });
+  return out;
+}
+
+/** De un sitio en la letra de antes al que le toca en la nueva. */
+function llevarSitios(antes: string[], despues: string[]): (pos: number) => number {
+  const a = trozosDe(antes);
+  const b = trozosDe(despues);
+  const pares = parejas(a.map((x) => x.txt), b.map((x) => x.txt));
+  const igual = new Map(pares);
+  return (pos) => {
+    const w = a.findLastIndex((x) => x.ini <= pos);
+    if (w < 0) return 0;
+    const { ini, fin, txt } = a[w];
+    const previa = pares.findLast(([x]) => x < w);
+    const siguiente = pares.find(([x]) => x > w);
+    const v = igual.get(w) ?? (previa ? previa[1] + w - previa[0] : w);
+    if (v >= (siguiente?.[1] ?? b.length)) return siguiente ? b[siguiente[1]].ini : despues.length;
+    const otra = b[v];
+    if (pos >= fin) return Math.min(despues.length, otra.fin + pos - fin);
+    if (txt === otra.txt) return otra.ini + pos - ini;
+    const n = silabasDePalabra(txt).findLastIndex((s) => s <= pos - ini);
+    const nuevas = silabasDePalabra(otra.txt);
+    return otra.ini + nuevas[Math.min(n, nuevas.length - 1)];
+  };
+}
+
 /**
  * Letra nueva sin descolocar los acordes: solo se reescribe el trozo que
- * cambia. Los acordes que caían dentro se quedan al principio de ese trozo,
- * repartidos por palabras.
+ * cambia. Los acordes que caían dentro siguen en su palabra; si la palabra es
+ * otra, en la misma sílaba.
  */
 export function cambiarLetra(raw: string, nueva: string): Cambio[] {
   const l = leerLinea(raw);
@@ -115,13 +154,25 @@ export function cambiarLetra(raw: string, nueva: string): Cambio[] {
     finB--;
   }
   if (ini === finA && ini === finB) return [];
+  // «vida mía» → «vida muy mía»: lo nuevo es «muy », no «uy m».
+  if (ini === finA && !/\s/.test(despues[finB - 1])) {
+    let k = 0;
+    while (k < ini && antes[ini - 1 - k] === despues[finB - 1 - k] && !/\s/.test(antes[ini - 1 - k])) k++;
+    if (/\s/.test(despues[finB - 1 - k]) && (ini === k || /\s/.test(antes[ini - 1 - k]))) {
+      ini -= k;
+      finA -= k;
+      finB -= k;
+    }
+  }
   const trozo = despues.slice(ini, finB);
-  // Pura inserción: se escribe justo donde está el cursor, sin tocar nada más.
+  // Pura inserción: una palabra nueva va delante del acorde de la siguiente; unas letras, dentro de la suya.
   if (ini === finA) {
-    const at = ini > 0 ? l.letras[ini - 1].at + l.letras[ini - 1].ch.length : sitio(raw, l, 0);
+    const pegado = ini < antes.length && (ini === 0 || /\s/.test(antes[ini - 1])) && !/\s/.test(trozo.at(-1) ?? '');
+    const at = pegado ? l.letras[ini].at : ini > 0 ? l.letras[ini - 1].at + l.letras[ini - 1].ch.length : antes.length ? 0 : raw.length;
     return [{ from: at, to: at, insert: trozo.join('') }];
   }
-  const desde = l.letras[ini].at;
+  // Desde la letra anterior: el acorde que va delante también puede tener que moverse.
+  const desde = ini > 0 ? l.letras[ini - 1].at + l.letras[ini - 1].ch.length : 0;
   const ultima = l.letras[finA - 1];
   const hasta = ultima.at + ultima.ch.length;
   // Lo que hay dentro que no es letra (acordes y marcado) se conserva.
@@ -131,21 +182,11 @@ export function cambiarLetra(raw: string, nueva: string): Cambio[] {
     if (l.letras[k].at > at) dentro.push({ pos: k, txt: raw.slice(at, l.letras[k].at) });
     at = l.letras[k].at + l.letras[k].ch.length;
   }
-  const palabra = (xs: string[], p: number) => xs.slice(0, p).join('').split(/\s+/).length - 1;
-  const inicioPalabra = (n: number) => {
-    let w = 0;
-    for (let k = 0; k < despues.length; k++) {
-      if (k > 0 && /\s/.test(despues[k - 1]) && !/\s/.test(despues[k])) w++;
-      if (w === n) return k;
-    }
-    return despues.length;
-  };
+  const donde = llevarSitios(antes, despues);
   let out = '';
   let p = ini;
   for (const d of dentro) {
-    const w = palabra(antes, d.pos);
-    const enPalabra = d.pos - Math.max(0, antes.slice(0, d.pos).lastIndexOf(' ') + 1);
-    const q = Math.min(finB, Math.max(p, inicioPalabra(w) + enPalabra));
+    const q = Math.min(finB, Math.max(p, donde(d.pos)));
     out += despues.slice(p, q).join('') + d.txt;
     p = q;
   }

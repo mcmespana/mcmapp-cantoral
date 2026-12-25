@@ -20,6 +20,9 @@ addEventListener('vite:preloadError', (e) => {
   location.reload();
 });
 
+// Las letras se piden ya, mientras se abre el cantoral: si llegan luego, los títulos y los botones cambian de ancho.
+for (const f of ['700 16px "Gabarito Variable"', '500 16px Rubik', '600 16px Rubik']) document.fonts?.load(f).catch(() => {});
+
 volverAlDestino();
 const raiz = document.getElementById('root');
 if (raiz) createRoot(raiz).render(<App />);

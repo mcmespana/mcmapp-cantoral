@@ -1,0 +1,55 @@
+/* «¿Es esta?» y la pantalla de las que no tienen grabación. */
+.proponer { display: grid; gap: 10px; }
+.proponer .cual { display: grid; gap: 1px; min-width: 0; line-height: 1.35; } .proponer .cual strong { font-weight: 600; overflow-wrap: anywhere; }
+.proponer small { color: var(--texto2); font-size: 14px; }
+.proponer .porque { display: flex; align-items: center; gap: 5px; } .proponer .porque svg { color: var(--bueno); flex: none; }
+.proponer .decidir { display: flex; gap: 8px; max-width: 440px; } .proponer .decidir button { min-height: 46px; justify-content: center; background-color: var(--carta); } .proponer .decidir .principal { flex: 1; }
+.proponer ul { display: grid; gap: 2px; margin-inline: -8px; }
+.proponer li button { width: 100%; min-height: 57px; padding: 6px 8px; gap: 12px; text-align: left; white-space: normal; background: none; border-radius: 14px; font-weight: 400; line-height: 1.3; }
+.proponer li img { width: 80px; height: 45px; object-fit: cover; border-radius: 8px; flex: none; background: var(--alzada); }
+.proponer li span { min-width: 0; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .proponer li small { display: block; }
+@media (hover: hover) { .proponer li button:hover { background: var(--alzada); } }
+/* Sin esto, el vídeo cede su alto cuando no cabe todo y se le montan encima los botones. */
+.escucha-dentro, .se-oye { grid-auto-rows: max-content; }
+.sin-grabacion { display: grid; gap: 10px; } .sin-grabacion .boton { justify-content: center; background-color: var(--carta); }
+/* Sin grabación, primero cómo ponerle una. */
+.escucha-dentro:has(> .sin-grabacion) > .ajuste { order: 1; } .escucha .mas-fuentes input { background-color: var(--carta); }
+
+.sin-grabaciones { flex: 1; min-height: 0; display: flex; }
+.sin-grabaciones > .rollo { flex: 0 1 560px; min-width: 330px; padding: 0 10px 40px 20px; outline-offset: -3px; }
+.sin-grabaciones section > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 66px; padding: 8px 4px 8px 10px; background: var(--fondo); }
+.sin-grabaciones section + section { margin-top: 14px; }
+.sin-grabaciones h2 { font-size: 19px; font-weight: 600; } .sin-grabaciones h2 small { color: var(--tenue); font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.sin-grabaciones section > header p { color: var(--texto2); font-size: 14px; } .sin-grabaciones section > header :is(button, .boton) { flex: none; min-height: 44px; background-color: var(--alzada); }
+.una-sin { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 6px 10px; border-radius: 16px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: 54px; scroll-margin: 70px 0 8px; }
+.una-sin > :is(img, i) { flex: none; width: 96px; height: 54px; border-radius: 10px; background: var(--alzada); object-fit: cover; } .una-sin > i { display: grid; place-items: center; color: var(--tenue); }
+.una-sin > span { min-width: 0; line-height: 1.35; } .una-sin :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .una-sin strong { font-weight: 500; } .una-sin small { color: var(--texto2); font-size: 14px; }
+.una-sin[aria-selected='true'] { background: var(--acento-suave); } @media (hover: hover) { .una-sin:not([aria-selected='true']):hover { background: var(--alzada); } }
+
+.mirador { flex: 1 1 0; min-width: 0; margin: 0 20px 20px 10px; border-radius: 24px; background: var(--hundido); display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(220px, 1fr); overflow: hidden; }
+.se-oye { min-height: 0; overflow-y: auto; padding: 16px 20px 24px 16px; display: grid; gap: 14px; align-content: start; }
+.mirador .video { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--alzada); } .mirador .video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.mirador .poster { position: relative; padding: 0; min-height: 0; } .poster img { width: 100%; height: 100%; object-fit: cover; } .poster i { position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); } .poster i svg { margin-left: 4px; fill: currentcolor; }
+.se-oye > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; } .se-oye > header h2 { font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; } .se-oye > header small { grid-row: 2; color: var(--texto2); font-size: 15px; } .se-oye > header a { grid-row: 1 / span 2; grid-column: 2; background-color: var(--carta); }
+.a-mano { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--raya); } .a-mano input { flex: 1 1 155px; min-width: 0; background-color: var(--carta); } .a-mano .boton { flex: none; background-color: var(--carta); } .a-mano.sola { border: 0; padding-top: 4px; flex-flow: row-reverse wrap-reverse; } .a-mano.sola input { flex-basis: 136px; }
+.su-letra { margin: 0; padding: 22px 24px 40px; overflow-y: auto; font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; border-left: 1px solid var(--raya); outline-offset: -3px; }
+
+@media (min-width: 1800px) {
+  .sin-grabaciones > .rollo { flex-basis: 680px; } .se-oye { padding: 24px 28px; } .su-letra { padding: 28px 34px 48px; font-size: 18px; }
+}
+@media (max-width: 1365px) { .a-mano svg { display: none; } }
+@media (max-width: 1199px) {
+  .mirador { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; } .se-oye { overflow: visible; min-height: auto; } .su-letra { border: 0; overflow: visible; padding-top: 0; }
+  .sin-grabaciones > .rollo { flex-basis: 380px; }
+}
+@media (max-width: 759px) {
+  .sin-grabaciones { flex-direction: column; } .sin-grabaciones > .rollo { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0 10px 30px; }
+  .mirador { order: -1; flex: none; max-height: 58%; margin: 0 10px 8px; border-radius: 20px; } .se-oye { padding: 10px 12px 12px; gap: 10px; }
+  .una-sin { scroll-margin-top: 92px; }
+  /* Si YouTube no lo deja ver, el recuadro negro solo quita sitio a los botones. */
+  .video:has(+ .nota[role='alert']) { display: none; }
+  .mirador .video { max-height: 26vh; } .se-oye > header h2 { font-size: 19px; } .su-letra, .mirador .proponer ul, .mirador .tambien { display: none; } .a-mano { border: 0; padding: 0; } .a-mano .boton { padding-inline: 10px; }
+  /* El título ya sale en el vídeo; lo que no puede quedar fuera es decir si es esa. */
+  :is(.mirador, .escucha):not(:has(.nota[role='alert'])) .cual > :not(.porque) { display: none; }
+  .escucha:has(.proponer) { max-height: 268px; } .escucha .proponer { gap: 6px; }
+}

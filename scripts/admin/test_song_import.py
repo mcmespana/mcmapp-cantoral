@@ -76,7 +76,8 @@ def test_chord_line_label_and_suffix():
 
 def test_to_english():
     for es, en in [("Sol7", "G7"), ("sim", "Bm"), ("fa#m", "F#m"), ("SIb", "Bb"),
-                   ("FA#", "F#"), ("Do#m", "C#m"), ("em", "Em"), ("Re/Fa#", "D/F#")]:
+                   ("FA#", "F#"), ("Do#m", "C#m"), ("em", "Em"), ("Re/Fa#", "D/F#"),
+                   ("(lam)", "(Am)"), ("(Re/Fa#)", "(D/F#)"), ("(Sol", "G")]:
         assert si.to_english(es) == en, (es, si.to_english(es))
 
 

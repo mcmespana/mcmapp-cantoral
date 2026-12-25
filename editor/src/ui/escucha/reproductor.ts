@@ -4,6 +4,8 @@ export interface Reproductor {
   parar(): void;
   suena(): boolean;
   ahora(): number;
+  /** Lo que dura entera, o 0 si aún no se sabe. */
+  dura(): number;
   ir(segundo: number): void;
   ritmo(r: number): void;
 }
@@ -13,6 +15,7 @@ export const deAudio = (a: HTMLAudioElement): Reproductor => ({
   parar: () => a.pause(),
   suena: () => !a.paused,
   ahora: () => a.currentTime,
+  dura: () => a.duration || 0,
   ir: (s) => { a.currentTime = Math.max(0, s); },
   ritmo: (r) => { a.playbackRate = r; },
 });
@@ -22,6 +25,7 @@ interface VideoYT {
   pauseVideo(): void;
   getPlayerState(): number;
   getCurrentTime(): number;
+  getDuration(): number;
   seekTo(s: number, ya: boolean): void;
   setPlaybackRate(r: number): void;
   destroy(): void;
@@ -73,6 +77,7 @@ export function abrirVideo(caja: HTMLElement, id: string, desde: number, al: { l
           parar: () => video.pauseVideo(),
           suena: () => video.getPlayerState() === 1 || video.getPlayerState() === 3,
           ahora: () => video.getCurrentTime() || 0,
+          dura: () => video.getDuration?.() || 0,
           ir: (s) => video.seekTo(Math.max(0, s), true),
           ritmo: (r) => video.setPlaybackRate(r),
         }),
@@ -87,34 +92,4 @@ export function abrirVideo(caja: HTMLElement, id: string, desde: number, al: { l
     v?.destroy();
     caja.replaceChildren();
   };
-}
-
-// ── Oír un acorde ──
-
-let ctx: AudioContext | null = null;
-export function sonar(midi: number[]) {
-  if (!midi.length) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume();
-  const t = ctx.currentTime + 0.01;
-  const salida = ctx.createGain();
-  salida.gain.value = 0.5 / Math.sqrt(midi.length);
-  const filtro = ctx.createBiquadFilter();
-  filtro.type = 'lowpass';
-  filtro.frequency.value = 2200;
-  salida.connect(filtro).connect(ctx.destination);
-  midi.forEach((n, i) => {
-    const c = ctx as AudioContext;
-    const o = c.createOscillator();
-    const g = c.createGain();
-    const en = t + i * 0.022;
-    o.type = 'triangle';
-    o.frequency.value = 440 * 2 ** ((n - 69) / 12);
-    g.gain.setValueAtTime(0, en);
-    g.gain.linearRampToValueAtTime(0.6, en + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, en + 1.5);
-    o.connect(g).connect(salida);
-    o.start(en);
-    o.stop(en + 1.6);
-  });
 }

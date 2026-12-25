@@ -5,6 +5,7 @@
  * misma que `scripts/tonos_abc.py` y la de MCM Cantoral.
  */
 import { clasificar, inicios } from './cancion';
+import { dePaso } from './acordes';
 import type { Cambio } from './linea';
 
 export interface Partitura {
@@ -126,7 +127,7 @@ function tonoDeAcordes(texto: string): { mayor: number; puntos: number[] } | nul
   const lineas = texto.split('\n');
   const acs = clasificar(lineas).flatMap((t, i) => (t.tipo === 'letra' ? [...lineas[i].matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].trim()) : []));
   const info = acs.flatMap((c) => {
-    const m = /^([A-G])([#b]?)(.*)$/.exec(c);
+    const m = /^([A-G])([#b]?)(.*)$/.exec(dePaso(c) ?? c);
     if (!m) return [];
     const r = m[3].split('/')[0];
     return [{ raiz: mod(LETRA[m[1]] + alt(m[2])), q: /^(dim|°|o(?![a-z]))/.test(r) ? 'dim' : /^m(?!aj)/.test(r) ? 'min' : /^(5|sus)/.test(r) ? 'any' : 'maj' }];
