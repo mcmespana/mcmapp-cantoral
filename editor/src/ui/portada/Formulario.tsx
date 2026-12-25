@@ -1,11 +1,13 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { recordarDestino } from '../../navegar';
-import type { Entrada } from './usePortada';
+import type { Sesion } from '../../sesion';
+import { usePortada } from './usePortada';
 
-export function Formulario({ e }: { e: Entrada }) {
+export function Formulario({ sesion }: { sesion: Sesion }) {
+  const e = usePortada(sesion);
   const [ver, setVer] = useState(false);
-  const { invitado, sesion } = e;
+  const { invitado } = e;
   return (
     <form className="pf" onSubmit={e.manda} data-va={e.va}>
       <h1>{invitado ? `Hola, ${invitado.nombre}` : 'Editor del cantoral'}</h1>

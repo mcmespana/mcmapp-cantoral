@@ -10,7 +10,7 @@ import { buscarDoce, FUENTE_2008, numeroAjeno } from '../motor/fuentes';
 import { apagadas, apagar, Buscador, type Edicion, seCanta, temaDe, veces } from '../motor/repertorios';
 import { llano } from '../motor/titulos';
 import type { Candidata, Version } from '../motor/traer';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, useAjuste, useAncho } from '../navegar';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, ponerCon, useAjuste, useAncho, useRuta } from '../navegar';
 import { MenuEstado, MenuNavidad } from './Acciones';
 import { ListaCandidatas } from './Importar';
 import { cuantas, Dialogo, Numero, Pestanas, Vacio } from './piezas';
@@ -118,7 +118,12 @@ function TraerDelCantoral({ cerrar }: { cerrar: () => void }) {
 export function FuentesNavidad() {
   const { cat } = useAlmacen();
   const { fuentes, cotejo, fallo } = useFuentes();
-  const [cual, setCual] = useAjuste<'word' | '2008'>('fuenteNavidad', 'word');
+  const [ultima, setUltima] = useAjuste<'word' | '2008'>('fuenteNavidad', 'word');
+  const { con } = useRuta();
+  const cual = con.fuente === '2008' || con.fuente === 'word' ? con.fuente : ultima;
+  // En la dirección siempre, que quien la reciba puede tener la otra.
+  useEffect(() => { ponerCon({ fuente: cual }, 'calla'); }, [cual, con.fuente]);
+  const setCual = (v: 'word' | '2008') => { setUltima(v); ponerCon({ fuente: v, ver: '', abierta: '', busca: '' }); };
   const [pide, setPide] = useState(false);
   const lecturas = useLecturas();
   const letra = cat.porClave.get(NAVIDAD)?.letra ?? '';

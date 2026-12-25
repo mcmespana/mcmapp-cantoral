@@ -86,6 +86,7 @@ function Aspecto() {
   const [letra, setLetra] = useAjuste<'normal' | 'grande'>('letra', 'normal');
   const [junta, setJunta] = useAjuste('junta', false);
   const [oir, setOir] = useAjuste('oir-acordes', true);
+  const [melodia, setMelodia] = useAjuste('melodia', true);
   return (
     <section>
       <h2>Aspecto</h2>
@@ -95,6 +96,7 @@ function Aspecto() {
       <div className="ajuste"><span>Letra de la canción</span><Pestanas nombre="Letra de la canción" valor={letra} cambiar={setLetra} opciones={[['normal', 'Normal'], ['grande', 'Grande']]} /></div>
       <label className="ajuste"><span>Líneas más juntas<small className="debajo">Para ver más canción de una vez al editar.</small></span><input type="checkbox" checked={junta} onChange={(e) => setJunta(e.target.checked)} /></label>
       <label className="ajuste"><span>Que suenen los acordes al ponerlos<small className="debajo">Mientras corriges con la grabación.</small></span><input type="checkbox" checked={oir} onChange={(e) => setOir(e.target.checked)} /></label>
+      <label className="ajuste"><span>Melodía al entrar<small className="debajo">La del xilófono, después de la contraseña.</small></span><input type="checkbox" checked={melodia} onChange={(e) => setMelodia(e.target.checked)} /></label>
     </section>
   );
 }

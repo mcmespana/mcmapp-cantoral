@@ -71,6 +71,8 @@ class Servidor {
 let s: Servidor;
 let turno = '';
 let caido = false;
+/** Llega y se hace, pero la respuesta no vuelve hasta que se suelta. */
+let retiene: Promise<void> | null = null;
 /** Cada uno en su navegador: lo que llama va con su nombre. */
 const como = <T,>(quien: string, f: () => T): T => { turno = quien; return f(); };
 async function entra(): Promise<Almacen> {
@@ -90,12 +92,15 @@ beforeEach(() => {
   vi.useFakeTimers();
   s = new Servidor();
   caido = false;
+  retiene = null;
   const guardado = new Map<string, Map<string, string>>();
   const mio = () => guardado.get(turno) ?? guardado.set(turno, new Map()).get(turno) as Map<string, string>;
   vi.stubGlobal('localStorage', { getItem: (k: string) => mio().get(k) ?? null, setItem: (k: string, v: string) => mio().set(k, v), removeItem: (k: string) => mio().delete(k) });
   vi.stubGlobal('fetch', async (ruta: string, o: { body?: string }) => {
     if (caido) throw new TypeError('sin red');
-    return s.atiende(turno, ruta, JSON.parse(o.body ?? '{}'));
+    const r = s.atiende(turno, ruta, JSON.parse(o.body ?? '{}'));
+    if (ruta.endsWith('guardar')) await retiene;
+    return r;
   });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -160,6 +165,26 @@ describe('editar entre varios', () => {
     expect(canciones(otra)).toEqual(canciones(ana));
     await como('ana', () => guarda(otra));
     expect([...s.borradores.keys()].sort()).toEqual([`${A}01.uno.cho`, `${A}02.dos.cho`]);
+  });
+
+  it('recargar mientras se guarda no choca con uno mismo', async () => {
+    const ana = await como('ana', entra);
+    turno = 'ana';
+    cambia(ana, `${A}01.uno.cho`, 'Hola uno', 'Primero');
+    ana.aplicar(numerar(ana.cat, `${A}02.dos.cho`, 9));
+    let soltar = () => {};
+    retiene = new Promise((f) => { soltar = f; });
+    const va = guarda(ana);
+    await vi.waitUntil(() => s.rev === 1);
+    // Ha llegado, y la pestaña se cierra antes de saberlo.
+    cambia(ana, `${A}01.uno.cho`, 'Primero', 'Primero y más');
+    cambia(ana, `${A}09.dos.cho`, 'Hola uno', 'También');
+    ana.persistir();
+    const otra = await como('ana', entra);
+    expect(otra.pendientes().filter((p) => p.choque)).toEqual([]);
+    expect([otra.leer(`${A}01.uno.cho`)?.includes('Primero y más'), otra.leer(`${A}09.dos.cho`)?.includes('También')]).toEqual([true, true]);
+    soltar();
+    await va;
   });
 
   it('lo que se escribe mientras se guarda sigue pendiente y sale después', async () => {
