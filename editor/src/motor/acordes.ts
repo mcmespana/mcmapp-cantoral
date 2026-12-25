@@ -11,9 +11,16 @@ const SEMITONO: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B
 
 const FUGA_ES = /^(Do|Fa)[#b]?m?[0-9]*$/;
 
+/** `(Em)` es un acorde de paso, como en ChordPro: lo de dentro, o `null` si no lo es. */
+export const dePaso = (raw: string): string | null =>
+  /^\(\s*([^()]+(?:\([^()]*\)[^()]*)*)\)$/.exec(raw.trim())?.[1].trim() ?? null;
+
+/** Le pone los paréntesis a un acorde, o se los quita. */
+export const alternarPaso = (acorde: string) => dePaso(acorde) ?? `(${acorde})`;
+
 /** ¿Parece un acorde? La misma regla que las apps (`utils/chordProLint.ts`). */
 export function esAcorde(raw: string): boolean {
-  const t = raw.trim();
+  const t = dePaso(raw) ?? raw.trim();
   if (!t || FUGA_ES.test(t)) return false;
   const partes = t.split('/');
   if (partes.length > 2) return false;
@@ -28,7 +35,7 @@ export const esNota = (raw: string) => raw.startsWith('*');
 export function mostrar(acorde: string, notacion: Notacion): string {
   if (esNota(acorde)) return acorde.slice(1);
   if (notacion === 'EN' || !esAcorde(acorde)) return acorde;
-  return acorde.replace(/(^|\/)([A-G])/g, (_, antes: string, n: string) => antes + NOTA_ES[n]);
+  return acorde.replace(/(^\(?|\/)([A-G])/g, (_, antes: string, n: string) => antes + NOTA_ES[n]);
 }
 
 const RAICES_ES: [string, string][] = [
@@ -47,6 +54,8 @@ function parteAIngles(parte: string): string {
 /** Lo que se teclea («Sol7», «lam», «do/mi», «g») → cifrado inglés, que es como se guarda. */
 export function aIngles(entrada: string): string {
   const limpio = entrada.trim().replace(/[[\]{}\n]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b');
+  const paso = dePaso(limpio);
+  if (paso !== null) return `(${aIngles(paso)})`;
   return esNota(limpio) ? limpio : limpio.split('/').map(parteAIngles).join('/');
 }
 
@@ -61,7 +70,7 @@ export function transportar(acorde: string, semitonos: number, bemoles: boolean)
   if (esNota(acorde) || !esAcorde(acorde)) return acorde;
   const notas = bemoles ? BEMOLES : SOSTENIDOS;
   return acorde.replace(
-    /(^|\/)([A-G][#b]?)/g,
+    /(^\(?|\/)([A-G][#b]?)/g,
     (_, antes: string, nota: string) => antes + notas[(altura(nota) + semitonos + 120) % 12],
   );
 }

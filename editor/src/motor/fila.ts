@@ -2,7 +2,7 @@
  * Acordes en fila: se escribe «Sol Re Mim Do» una vez y cada clic en la letra
  * pone el siguiente. Al llegar al final, vuelve a empezar.
  */
-import { aIngles, esAcorde, esNota } from './acordes';
+import { aIngles, dePaso, esAcorde, esNota } from './acordes';
 
 export interface Fila {
   acordes: string[];
@@ -26,7 +26,9 @@ export function leerFila(escrito: string): { acordes: string[]; raros: string[] 
     .replace(/\s+\/\s+/g, ' ')
     .split(/[\s,;|·→>]+|(?:^|\s)[-–—]+(?=\s|$)/)
     .flatMap((t) => (vale(aIngles(t)) && !/[-–—]./.test(t) ? [t] : t.split(GUION)))
-    .map((t) => t.replace(/^[([]+|[\])]+$/g, (x) => (x.startsWith(')') && t.includes('(') ? x : '')))
+    .map((t) => t.replace(/^\[+|\]+$/g, ''))
+    // «(Re)» solo es de paso; «(Sol Re Mim Do)» es un grupo, y sus paréntesis sobran.
+    .map((t) => dePaso(t) !== null && vale(aIngles(t)) ? t : t.replace(/^[([]+|[\])]+$/g, (x) => (x.startsWith(')') && t.includes('(') ? x : '')))
     .filter((t) => /[^\-–—./]/.test(t));
   for (const t of trozos) {
     if (t === '%') {

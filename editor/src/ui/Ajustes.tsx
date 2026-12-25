@@ -153,7 +153,7 @@ const Atajos = () => (
   <section>
     <h2>Atajos</h2>
     <dl className="atajos">
-      {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra)'], ['1 a 9', 'Poner en la sílaba ese acorde de los de abajo'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C y Ctrl V', 'Copiar y pegar versos, también de otra web']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
+      {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra), o todos los de lo marcado'], ['1 a 9', 'Poner en la sílaba ese acorde de los de abajo'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C, X y V', 'Copiar, cortar y pegar versos, secciones o un acorde, también de otra web'], ['Mayús ↑ ↓', 'Marcar versos (Ctrl A, todos)'], ['Mayús Intro', 'Escribiendo la letra, partir el verso'], ['Retroceso al principio', 'Escribiendo la letra, juntarlo con el de arriba']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
     </dl>
   </section>
 );
