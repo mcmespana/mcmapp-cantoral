@@ -1,6 +1,6 @@
 /** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, History, MoreHorizontal, Redo2, Sparkles, Trash2, Undo, Undo2,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Headphones, History, MoreHorizontal, Redo2, Sparkles, Trash2, Undo, Undo2,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
@@ -22,6 +22,7 @@ import { VistaTexto } from './VistaTexto';
 
 const Historial = lazy(() => import('./Historial').then((m) => ({ default: m.Historial })));
 const Corregir = lazy(() => import('./Corregir').then((m) => ({ default: m.Corregir })));
+const Escucha = lazy(() => import('./escucha/Escucha'));
 const Originales = lazy(() => import('./Originales').then((m) => ({ default: m.Originales })));
 
 type Vista = 'acordes' | 'texto' | 'hoja' | 'original';
@@ -37,6 +38,9 @@ export function Cancion({ path }: { path: string }) {
   const [oscuro] = useAjuste('oscuro', false);
   const [junta, setJunta] = useAjuste('junta', false);
   const [ficha, setFicha] = useAjuste('ficha', false);
+  // Se queda puesto al pasar de una canción a otra: así se revisan seguidas.
+  const [escucha, setEscucha] = useAjuste('escucha', false);
+  const [oir] = useAjuste('oir-acordes', true);
   const [panel, setPanel] = useState<'' | 'avisos' | 'historial' | 'ia'>('');
   const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : 3;
 
@@ -153,7 +157,8 @@ export function Cancion({ path }: { path: string }) {
         {avisos.some((a) => !a.texto.startsWith('Pendiente:')) && (
           <button type="button" className={graves ? 'con-avisos grave' : 'con-avisos'} aria-expanded={panel === 'avisos'} aria-label={`${avisos.length} avisos`} onClick={() => setPanel(panel === 'avisos' ? '' : 'avisos')}><AlertTriangle size={17} />{avisos.length}</button>
         )}
-        <button type="button" className="con-texto" aria-pressed={ficha} aria-label="Datos" onClick={() => setFicha(!ficha)}><FileText size={17} /><span>Datos</span></button>
+        <button type="button" className="con-texto" aria-pressed={escucha} aria-label="Escuchar" title="Corregir los acordes con la grabación" onClick={() => { setEscucha(!escucha); if (!escucha) { setFicha(false); if (!visibles.includes('acordes')) alternar('acordes'); } }}><Headphones size={17} /><span>Escuchar</span></button>
+        <button type="button" className="con-texto" aria-pressed={ficha} aria-label="Datos" title="Datos" onClick={() => { setFicha(!ficha); if (!ficha) setEscucha(false); }}><FileText size={17} /><span>Datos</span></button>
         {ancha && aRepertorio}
         <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
           {(cerrar) => {
@@ -182,14 +187,15 @@ export function Cancion({ path }: { path: string }) {
         </Menu>
       </header>
 
-      <div className="cuerpo">
+      <div className={escucha ? 'cuerpo con-escucha' : 'cuerpo'}>
         <div className="paneles">
           {visibles.map((v) => (
             <section key={v} className={`panel p-${v}`} aria-label={NOMBRES[v]}>
-              {v === 'acordes' ? <VistaAcordes notacion={notacion} /> : v === 'texto' ? <VistaTexto /> : v === 'hoja' ? <VistaHoja notacion={notacion} oscuro={oscuro} /> : <Suspense><Originales slug={f.slug} /></Suspense>}
+              {v === 'acordes' ? <VistaAcordes notacion={notacion} suenan={escucha && oir} /> : v === 'texto' ? <VistaTexto /> : v === 'hoja' ? <VistaHoja notacion={notacion} oscuro={oscuro} /> : <Suspense><Originales slug={f.slug} /></Suspense>}
             </section>
           ))}
         </div>
+        {escucha && <Suspense><Escucha fila={f} cerrar={() => setEscucha(false)} siguiente={en >= 0 && en < cola.length - 1 ? () => salto(1) : null} /></Suspense>}
         {ficha && <Ficha fila={f} cerrar={cerrarFicha} flota={flota} />}
         {panel === 'historial' && <Suspense><Historial path={path} cerrar={() => setPanel('')} /></Suspense>}
         {panel === 'ia' && <Suspense><Corregir original={original?.texto ?? ''} cerrar={() => setPanel('')} /></Suspense>}

@@ -31,6 +31,7 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | Colores, medidas y todas las clases | `src/estilos.css` |
 | El color de cada categoría (la vidriera) | `src/motor/colores.ts` |
 | La portada de entrada | `src/ui/portada/` |
+| Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
 - El editor tiene su propio estilo, distinto al del cantoral: una pared blanca con la luz de una vidriera. Cada categoría es un vidrio, y su color va en lo que lleve `data-luz` (`--luz`, `--vidrio`). Los botones y enlaces son siempre `--accion`, y los avisos `--aviso`.
