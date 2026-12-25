@@ -1,6 +1,6 @@
 /** Lo que pide y avisa la gente desde las apps, y lo que el propio cantoral tiene por mirar. */
 import { Check, RefreshCw, RotateCcw, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { pedir, useAlmacen } from '../almacen';
 import { useFuentes } from '../fuentes';
 import { dato } from '../motor/cancion';
@@ -8,7 +8,11 @@ import type { Fila } from '../motor/catalogo';
 import { leerPartituras, revisarTono } from '../motor/partituras';
 import { PorTitulo } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, ir, useAjuste } from '../navegar';
-import { cuantas, Pestanas, Vacio } from './piezas';
+import { useCompaneros } from '../companeros';
+import { mandaAqui, useSesion } from '../sesion';
+import { type Bandeja, Correos } from './Correos';
+import { Propuestas } from './Propuestas';
+import { Cabecera, cuantas, Pestanas, Vacio } from './piezas';
 
 interface Peticion {
   _id: string;
@@ -36,10 +40,32 @@ interface Buzon {
 const HECHO = /^(hecho|done|cancelado|cancelled|resuelto)$/i;
 const cuando = (t?: number) => (t ? new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
-export function Buzon() {
+type Cual = 'gente' | 'correo' | 'propuestas' | 'cantoral';
+
+export function Buzon({ parte }: { parte: string }) {
   const { cat, modo } = useAlmacen();
   const { cotejo } = useFuentes();
-  const [cual, setCual] = useAjuste<'gente' | 'cantoral'>('buzon', 'gente');
+  const sesion = useSesion();
+  const propone = sesion.yo?.rol === 'colaborador';
+  const porMirar = useCompaneros().propuestas;
+  const [suya, recuerda] = useAjuste<Cual>('buzon', 'gente');
+  const elegida = (['gente', 'correo', 'propuestas', 'cantoral'] as const).find((x) => x === parte) ?? suya;
+  // A quien propone no le llega lo de la gente, y la prueba no tiene propuestas.
+  const cual = propone && (elegida === 'gente' || elegida === 'correo') ? 'propuestas' : modo === 'prueba' && elegida === 'propuestas' ? 'gente' : elegida;
+  const setCual = (v: Cual) => {
+    recuerda(v);
+    ir('buzon', v, true);
+  };
+  const [bandeja, setBandeja] = useState<Bandeja | null>(null);
+  const [falloC, setFalloC] = useState('');
+  const mirarCorreo = () => {
+    setVa(true);
+    pedir<Bandeja>('/api/correo').then((r) => { setBandeja(r); setFalloC(''); }, (e: Error) => setFalloC(e.message)).finally(() => setVa(false));
+  };
+  useEffect(() => {
+    if (cual === 'correo' && modo === 'servidor' && !bandeja) mirarCorreo();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [cual, modo]);
   const [b, setB] = useState<Buzon | null>(null);
   const [fallo, setFallo] = useState('');
   const [va, setVa] = useState(false);
@@ -57,9 +83,9 @@ export function Buzon() {
     }, (e: Error) => setFallo(e.message)).finally(() => setVa(false));
   };
   useEffect(() => {
-    if (modo !== 'servidor') return;
+    if (modo !== 'servidor' || propone) return;
     pedir<Buzon>('/api/peticiones').then(setB, () => {}).finally(mirar);
-  }, [modo]);
+  }, [modo, propone]);
 
   const porTitulo = useMemo(() => new PorTitulo(cat.filas, (f) => f.titulo), [cat]);
   const cancion = (p: Peticion): Fila | undefined => cat.filas.find((f) => f.archivo === p.songFilename) ?? porTitulo.exacto(p.songTitle ?? p.title ?? '');
@@ -97,14 +123,24 @@ export function Buzon() {
   const nada = (f: (x: Fila) => boolean) => cat.filas.filter(f).length;
   const faltan = cotejo ? [...cotejo.word.values()].filter((s) => s.como === 'falta').length : null;
   const latex = cotejo ? [...cotejo.latex.values()].filter((s) => s.como === 'falta').length : null;
+  const correos = bandeja?.mensajes.filter((m) => !m.hecho).length;
   return (
     <div className="pagina">
-      <header className="barra"><h1>Buzón</h1>
-        <Pestanas nombre="Buzón" valor={cual} cambiar={setCual} opciones={[['gente', 'De la gente'], ['cantoral', 'Por mirar']]} />
+      <Cabecera seccion="buzon">
+        <Pestanas nombre="Buzón" valor={cual} cambiar={setCual} opciones={[
+          ...(propone ? [] : [['gente', 'De la gente'], ['correo', correos ? <>Correo <small>{correos}</small></> : 'Correo']] as [Cual, ReactNode][]),
+          ...(modo === 'prueba' ? [] : [['propuestas', propone ? 'Lo que propones' : porMirar ? `Propuestas (${porMirar})` : 'Propuestas']] as [Cual, ReactNode][]),
+          ['cantoral', 'Por mirar'],
+        ]} />
         <span className="hueco-flex" />
-        {cual === 'gente' && modo === 'servidor' && <button type="button" disabled={va} onClick={mirar}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
-      </header>
-      {cual === 'gente' ? (
+        {(cual === 'gente' || cual === 'correo') && modo === 'servidor' && <button type="button" aria-label="Mirar otra vez" disabled={va} onClick={cual === 'gente' ? mirar : mirarCorreo}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
+      </Cabecera>
+      {cual === 'propuestas' ? <div className="rollo con-margen"><Propuestas /></div> : cual === 'correo' ? (
+        <div className="rollo con-margen">
+          {modo === 'prueba' ? <Vacio titulo="En la prueba no se ve"><p>Aquí sale lo que mandan al correo del cantoral, y se añade con un toque.</p></Vacio>
+            : <Correos b={bandeja} fallo={falloC} manda={mandaAqui(sesion)} cambiar={(m) => setBandeja((x) => x && { ...x, mensajes: x.mensajes.map((y) => (y.uid === m.uid ? m : y)) })} />}
+        </div>
+      ) : cual === 'gente' ? (
         <div className="rollo con-margen">
           {modo === 'prueba' ? <Vacio titulo="En la prueba no se ven"><p>Aquí salen las canciones que pide la gente y los fallos que avisan desde las apps.</p></Vacio>
             : !b ? <p className="nota">{fallo || 'Mirando qué hay…'}</p> : (

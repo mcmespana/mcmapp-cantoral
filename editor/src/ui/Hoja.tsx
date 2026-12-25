@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Notacion } from '../motor/acordes';
 import { type Aparece, paraLaApp } from '../motor/app';
 import { dato } from '../motor/cancion';
-import { useAjuste } from '../navegar';
+import { useAjuste, useOscuro } from '../navegar';
 
 interface Motor {
   render(cho: string, o: Record<string, unknown>): { html: string; error?: unknown };
@@ -38,21 +38,41 @@ export function pintarHoja(texto: string, app: Aparece, o: Record<string, unknow
   return { html: r?.html ?? '', origen };
 }
 
+/** Aquí la hoja es una parte del editor y va con sus colores. Los de la app, en la vista «Hoja» de la canción. */
+function conColores(html: string): string {
+  const css = getComputedStyle(document.documentElement);
+  const [fondo, texto, tenue, acento, suave, gris] = ['--carta', '--texto', '--tenue', '--acento', '--acento-suave', '--alzada'].map((v) => css.getPropertyValue(v));
+  return html.replace('</head>', `<style>html body:not(#x){background:${fondo};color:${texto};--sh-text:${texto};--sh-title:${texto};--sh-chord:${acento};--sh-muted:${tenue};--sh-label:${texto};--sh-chorus-bar:transparent;--sh-chorus-bg:${gris}}html body:not(#x) h1{color:${texto}}html body:not(#x) .song-meta-author{color:${tenue}}html body:not(#x) .meta-badge{background:${suave};color:${texto}}html body:not(#x) .arrangement{color:${tenue}}</style></head>`);
+}
+
+/** Se pinta en el marco de atrás y se cambia al estar lista, para pasar de una a otra sin parpadeo. */
 export function Hoja({ texto }: { texto: string }) {
   const [notacion] = useAjuste<Notacion>('notacion', 'ES');
-  const [oscuro] = useAjuste('oscuro', false);
-  const [html, setHtml] = useState('');
+  const [oscuro] = useOscuro();
+  const [marcos, setMarcos] = useState(['', '']);
+  const [delante, setDelante] = useState(0);
+  const cual = useRef(0);
   const [fallo, setFallo] = useState('');
-  const marco = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let vale = true;
     cargarHoja().then(() => {
       if (!vale) return;
-      setHtml(pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro }).html);
+      const html = conColores(pintarHoja(texto, 'cantoral', { notation: notacion, dark: oscuro }).html);
+      const atras = 1 - cual.current;
+      setMarcos((m) => {
+        // Si es la que ya está delante, no hay nada que cambiar.
+        if (m[cual.current] === html) return m;
+        return m.map((x, i) => (i === atras ? html : x));
+      });
       setFallo('');
     }).catch((e: Error) => vale && setFallo(e.message));
     return () => { vale = false; };
   }, [texto, notacion, oscuro]);
   if (fallo) return <p className="aviso-hoja" role="alert">{fallo}</p>;
-  return <iframe ref={marco} className="hoja-fija" title="Hoja de la canción" srcDoc={html} />;
+  return (
+    <div className="hoja-fija">
+      {marcos.map((html, i) => <iframe key={i} title={i === delante ? 'Hoja de la canción' : ''} aria-hidden={i !== delante} tabIndex={i === delante ? 0 : -1} srcDoc={html} style={i === delante ? undefined : { visibility: 'hidden' }}
+        onLoad={() => { if (html && i !== cual.current) { cual.current = i; setDelante(i); } }} />)}
+    </div>
+  );
 }

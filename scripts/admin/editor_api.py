@@ -3,7 +3,8 @@
 """API del editor nuevo (`editor/`), enganchada al Flask de server.py.
 
 El editor nuevo tiene todo el cantoral en el navegador y hace allí los cambios
-(renumerar, mover, etiquetar, repertorios…). El servidor solo hace tres cosas:
+(renumerar, mover, etiquetar, repertorios…). El servidor lo guarda, en git
+(`EnDisco`, el NAS) o en la base de datos (`base.Cantoral`):
 
   GET  /api/editor/estado     todos los archivos editables, con su texto
   GET  /api/editor/fuentes    lo que se puede traer (Word, LaTeX, villancicos,
@@ -12,27 +13,38 @@ El editor nuevo tiene todo el cantoral en el navegador y hace allí los cambios
   GET  /api/editor/historial  versiones de un archivo (`?path=`), o el texto de
                               una (`?path=&version=`)
   GET  /api/editor/playlist/<código>  una playlist compartida desde la app
+  POST /api/editor/latido     sigo aquí: devuelve quién más está y si hay algo nuevo
+  *    /api/editor/propuestas[/<id>]  lo que proponen los colaboradores
+  POST /api/editor/puente     lo llama GitHub (`scripts/puente_editor.py`) para
+                              ponerse de acuerdo con la base de datos
 
 Publicar es todo o nada: si algún archivo ya no es como lo tenía el navegador,
-no se escribe ninguno y se devuelven los que chocan.
+no se escribe ninguno y se devuelve cómo está todo ahora, para que lo junte.
 
-Con CANTORAL_PRUEBA=1 (la prueba pública) solo responde lo que no escribe ni
-gasta: el resto se corta en `puerta_de_prueba`.
+Hay sitios donde no vale todo, y lo corta `puerta_de_sitio`: en la prueba
+pública (CANTORAL_PRUEBA=1), lo que escribe o gasta; en la nube
+(CANTORAL_NUBE=1), lo que necesita el repositorio en el disco; y a un
+colaborador, lo que no sea mirar y proponer.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import secrets
 import signal
 import threading
+import time
 import urllib.parse
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from flask import Response, abort, jsonify, request
+from flask import Response, abort, g, jsonify, redirect, request
 
+import base
 import chordpro as cp
+import github
 import packs as pk
 import villancicos_docx as vd
 
@@ -47,10 +59,13 @@ MAX_CAMBIOS = 800
 MAX_TEXTO = 400_000
 
 PRUEBA_LIBRES = {
-    "/api/health", "/api/editor/estado", "/api/editor/fuentes",
+    "/api/health", "/api/editor/estado", "/api/editor/fuentes", "/api/editor/latido", "/api/editor/adios",
     "/api/song/import/preview", "/api/song/fetch-url", "/api/doce/preview",
     "/api/abc/musicxml", "/api/ai/status", "/api/acceso",
 }
+PDF_RX = r"/api/villancicos/pdf/page/\d+"
+COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|{PDF_RX})$")
+NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|correo|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 
 _escribir = threading.Lock()
@@ -58,6 +73,10 @@ _escribir = threading.Lock()
 
 def en_prueba() -> bool:
     return os.environ.get("CANTORAL_PRUEBA") == "1"
+
+
+def en_la_nube() -> bool:
+    return os.environ.get("CANTORAL_NUBE") == "1"
 
 
 def recargar_si_cambia_el_codigo(archivos: List[str]) -> bool:
@@ -85,27 +104,168 @@ def valida_ruta(repo: Path, ruta) -> Path:
     return p
 
 
+class EnDisco:
+    """Lo editable, en el repositorio de este servidor. Gemelo de `base.Cantoral`."""
+
+    def __init__(self, srv):
+        self.srv, self.repo = srv, srv.REPO_DIR
+
+    def _rutas(self) -> Dict[str, Path]:
+        rutas = [*self.srv.SONGS_DIR.glob("*/*.cho"), self.srv.SONGS_DIR / "indice.json", self.srv.SONGS_DIR / "tags.json",
+                 *(self.repo / "packs").glob("*.json"), self.srv.IGNORED_FILE]
+        con = {p.relative_to(self.repo).as_posix(): p for p in rutas if p.is_file()}
+        return {r: p for r, p in sorted(con.items()) if EDITABLE_RX.match(r)}
+
+    def foto(self) -> str:
+        h = hashlib.md5()
+        for r, p in self._rutas().items():
+            try:
+                x = p.stat()
+            except OSError:
+                continue  # se acaba de borrar
+            h.update(f"{r}\0{x.st_mtime_ns}\0{x.st_size}\0".encode())
+        return h.hexdigest()
+
+    def estado(self) -> tuple:
+        # La versión, antes: si cambia algo a medias, se volverá a pedir.
+        return self.foto(), {r: p.read_text(encoding="utf-8") for r, p in self._rutas().items()}
+
+    def ultima(self) -> Optional[dict]:
+        return _ultima.leer() or None
+
+    def publicar(self, plan: Dict[str, dict], quien: str, mensaje: str) -> dict:
+        with _escribir:
+            antes = self.foto()
+            choques = []
+            for ruta, c in plan.items():
+                p = self.repo / ruta
+                hay = p.read_text(encoding="utf-8") if p.exists() else None
+                if hay not in (c.get("antes"), c.get("texto")):
+                    choques.append(ruta)
+            if choques:
+                return {"choques": choques}
+            # Todo o nada: si falla a medias, se deja como estaba.
+            hechos: List[tuple] = []
+            try:
+                for ruta, c in plan.items():
+                    p = self.repo / ruta
+                    hay = p.read_bytes() if p.exists() else None
+                    hechos.append((p, hay))
+                    if c.get("texto") is None:
+                        if hay is not None:
+                            p.unlink()
+                        continue
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = p.with_name("." + p.name + ".tmp")
+                    tmp.write_text(c["texto"], encoding="utf-8", newline="")
+                    os.replace(tmp, p)
+            except OSError as e:
+                for p, hay in reversed(hechos):
+                    if hay is None:
+                        p.unlink(missing_ok=True)
+                    else:
+                        p.write_bytes(hay)
+                abort(500, f"No se ha podido escribir: {e.strerror}")
+            despues = self.foto()
+            with _ultima.cambiar() as u:
+                u.update(id=despues, quien=quien, mensaje=mensaje)
+            git = self._subir(mensaje + (f" ({quien})" if quien else ""), list(plan))
+            return {**git, "antes": antes, "foto": self.foto()}
+
+    def _subir(self, mensaje: str, rutas: List[str]) -> Dict[str, object]:
+        """Commit solo de esas rutas + push. Nunca lanza: ya está todo escrito."""
+        srv, repo = self.srv, self.repo
+        out: Dict[str, object] = {"commit": False, "subido": False}
+        luego = " Está guardado en el servidor y se subirá con lo próximo que publiques."
+        # Tal cual: que un paréntesis o un asterisco en el nombre no se lea como patrón.
+        def git(*args: str) -> List[str]:
+            return ["--literal-pathspecs", *args]
+        try:
+            # Las que ni existen ni están en git (nueva y ya borrada) harían fallar el `add`.
+            en_git = set(srv._run_git(git("ls-files", "-z", "--", *rutas)).stdout.split("\0"))
+            rutas = [r for r in rutas if r in en_git or (repo / r).exists()]
+            if not rutas:
+                return {**out, "subido": True}
+            add = srv._git_retry_lock(git("add", "-A", "--", *rutas))
+            if add.returncode != 0:
+                return {**out, "aviso": f"No he podido hacer el commit ({srv._git_detail(add)})." + luego}
+            pendiente = srv._run_git(git("status", "--porcelain", "--", *rutas)).stdout.strip()
+            if pendiente:
+                com = srv._git_retry_lock(git("commit", "-m", mensaje, "--", *rutas))
+                if com.returncode != 0:
+                    return {**out, "aviso": f"No he podido hacer el commit ({srv._git_detail(com)})." + luego}
+                out["commit"] = True
+            res = srv._push_with_rebase(lambda _n, proc: proc.returncode == 0)
+            if res["ok"]:
+                out["subido"] = True
+                out["bajados"] = res.get("pulled") or []
+                out["reinicia"] = recargar_si_cambia_el_codigo(out["bajados"])
+            else:
+                por = ("alguien ha tocado las mismas líneas" if res.get("rebase_failed")
+                       else srv._one_line(res.get("error")))
+                out["aviso"] = f"Todavía no se ha podido subir a GitHub ({por})." + luego
+        except Exception as e:  # noqa: BLE001 — git que no responde, que no está…
+            out["aviso"] = f"No se ha podido subir a GitHub ({srv._one_line(e)})." + luego
+        return out
+
+    def historial(self, ruta: str) -> List[dict]:
+        # --follow: aunque la canción haya cambiado de número o de categoría.
+        r = self.srv._run_git(["-c", "core.quotepath=off", "log", "--follow", "-n", "60", "--name-status",
+                               "--format=%x01%h%x02%cI%x02%an%x02%s", "--", ruta], timeout=60)
+        out = []
+        for trozo in r.stdout.split("\x01")[1:]:
+            cab, _, resto = trozo.partition("\n")
+            sha, fecha, autor, asunto = (cab.split("\x02") + ["", "", "", ""])[:4]
+            donde = next((ln for ln in resto.split("\n") if ln.strip()), "")
+            campos = donde.split("\t")
+            if campos[0].startswith("D"):
+                continue
+            out.append({"version": sha, "fecha": fecha, "autor": autor, "asunto": asunto, "en": campos[-1] or ruta})
+        return out
+
+    def version(self, ruta: str, version: str) -> Optional[str]:
+        if not re.fullmatch(r"[0-9a-f]{7,40}", version):
+            return None
+        r = self.srv._run_git(["show", f"{version}:{ruta}"])
+        return r.stdout if r.returncode == 0 else None
+
+
+# Quién ha publicado lo último, para decirlo a quien esté dentro.
+_ultima = base.Documento("ultima", lambda: base.temporal("ultima.json"))
+_propuestas = base.Documento("propuestas", lambda: PROPUESTAS)
+PROPUESTAS = Path(os.environ.get("CANTORAL_PROPUESTAS") or Path(__file__).resolve().parent / ".propuestas.json")
+PROPUESTAS_GUARDADAS = 100  # de las ya resueltas
+
+
 def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     repo: Path = srv.REPO_DIR
 
-    def archivos() -> Dict[str, str]:
-        rutas = [*srv.SONGS_DIR.glob("*/*.cho"), srv.SONGS_DIR / "indice.json", srv.SONGS_DIR / "tags.json",
-                 *(repo / "packs").glob("*.json"), srv.IGNORED_FILE]
-        out = {}
-        for p in rutas:
-            rel = p.relative_to(repo).as_posix()
-            if p.is_file() and EDITABLE_RX.match(rel):
-                out[rel] = p.read_text(encoding="utf-8")
-        return out
+    cantoral = base.Cantoral() if base.hay() else EnDisco(srv)
+    presencia = base.Presencia(str(repo))
+
+    def soy() -> dict:
+        return g.get("yo") or {}
+
+    def propone() -> bool:
+        return soy().get("rol") == "colaborador"
 
     @app.before_request
-    def puerta_de_prueba():
-        if not en_prueba() or not request.path.startswith("/api/"):
+    def puerta_de_sitio():
+        ruta = request.path
+        if propone() and not ruta.startswith("/nuevo"):
+            if ruta == "/":
+                return redirect("/nuevo/")
+            if ruta not in PRUEBA_LIBRES and not COLABORADOR_RX.match(ruta):
+                return jsonify({"error": "Tú propones cambios, y los publica quien edita."}), 403
+        if not ruta.startswith("/api/"):
             return None
-        libre = request.path in PRUEBA_LIBRES or re.match(r"^/api/villancicos/pdf/page/\d+$", request.path)
-        if not libre:
+        if en_la_nube() and ruta not in PRUEBA_LIBRES and not NUBE_RX.match(ruta):
+            return jsonify({"error": "Esto solo se hace en el servidor de casa."}), 404
+        if not en_prueba():
+            return None
+        if ruta not in PRUEBA_LIBRES and not re.fullmatch(PDF_RX, ruta):
             return jsonify({"error": "En la prueba esto no está activado.", "prueba": True}), 403
-        if request.path == "/api/song/fetch-url":
+        if ruta == "/api/song/fetch-url":
             url = str((request.get_json(silent=True) or {}).get("url") or "")
             host = urllib.parse.urlsplit(url if "//" in url else "https://" + url).hostname or ""
             if not any(host == w or host.endswith("." + w) for w in PRUEBA_WEBS):
@@ -113,11 +273,22 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
                                          "Cifra Club y doceacordes.", "prueba": True}), 403
         return None
 
+    if base.hay():
+        import psycopg
+        import psycopg_pool
+
+        @app.errorhandler(psycopg.OperationalError)
+        @app.errorhandler(psycopg_pool.PoolTimeout)
+        def sin_base(e):
+            print(f"   (base de datos: {type(e).__name__})")  # el mensaje puede llevar la dirección
+            return jsonify({"error": "Ahora mismo no llego a la base de datos. Tus cambios siguen aquí: prueba en un minuto."}), 503
+
     @app.route("/api/editor/estado")
     def editor_estado():
         import ai_review
-        return jsonify({"modo": "prueba" if en_prueba() else "servidor",
-                        "ia": ai_review.is_configured(), "archivos": archivos()})
+        foto, archivos = cantoral.estado()
+        return jsonify({"modo": "prueba" if en_prueba() else "servidor", "nube": en_la_nube(),
+                        "ia": ai_review.is_configured(), "foto": foto, "archivos": archivos})
 
     # ─────────── Lo que se puede traer ─────────── #
 
@@ -174,110 +345,182 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     # ─────────── Publicar ─────────── #
 
-    @app.route("/api/editor/publicar", methods=["POST"])
-    def editor_publicar():
-        """Body: {mensaje, cambios: [{path, antes: texto|null, texto: texto|null}]}.
-
-        `antes` es lo que el navegador creía que había (null = no existía) y
-        `texto` lo que tiene que quedar (null = borrarlo).
-        """
-        body = request.get_json(silent=True) or {}
-        cambios = body.get("cambios")
+    def cambios_buenos(cambios, claves=("antes", "texto")) -> List[dict]:
+        """Los que manda el navegador, comprobados. Vale lo mismo publicar que proponer."""
+        antes, despues = claves
         if not isinstance(cambios, list) or not cambios:
             abort(400, "No hay nada que publicar")
         if len(cambios) > MAX_CAMBIOS:
             abort(413, "Son demasiados cambios de una vez")
-        plan: Dict[str, dict] = {}
         for c in cambios:
             if not isinstance(c, dict):
                 abort(400, "Cambio no válido")
-            for campo in ("antes", "texto"):
+            for campo in claves:
                 if c.get(campo) is not None and not isinstance(c[campo], str):
                     abort(400, f"«{campo}» tiene que ser un texto")
-            texto = c.get("texto")
+            texto = c.get(despues)
             p = valida_ruta(repo, c.get("path"))
-            if texto is not None:
-                if len(texto) > MAX_TEXTO:
-                    abort(413, f"{p.name} es demasiado grande")
-                if p.suffix == ".json":
-                    try:
-                        json.loads(texto)
-                    except ValueError as e:
-                        abort(400, f"{p.name} no es un JSON válido: {e}")
-                elif not cp.parse_basic_meta(texto)["title"]:
-                    abort(400, f"{p.name} no tiene título")
-            plan[c["path"]] = c
+            if len(texto or "") > MAX_TEXTO or len(c.get(antes) or "") > MAX_TEXTO:
+                abort(413, f"{p.name} es demasiado grande")
+            if texto is None:
+                continue
+            if p.suffix == ".json":
+                try:
+                    json.loads(texto)
+                except ValueError as e:
+                    abort(400, f"{p.name} no es un JSON válido: {e}")
+            elif not cp.parse_basic_meta(texto)["title"]:
+                abort(400, f"{p.name} no tiene título")
+        return cambios
 
-        with _escribir:
-            choques = []
-            for ruta, c in plan.items():
-                p = repo / ruta
-                hay = p.read_text(encoding="utf-8") if p.exists() else None
-                if hay != c.get("antes") and hay != c.get("texto"):
-                    choques.append({"path": ruta, "texto": hay})
-            if choques:
-                return jsonify({"error": "Alguien ha cambiado lo mismo mientras tanto.", "conflictos": choques}), 409
-            # Todo o nada: si falla a medias, se deja como estaba.
-            hechos: List[tuple] = []
-            try:
-                for ruta, c in plan.items():
-                    p = repo / ruta
-                    hay = p.read_bytes() if p.exists() else None
-                    hechos.append((p, hay))
-                    if c.get("texto") is None:
-                        if hay is not None:
-                            p.unlink()
-                        continue
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = p.with_name("." + p.name + ".tmp")
-                    tmp.write_text(c["texto"], encoding="utf-8", newline="")
-                    os.replace(tmp, p)
-            except OSError as e:
-                for p, hay in reversed(hechos):
-                    if hay is None:
-                        p.unlink(missing_ok=True)
-                    else:
-                        p.write_bytes(hay)
-                abort(500, f"No se ha podido escribir: {e.strerror}")
-            mensaje = srv._one_line(body.get("mensaje")) or "Cambios del editor"
-            quien = (request.authorization.username or "") if request.authorization else ""
-            git = _subir(mensaje + (f" ({srv._one_line(quien)})" if quien else ""), list(plan))
-        return jsonify({"ok": True, **git, "archivos": archivos() if git.get("bajados") else None})
+    @app.route("/api/editor/publicar", methods=["POST"])
+    def editor_publicar():
+        """Body: {mensaje, foto, cambios: [{path, antes: texto|null, texto: texto|null}], propuestas: [id]}.
 
-    def _subir(mensaje: str, rutas: List[str]) -> Dict[str, object]:
-        """Commit solo de esas rutas + push. Nunca lanza: ya está todo escrito."""
-        out: Dict[str, object] = {"commit": False, "subido": False}
-        luego = " Está guardado en el servidor y se subirá con lo próximo que publiques."
-        # Tal cual: que un paréntesis o un asterisco en el nombre no se lea como patrón.
-        def git(*args: str) -> List[str]:
-            return ["--literal-pathspecs", *args]
+        `antes` es lo que el navegador creía que había (null = no existía) y
+        `texto` lo que tiene que quedar (null = borrarlo). `foto` es la versión
+        de la que partía: si ya no es la última, se le manda todo lo de ahora.
+        """
+        body = request.get_json(silent=True) or {}
+        plan: Dict[str, dict] = {c["path"]: c for c in cambios_buenos(body.get("cambios"))}
+        mensaje = srv._one_line(body.get("mensaje")) or "Cambios del editor"
+        aceptadas = [str(i) for i in body.get("propuestas") or []] if isinstance(body.get("propuestas"), list) else []
+        de = sorted({p["de"]["nombre"] for p in _propuestas.leer().get("lista", [])
+                     if p["id"] in aceptadas and p["estado"] == "abierta"}) if aceptadas else []
+        if de:
+            mensaje += f" (de {', '.join(de)})"
+        r = cantoral.publicar(plan, srv._one_line(soy().get("nombre")), mensaje)
+        if "choques" in r:
+            foto, todo = cantoral.estado()
+            return jsonify({"error": "Alguien ha cambiado lo mismo mientras tanto.", "choques": r["choques"],
+                            "foto": foto, "archivos": todo}), 409
+        if de:
+            resuelve(aceptadas, "publicada")
+        nuevo = r.pop("antes") != body.get("foto") or bool(r.get("bajados"))
+        if base.hay():
+            r["subido"] = True
+            github.avisar()
+        if nuevo:
+            r["foto"], todo = cantoral.estado()
+        return jsonify({"ok": True, **r, "archivos": todo if nuevo else None})
+
+    # ─────────── Quién está ─────────── #
+
+    @app.route("/api/editor/latido", methods=["POST"])
+    def editor_latido():
+        """Body: {id, sitio, toca: [rutas]}. `id` es la pestaña; `toca`, lo que tiene sin publicar."""
+        b = request.get_json(silent=True) or {}
+        uno = str(b.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9]{8,32}", uno):
+            abort(400, "Falta quién eres")
+        toca = b.get("toca") if isinstance(b.get("toca"), list) else []
+        datos = {"nombre": soy().get("nombre") or "", "usuario": soy().get("id") or "",
+                 "sitio": str(b.get("sitio") or "")[:300], "toca": [str(x)[:300] for x in toca[:60]]}
+        return jsonify({"foto": cantoral.foto(), "gente": presencia.late(uno, datos), "ultima": cantoral.ultima(),
+                        "propuestas": 0 if propone() or en_prueba() else sum(
+                            1 for p in _propuestas.leer().get("lista", []) if p["estado"] == "abierta")})
+
+    @app.route("/api/editor/adios", methods=["POST"])
+    def editor_adios():
+        uno = request.get_data(as_text=True)[:40]
+        if re.fullmatch(r"[a-z0-9]{8,32}", uno):
+            presencia.adios(uno)
+        return jsonify({"ok": True})
+
+    # ─────────── Propuestas ─────────── #
+
+    def resuelve(ids: List[str], estado: str, nota: str = "") -> List[dict]:
+        with _propuestas.cambiar() as d:
+            tocadas = [p for p in d.get("lista", []) if p["id"] in ids and p["estado"] == "abierta"]
+            for p in tocadas:
+                p.update(estado=estado, nota=nota, por=soy().get("nombre") or "", resuelta=int(time.time()))
+            cerradas = [p for p in d.get("lista", []) if p["estado"] != "abierta"]
+            sobran = {p["id"] for p in sorted(cerradas, key=lambda p: p["resuelta"])[:-PROPUESTAS_GUARDADAS]}
+            d["lista"] = [p for p in d.get("lista", []) if p["id"] not in sobran]
+        return tocadas
+
+    @app.route("/api/editor/propuestas")
+    def ver_propuestas():
+        """Todas para quien publica; las suyas para quien propone. Lo último, primero."""
+        lista = _propuestas.leer().get("lista", [])
+        if propone():
+            lista = [p for p in lista if p["de"]["id"] == soy()["id"]]
+        return jsonify({"propuestas": lista[::-1]})
+
+    @app.route("/api/editor/propuestas", methods=["POST"])
+    def proponer():
+        """Body: {mensaje, cambios: [{path, de, antes, despues}]}: lo pendiente, como lo tiene el navegador."""
+        b = request.get_json(silent=True) or {}
+        cambios = cambios_buenos(b.get("cambios"), ("antes", "despues"))
+        for c in cambios:
+            if c.get("de") is not None:
+                valida_ruta(repo, c["de"])
+        p = {"id": secrets.token_hex(6), "de": {"id": soy().get("id") or "", "nombre": soy().get("nombre") or "Alguien"},
+             "cuando": int(time.time()), "mensaje": srv._one_line(b.get("mensaje"), 400) or "Cambios", "estado": "abierta",
+             "cambios": [{k: c.get(k) for k in ("path", "de", "antes", "despues")} for c in cambios]}
+        with _propuestas.cambiar() as d:
+            abiertas = sum(1 for x in d.get("lista", []) if x["estado"] == "abierta" and x["de"]["id"] == p["de"]["id"])
+            if abiertas >= 50:
+                abort(429, "Tienes muchas propuestas sin mirar. Espera a que te las revisen.")
+            d.setdefault("lista", []).append(p)
+        return jsonify({"propuesta": p})
+
+    @app.route("/api/editor/propuestas/<pid>", methods=["PUT"])
+    def resolver_propuesta(pid: str):
+        """Body: {estado: rechazada|retirada, nota}. Aceptarla es publicarla (ver `publicar`)."""
+        b = request.get_json(silent=True) or {}
+        estado = b.get("estado")
+        p = next((x for x in _propuestas.leer().get("lista", []) if x["id"] == pid), None)
+        suya = bool(p) and p["de"]["id"] == soy().get("id", "")
+        if not p or (propone() and not suya):
+            abort(404, "Esa propuesta ya no está.")
+        if not (estado == "retirada" and suya or estado == "rechazada" and not propone()):
+            abort(403, "Eso no lo puedes hacer con esta propuesta.")
+        if not resuelve([pid], estado, srv._one_line(b.get("nota"), 400)):
+            abort(409, "Esa propuesta ya estaba resuelta.")
+        return jsonify({"ok": True})
+
+    # ─────────── El puente con GitHub ─────────── #
+
+    @app.route("/api/editor/base")
+    def editor_base():
+        """Cómo va la base de datos, para Ajustes."""
+        if not base.hay():
+            return jsonify({"puesta": False})
+        return jsonify({"puesta": True, "pendientes": cantoral.pendientes_de_github(),
+                        "puente": base.Documento("puente", lambda: base.temporal("puente.json")).leer()})
+
+    @app.route("/api/editor/puente", methods=["POST"])
+    def editor_puente():
+        """Body: {archivos: {ruta: texto}}: todo lo editable de `main`. Devuelve lo que hay que subir."""
+        if not base.hay():
+            abort(404, "Aquí no hay base de datos.")
+        if not github.es_nuestro(request.headers.get("Authorization") or ""):
+            app.extensions["solo_admin"]()
+        alli = (request.get_json(silent=True) or {}).get("archivos")
+        if not isinstance(alli, dict) or not alli or not all(isinstance(t, str) for t in alli.values()):
+            abort(400, "Faltan los archivos")
+        for r in alli:
+            valida_ruta(repo, r)
+        # Un `main` a medio leer borraría canciones: eso no se cree.
+        hay = len(cantoral.estado()[1])
+        if hay > 20 and len(alli) < hay * 0.7:
+            abort(409, f"Llegan {len(alli)} archivos y aquí hay {hay}: no me lo creo.")
+        r = cantoral.juntar_con_github(alli)
+        with base.Documento("puente", lambda: base.temporal("puente.json")).cambiar() as d:
+            d.update(cuando=int(time.time()), entran=r["entran"], salen=len(r["bajar"]))
+        return jsonify(r)
+
+    @app.route("/api/editor/historia", methods=["POST"])
+    def editor_historia():
+        """El historial de git, una vez, al estrenar la base de datos."""
+        if not base.hay():
+            abort(404, "Aquí no hay base de datos.")
+        app.extensions["solo_admin"]()
         try:
-            # Las que ni existen ni están en git (nueva y ya borrada) harían fallar el `add`.
-            en_git = set(srv._run_git(git("ls-files", "-z", "--", *rutas)).stdout.split("\0"))
-            rutas = [r for r in rutas if r in en_git or (repo / r).exists()]
-            if not rutas:
-                return {**out, "subido": True}
-            add = srv._git_retry_lock(git("add", "-A", "--", *rutas))
-            if add.returncode != 0:
-                return {**out, "aviso": f"No he podido hacer el commit ({srv._git_detail(add)})." + luego}
-            pendiente = srv._run_git(git("status", "--porcelain", "--", *rutas)).stdout.strip()
-            if pendiente:
-                com = srv._git_retry_lock(git("commit", "-m", mensaje, "--", *rutas))
-                if com.returncode != 0:
-                    return {**out, "aviso": f"No he podido hacer el commit ({srv._git_detail(com)})." + luego}
-                out["commit"] = True
-            res = srv._push_with_rebase(lambda _n, proc: proc.returncode == 0)
-            if res["ok"]:
-                out["subido"] = True
-                out["bajados"] = res.get("pulled") or []
-                out["reinicia"] = recargar_si_cambia_el_codigo(out["bajados"])
-            else:
-                por = ("alguien ha tocado las mismas líneas" if res.get("rebase_failed")
-                       else srv._one_line(res.get("error")))
-                out["aviso"] = f"Todavía no se ha podido subir a GitHub ({por})." + luego
-        except Exception as e:  # noqa: BLE001 — git que no responde, que no está…
-            out["aviso"] = f"No se ha podido subir a GitHub ({srv._one_line(e)})." + luego
-        return out
+            return jsonify({"metidos": cantoral.meter_historia((request.get_json(silent=True) or {}).get("commits") or [])})
+        except ValueError as e:
+            abort(409, str(e))
 
     # ─────────── Playlists de la app ─────────── #
 
@@ -302,26 +545,12 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     def editor_historial():
         ruta = request.args.get("path") or ""
         valida_ruta(repo, ruta)
-        version: Optional[str] = request.args.get("version")
-        if version:
-            en = request.args.get("en") or ruta
-            valida_ruta(repo, en)
-            if not re.fullmatch(r"[0-9a-f]{7,40}", version):
-                abort(400, "Versión no válida")
-            r = srv._run_git(["show", f"{version}:{en}"])
-            if r.returncode != 0:
-                abort(404, "Esa versión no está")
-            return jsonify({"texto": r.stdout})
-        # --follow: aunque la canción haya cambiado de número o de categoría.
-        r = srv._run_git(["-c", "core.quotepath=off", "log", "--follow", "-n", "60", "--name-status",
-                          "--format=%x01%h%x02%cI%x02%an%x02%s", "--", ruta], timeout=60)
-        out = []
-        for trozo in r.stdout.split("\x01")[1:]:
-            cab, _, resto = trozo.partition("\n")
-            sha, fecha, autor, asunto = (cab.split("\x02") + ["", "", "", ""])[:4]
-            donde = next((ln for ln in resto.split("\n") if ln.strip()), "")
-            campos = donde.split("\t")
-            if campos[0].startswith("D"):
-                continue
-            out.append({"version": sha, "fecha": fecha, "autor": autor, "asunto": asunto, "en": campos[-1] or ruta})
-        return jsonify({"versiones": out})
+        version = request.args.get("version")
+        if not version:
+            return jsonify({"versiones": cantoral.historial(ruta)})
+        en = request.args.get("en") or ruta
+        valida_ruta(repo, en)
+        texto = cantoral.version(en, version)
+        if texto is None:
+            abort(404, "Esa versión no está")
+        return jsonify({"texto": texto})

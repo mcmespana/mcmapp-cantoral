@@ -51,6 +51,10 @@ export interface Repertorio {
 export interface Evento {
   title: string;
   choir?: { id?: string; name: string };
+  /** Con qué color se reconoce en el editor. Sin él, le toca uno por orden. */
+  color?: string;
+  /** De qué categoría salen sus canciones (la clave, «navidad»). Vacío: de todo el cantoral. */
+  category?: string;
   editions: Record<string, { place?: string; date?: string }>;
 }
 
@@ -294,23 +298,74 @@ export function deLaEdicion(a: Archivos, eventId: string, year: number): Partial
   return { eventId, eventTitle: ev.title, year, choir: ev.choir, place: ed.place, order: orden };
 }
 
+/** ¿Es de villancicos? Entonces se monta por tipos y con las fijas al principio y al final. */
+export const esDeNavidad = (ev: Evento | undefined) => !ev || (ev.category === undefined ? /navidad|villancic/i.test(ev.title) : ev.category === NAVIDAD);
+export const packDeNavidad = (a: Archivos, p: Repertorio) => (p.eventId ? esDeNavidad(eventos(a)[p.eventId]) : /navidad|villancic/i.test(`${p.event ?? ''} ${p.title}`));
+
 const escribirEventos = (e: Record<string, Evento>) => `${JSON.stringify(e, null, 2)}\n`;
-export function nuevoEvento(a: Archivos, titulo: string, coro: string): Lote & { id: string } {
+export type DatosEvento = { titulo: string; coro: string; color: string; categoria: string };
+/** El orden de los campos es el de `scripts/packs.py`. */
+const conDatos = (ev: Pick<Evento, 'editions' | 'choir'>, d: DatosEvento): Evento => ({
+  title: d.titulo.replace(/\s+/g, ' ').trim(),
+  ...(d.coro.trim() ? { choir: ev.choir?.name === d.coro.trim() ? ev.choir : { name: d.coro.trim() } } : {}),
+  color: d.color, category: d.categoria, editions: ev.editions,
+});
+export function nuevoEvento(a: Archivos, d: DatosEvento): Lote & { id: string } {
   const evs = eventos(a);
-  const base = slug(titulo) || 'evento';
+  const base = slug(d.titulo).slice(0, 56) || 'evento';
   let id = base;
   for (let n = 2; evs[id]; n++) id = `${base}-${n}`;
-  evs[id] = { title: titulo.trim(), ...(coro.trim() ? { choir: { name: coro.trim() } } : {}), editions: {} };
-  const l = { ...lote(`Evento «${titulo.trim()}»`), id };
+  evs[id] = conDatos({ editions: {} }, d);
+  const l = { ...lote(`Evento «${evs[id].title}»`), id };
   l.pon.set(EVENTOS, escribirEventos(evs));
   return l;
 }
-export function nuevaEdicion(a: Archivos, id: string, year: number, sitio = '', fecha = ''): Lote {
+/** Cambia el evento, y con él lo que sus repertorios llevan escrito de su parte. */
+export function cambiarEvento(a: Archivos, id: string, d: DatosEvento): Lote {
+  const evs = eventos(a);
+  const antes = evs[id];
+  const l = lote(`Evento «${d.titulo.trim()}»`);
+  if (!antes || !d.titulo.trim()) return l;
+  const ev = (evs[id] = conDatos(antes, d));
+  l.pon.set(EVENTOS, escribirEventos(evs));
+  if (ev.title === antes.title && ev.choir?.name === antes.choir?.name) return l;
+  for (const p of repertorios(a)) {
+    if (p.eventId !== id) continue;
+    // El coro solo si era el del evento: puede haber uno invitado.
+    const suyo = !p.choir || p.choir.name === antes.choir?.name;
+    l.pon.set(rutaPack(p.slug), escribirPack({ ...p, eventTitle: ev.title, ...(suyo ? { choir: ev.choir } : {}) }));
+  }
+  return l;
+}
+/** Crea una edición o cambia su lugar y su fecha. El lugar va también a los repertorios que lo heredaron. */
+export function ponerEdicion(a: Archivos, id: string, year: number, sitio = '', fecha = ''): Lote {
   const evs = eventos(a);
   const l = lote(`${evs[id]?.title} ${year}`);
   if (!evs[id] || !(year >= 2000 && year <= 2100)) return l;
-  evs[id].editions[String(year)] = { ...evs[id].editions[String(year)], ...(sitio ? { place: sitio } : {}), ...(fecha ? { date: fecha } : {}) };
+  const antes = evs[id].editions[String(year)];
+  const place = sitio.replace(/\s+/g, ' ').trim() || undefined;
+  evs[id].editions[String(year)] = { ...(place ? { place } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? { date: fecha } : {}) };
   evs[id].editions = Object.fromEntries(Object.entries(evs[id].editions).sort(([x], [y]) => Number(x) - Number(y)));
+  l.pon.set(EVENTOS, escribirEventos(evs));
+  if (antes && antes.place !== place) {
+    for (const p of repertorios(a)) if (p.eventId === id && p.year === year && (p.place || undefined) === antes.place) l.pon.set(rutaPack(p.slug), escribirPack({ ...p, place }));
+  }
+  return l;
+}
+/** Solo lo que está vacío: los repertorios se borran uno a uno, a sabiendas. */
+export function borrarEdicion(a: Archivos, id: string, year: number): Lote {
+  const evs = eventos(a);
+  const l = lote(`${evs[id]?.title} ${year} borrada`);
+  if (!evs[id]?.editions[String(year)] || repertorios(a).some((p) => p.eventId === id && p.year === year)) return l;
+  delete evs[id].editions[String(year)];
+  l.pon.set(EVENTOS, escribirEventos(evs));
+  return l;
+}
+export function borrarEvento(a: Archivos, id: string): Lote {
+  const evs = eventos(a);
+  const l = lote(`Evento «${evs[id]?.title}» borrado`);
+  if (!evs[id] || repertorios(a).some((p) => p.eventId === id)) return l;
+  delete evs[id];
   l.pon.set(EVENTOS, escribirEventos(evs));
   return l;
 }
@@ -384,12 +439,12 @@ const enCorto = (s: number) => {
   return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : `${m}′`;
 };
 
-export function textoWhatsApp(b: Buscador, p: Repertorio): string {
+export function textoWhatsApp(b: Buscador, p: Repertorio, dibujo = '🎵'): string {
   const t = tiempos(b, p);
   const f = p.date?.split('-');
   let n = 0;
   return [
-    `🎄 *${p.title}*${p.event ? ` — ${p.event}` : ''}${f ? ` (${f[2]}/${f[1]})` : ''}`,
+    `${dibujo} *${p.title}*${p.event ? ` — ${p.event}` : ''}${f ? ` (${f[2]}/${f[1]})` : ''}`,
     `⏱ ${t.aprox ? '≈ ' : ''}${enCorto(t.total)} (objetivo ${p.targetMinutes}′)`, '',
     ...p.items.map((i) => {
       if (i.tipo === 'pausa') return `   ⏸ ${i.title}${i.minutes ? ` (${i.minutes}′)` : ''}`;
@@ -450,24 +505,26 @@ export const subDe = (b: Buscador, i: Item): string => {
   const f = b.fila(i);
   return !f ? '' : f.categoria.clave === NAVIDAD ? f.sub : (f.tambien.find((t) => t.categoria === NAVIDAD)?.sub ?? '');
 };
+/** Fuera de Navidad, el tipo de una canción es su categoría. */
+export const letraDe = (b: Buscador, i: Item): string => b.fila(i)?.letra ?? '';
 /** El himno y Feliz Navidad van en todos: no cuentan en la mezcla. */
 export const esFijo = (b: Buscador, i: Item) => b.fila(i)?.categoria.clave === NAVIDAD && b.fila(i)?.numero === 0;
 
 /** Cuántas hay de cada tipo, sin las fijas. La clave '' son las que no tienen. */
-export function mezcla(b: Buscador, items: Item[]): Map<string, number> {
+export function mezcla(b: Buscador, items: Item[], tipo = subDe): Map<string, number> {
   const m = new Map<string, number>();
-  for (const i of items) if (i.tipo === 'cancion' && !esFijo(b, i)) m.set(subDe(b, i), (m.get(subDe(b, i)) ?? 0) + 1);
+  for (const i of items) if (i.tipo === 'cancion' && !(tipo === subDe && esFijo(b, i))) m.set(tipo(b, i), (m.get(tipo(b, i)) ?? 0) + 1);
   return m;
 }
 /** Las del mismo tipo seguidas justo antes de `hasta`. */
-export function racha(b: Buscador, items: Item[], hasta: number): { sub: string; n: number } {
+export function racha(b: Buscador, items: Item[], hasta: number, tipo = subDe): { sub: string; n: number } {
   let sub = '';
   let n = 0;
   for (let k = hasta; k >= 0; k--) {
     const i = items[k];
     if (!i || i.tipo === 'pausa') continue;
-    const s = subDe(b, i);
-    if (esFijo(b, i) || !s || (sub && s !== sub)) break;
+    const s = tipo(b, i);
+    if ((tipo === subDe && esFijo(b, i)) || !s || (sub && s !== sub)) break;
     sub = s;
     n++;
   }

@@ -13,7 +13,9 @@ import {
 } from '../motor/cancion';
 import { leerPapel, MUSICOS, PAPELES, ponerMusico, ponerPapel } from '../motor/arreglos';
 import { cambiarAcorde, cambiarLetra, type Letra, leerLinea, type Linea, moverAcorde, paradas, ponerAcorde, quitarAcorde, textoDe } from '../motor/linea';
+import { notasDe } from '../motor/sonido';
 import { avisar } from '../navegar';
+import { sonar } from './escucha/reproductor';
 import { Menu, Opcion } from './piezas';
 
 const Partitura = lazy(() => import('./Partitura').then((m) => ({ default: m.Partitura })));
@@ -159,7 +161,7 @@ let guardados: { texto: string; lineas: string[] } | null = null;
 
 const ROTULO: Record<string, string> = { estribillo: 'Estribillo', estrofa: 'Estrofa', puente: 'Puente' };
 
-export function VistaAcordes({ notacion }: { notacion: Notacion }) {
+export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion; suenan?: boolean }) {
   const { texto, linea: activa, quien, apertura } = useMesa();
   const lineas = useMemo(() => texto.split('\n'), [texto]);
   const tipos = useMemo(() => clasificar(lineas), [lineas]);
@@ -208,6 +210,7 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
 
   const poner = (nombre: string, donde = elegido) => {
     if (!nombre || !donde) return;
+    if (suenan) sonar(notasDe(nombre, Number(dato(texto, 'capo')) || 0));
     const raw = lineas[donde.linea];
     if (donde.acorde !== null) {
       mesa.cambiarLinea(donde.linea, cambiarAcorde(raw, donde.acorde, nombre));
@@ -375,6 +378,7 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
       const n = Number(pas.dataset.linea);
       const i = Number(pas.dataset.acorde);
       const a = leerLinea(lineas[n]).acordes[i];
+      if (suenan) sonar(notasDe(a.nombre, Number(dato(texto, 'capo')) || 0));
       elegir({ linea: n, pos: a.pos, acorde: i });
       return;
     }
@@ -463,6 +467,11 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
         flushSync(() => setOtro(nombre));
         campoOtro.current?.select();
       } else setEditando(elegido.linea);
+    } else if (/^[1-9]$/.test(e.key) && elegido) {
+      const a = paleta[Number(e.key) - 1];
+      if (!a) return;
+      hecho();
+      poner(a);
     } else if (/^[a-gA-GlmrsLMRS]$/.test(e.key) && elegido) {
       // Empezar a escribir un acorde: C, G7… o Do, Sol7…
       hecho();
@@ -738,10 +747,10 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
         )}
         {!bloque && (
           <div className="paleta" role="group" aria-label="Acordes de esta canción">
-            {paleta.map((a) => (
+            {paleta.map((a, k) => (
               <button type="button" key={a} data-paleta={a} aria-pressed={a === nombreElegido}
                 onClick={() => { if (movido.current) return; if (!elegido) return avisar('Toca antes la sílaba donde va, o arrastra el acorde hasta ella.'); poner(a); caja.current?.focus({ preventScroll: true }); }}>
-                {mostrar(a, notacion)}
+                {suenan && k < 9 && <kbd aria-hidden="true">{k + 1}</kbd>}{mostrar(a, notacion)}
               </button>
             ))}
           </div>

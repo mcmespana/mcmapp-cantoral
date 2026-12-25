@@ -4,14 +4,17 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, useAlmacen } from '../almacen';
+import { colorCategoria, colorEvento, tinte } from '../colores';
 import { aIngles, mostrar, type Notacion, transportarTono } from '../motor/acordes';
 import { type Fila, lote, NAVIDAD, ponerCampo } from '../motor/catalogo';
 import { cancionero, empiezaEn, hojaListado, hojaLista } from '../motor/imprimir';
 import {
-  apagadas, Buscador, claveEdicion, claveItem, conFijas, deReferencia, ediciones, enlazar, escribirDuracion, esEnsayo, esFijo, eventos, faltanEnListado, guardarPack, type Item, leerDuracion, mezcla, numeroItem, porNumero, racha, reloj, type Repertorio as Pack, repertorios, rutaPack, seCanta, slugLibre, subDe, tandas, type Tema, temaDe, textoMarkdown, textoWhatsApp, tiempos, veces,
+  apagadas, Buscador, claveEdicion, claveItem, conFijas, deReferencia, ediciones, enlazar, escribirDuracion, esEnsayo, esFijo, eventos, faltanEnListado, guardarPack, type Item, leerDuracion, letraDe, mezcla, numeroItem, packDeNavidad, porNumero, racha, reloj, type Repertorio as Pack, repertorios, rutaPack, seCanta, slugLibre, subDe, tandas, type Tema, temaDe, textoMarkdown, textoWhatsApp, tiempos, veces,
 } from '../motor/repertorios';
 import { llano } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, useAjuste, useAncho } from '../navegar';
+import { LetraColor } from './Categorias';
+import { rutaEdicion } from './Eventos';
 import { cargarHoja, pintarHoja } from './Hoja';
 import { cuantas, Dialogo, Menu, Opcion, Pestanas, Vacio } from './piezas';
 
@@ -121,13 +124,19 @@ export function Repertorio({ slug }: { slug: string }) {
     window.addEventListener('keydown', tecla);
   };
 
-  if (!p) return <Vacio titulo="Este repertorio ya no está"><a className="boton" href={enlace('navidad')}>Ver los repertorios</a></Vacio>;
+  if (!p) return <Vacio titulo="Este repertorio ya no está"><a className="boton" href={enlace('eventos')}>Ver los eventos</a></Vacio>;
   const t = tiempos(b, p);
   const obj = p.targetMinutes * 60;
-  const mz = mezcla(b, items);
+  // Lo de Navidad se reparte por tipos; lo demás, por categorías.
+  const nv = packDeNavidad(cat.archivos, p);
+  const tipoDe = nv ? subDe : letraDe;
+  const mz = mezcla(b, items, tipoDe);
+  const vuelta = rutaEdicion(p.eventId, p.year);
+  const color = colorEvento(cat.archivos, p.eventId);
   const nmz = [...mz.values()].reduce((x, y) => x + y, 0);
-  const colores = new Map((nav?.subs ?? []).map((s) => [s.slug, s]));
-  const rc = racha(b, items, abierta ?? items.length - 1);
+  const tipos = nv ? (nav?.subs ?? []).map((s) => ({ slug: s.slug, titulo: s.titulo, color: s.color })) : cat.categorias.map((c) => ({ slug: c.letra, titulo: c.nombre, color: colorCategoria(cat, c.letra) }));
+  const colores = new Map(tipos.map((s) => [s.slug, s]));
+  const rc = racha(b, items, abierta ?? items.length - 1, tipoDe);
   const ed = ediciones(cat.archivos).find((e) => e.clave === claveEdicion(p));
   const off = p.listado ? new Set<string>() : apagadas(b, ed?.listado ?? null);
   const faltan = p.listado ? faltanEnListado(b, items) : [];
@@ -136,10 +145,10 @@ export function Repertorio({ slug }: { slug: string }) {
 
   return (
     <div className="editor">
-      <header className="cabecera">
-        <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('navidad')}><ArrowLeft size={20} /></button>
+      <header className="cabecera tinte" style={tinte(color)}>
+        <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('eventos', vuelta)}><ArrowLeft size={20} /></button>
         <div className="titulo">
-          <input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          <h1 className="solo-voz">{p.title}</h1><input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           <button type="button" className="sitio" onClick={() => setDatos(true)}>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}<Settings2 size={14} /></button>
         </div>
         <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
@@ -152,7 +161,7 @@ export function Repertorio({ slug }: { slug: string }) {
             const y = (g: () => void) => () => { cerrar(); g(); };
             return (
               <>
-                <Opcion icono={<MessageCircle size={17} />} onClick={y(() => copiar(textoWhatsApp(b, p), 'Copiado. Ya lo puedes pegar en WhatsApp.'))}>Copiar para WhatsApp</Opcion>
+                <Opcion icono={<MessageCircle size={17} />} onClick={y(() => copiar(textoWhatsApp(b, p, nv ? '🎄' : '🎵'), 'Copiado. Ya lo puedes pegar en WhatsApp.'))}>Copiar para WhatsApp</Opcion>
                 <Opcion icono={<Printer size={17} />} nota="Con la hora de cada una" onClick={y(() => imprimir(() => hojaLista(b, p)))}>Imprimir la lista</Opcion>
                 <Opcion icono={<ListOrdered size={17} />} nota="A dos columnas, para el coro" onClick={y(() => imprimir(() => hojaListado(b, p)))}>Imprimir el listado</Opcion>
                 <Opcion icono={<BookOpen size={17} />} nota="Todas con acordes, en su tono" onClick={y(() => imprimir(async () => { await cargarHoja(); return cancionero(b, p, (c) => pintarHoja(c, 'cantoral', { notation: notacion, dark: false }).html); }))}>Imprimir el cancionero</Opcion>
@@ -182,7 +191,7 @@ export function Repertorio({ slug }: { slug: string }) {
                 cerrar();
                 const l = lote(`Repertorio «${p.title}» borrado`);
                 l.pon.set(rutaPack(p.slug), null);
-                ir('navidad');
+                ir('eventos', vuelta);
                 hacer(l);
               }}>Borrar el repertorio</Opcion>
             </>
@@ -196,8 +205,8 @@ export function Repertorio({ slug }: { slug: string }) {
           <section className="montaje" aria-label="Las canciones">
             {nmz > 0 && !p.listado && (
               <div className="mezcla">
-                <div className="mezcla-barra">{[...(nav?.subs ?? []).map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <i key={s} style={{ flexGrow: mz.get(s), background: colores.get(s)?.color }} />)}</div>
-                <p>{[...(nav?.subs ?? []).map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <span key={s}><i className="punto-tipo" style={{ background: colores.get(s)?.color }} />{colores.get(s)?.titulo ?? 'Sin tipo'} {mz.get(s)}</span>)}</p>
+                <div className="mezcla-barra">{[...tipos.map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <i key={s} style={{ flexGrow: mz.get(s), background: colores.get(s)?.color }} />)}</div>
+                <p>{[...tipos.map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <span key={s}><i className="punto-tipo" style={{ background: colores.get(s)?.color }} />{colores.get(s)?.titulo ?? (nv ? 'Sin tipo' : 'Fuera del cantoral')} {mz.get(s)}</span>)}</p>
               </div>
             )}
             <div className="rollo" ref={lista}>
@@ -207,7 +216,7 @@ export function Repertorio({ slug }: { slug: string }) {
                   const f = b.fila(i);
                   const cl = ['tema', abierta === k && 'abierta', cae?.de === k && 'llevada', cae && cae.a === k && 'cae-antes', cae && cae.a === items.length && k === items.length - 1 && 'cae-despues', i.tipo === 'pausa' && 'pausa', i.tipo === 'cancion' && (i.off || off.has(claveItem(b, i))) && 'apagada'].filter(Boolean).join(' ');
                   if (i.tipo === 'cancion') n++;
-                  const sub = colores.get(subDe(b, i));
+                  const sub = colores.get(tipoDe(b, i));
                   const h = i.tipo === 'cancion' ? b.buscar(i) : null;
                   return (
                     <li key={k} data-i={k} className={cl}>
@@ -247,7 +256,7 @@ export function Repertorio({ slug }: { slug: string }) {
               {cae && <div className="fantasma-fila" style={{ top: cae.y }}>{items[cae.de]?.title}</div>}
               <div className="fila-mandos con-aire">
                 <button type="button" onClick={() => mete([{ tipo: 'pausa', title: 'Pausa', minutes: 3 }], 'Pausa añadida')}><Pause size={17} />Pausa</button>
-                {!p.listado && !items.some((i) => esFijo(b, i)) && <button type="button" onClick={() => { guarda({ items: conFijas(b, vivo.current?.items ?? []) }, 'Himno y Feliz Navidad puestos'); avisar('Himno y Feliz Navidad, al principio y al final.', { titulo: 'Deshacer', hacer: () => almacen.deshacer() }); }}><Plus size={17} />Himno y Feliz Navidad</button>}
+                {nv && !p.listado && !items.some((i) => esFijo(b, i)) && <button type="button" onClick={() => { guarda({ items: conFijas(b, vivo.current?.items ?? []) }, 'Himno y Feliz Navidad puestos'); avisar('Himno y Feliz Navidad, al principio y al final.', { titulo: 'Deshacer', hacer: () => almacen.deshacer() }); }}><Plus size={17} />Himno y Feliz Navidad</button>}
                 {p.listado && <button type="button" onClick={() => { if (!guarda({ items: porNumero(b, vivo.current?.items ?? []) }, 'Listado por número')) avisar('Ya estaba por número.'); }}><ListOrdered size={17} />Ordenar por número</button>}
                 {faltan.length > 0 && <button type="button" onClick={() => guarda({ items: porNumero(b, [...(vivo.current?.items ?? []), ...faltan.map((f) => ({ ...temaDe(f), ...(f.numero !== null && f.categoria === nav ? { n: f.numero } : {}) }))]) }, `${cuantas(faltan.length)} al listado`)}><Plus size={17} />Añadir {faltan.length === 1 ? 'la que falta' : `las ${faltan.length} que faltan`}</button>}
               </div>
@@ -256,8 +265,8 @@ export function Repertorio({ slug }: { slug: string }) {
           </section>
         )}
         {(!estrecho || parte === 'escoger') && (
-          <Escoger p={p} b={b} todos={todos} off={off} notacion={notacion} detras={abierta === null ? '' : (items[abierta]?.title ?? '')} alFinal={() => setAbierta(null)}
-            racha={rc.n >= 2 && !p.listado ? `Llevas ${rc.n} seguidas de ${colores.get(rc.sub)?.titulo.toLowerCase()}.` : ''}
+          <Escoger nv={nv} p={p} b={b} todos={todos} off={off} notacion={notacion} detras={abierta === null ? '' : (items[abierta]?.title ?? '')} alFinal={() => setAbierta(null)}
+            racha={rc.n >= (nv ? 2 : 3) && !p.listado ? `Llevas ${rc.n} seguidas de ${colores.get(rc.sub)?.titulo.toLowerCase()}.` : ''}
             enlazando={enlaza === null ? '' : (items[enlaza]?.title ?? '')} dejar={() => setEnlaza(null)}
             anadir={(nuevas, que) => {
               const x = nuevas[0];
@@ -302,8 +311,8 @@ function DatosTema({ i, f, notacion, cambia, sugerida, enlazar: enlaza }: { i: T
 
 // ── De dónde escoger ──
 
-function Escoger({ p, b, todos, off, notacion, anadir, detras, alFinal, racha: aviso, enlazando, dejar }: {
-  p: Pack; b: Buscador; todos: Pack[]; off: Set<string>; notacion: Notacion; anadir: (i: Item[], que: string) => void; detras: string; alFinal: () => void; racha: string; enlazando: string; dejar: () => void;
+function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, racha: aviso, enlazando, dejar }: {
+  nv: boolean; p: Pack; b: Buscador; todos: Pack[]; off: Set<string>; notacion: Notacion; anadir: (i: Item[], que: string) => void; detras: string; alFinal: () => void; racha: string; enlazando: string; dejar: () => void;
 }) {
   const { cat } = useAlmacen();
   const [cual, setCual] = useState<'cantoral' | 'otro'>('cantoral');
@@ -329,12 +338,16 @@ function Escoger({ p, b, todos, off, notacion, anadir, detras, alFinal, racha: a
   const k = llano(q.trim());
   const deNavidad = (f: Fila) => f.categoria === nav || f.tambien.some((t) => t.categoria === NAVIDAD);
   const subF = (f: Fila) => (f.categoria === nav ? f.sub : (f.tambien.find((t) => t.categoria === NAVIDAD)?.sub ?? ''));
-  const navidad = cat.filas.filter(deNavidad);
-  const encontradas = k ? cat.filas.filter((f) => llano(`${f.titulo} ${f.autor}`).includes(k)).sort((x, y) => Number(deNavidad(y)) - Number(deNavidad(x)) || Number(llano(y.titulo).startsWith(k)) - Number(llano(x.titulo).startsWith(k))).slice(0, 60) : [];
+  // Lo que se ofrece: los villancicos, o el cantoral entero.
+  const navidad = nv ? cat.filas.filter(deNavidad) : cat.filas;
+  const encontradas = k ? cat.filas.filter((f) => llano(`${f.titulo} ${f.autor}`).includes(k)).sort((x, y) => Number(nv && deNavidad(y)) - Number(nv && deNavidad(x)) || Number(llano(y.titulo).startsWith(k)) - Number(llano(x.titulo).startsWith(k))).slice(0, 60) : [];
   const pasa = (f: Fila) => !solo || total(f.path) < meta;
-  const fijas = navidad.filter((f) => f.categoria === nav && f.numero === 0);
+  const fijas = nv ? navidad.filter((f) => f.categoria === nav && f.numero === 0) : [];
   const vivas = navidad.filter((f) => !fijas.includes(f) && !off.has(f.path));
-  const grupos = [
+  const grupos = !nv ? cat.categorias.map((c) => {
+    const l = vivas.filter((f) => f.categoria === c);
+    return { t: c.nombre, c: '', letra: c.letra, filas: l.filter(pasa), faltan: 0 };
+  }).filter((g) => g.filas.length) : [
     { t: 'Himno y Feliz Navidad', c: '', filas: fijas, faltan: 0 },
     ...[...(nav?.subs ?? []).map((s) => ({ s: s.slug, t: s.titulo, c: s.color })), { s: '', t: 'Sin tipo', c: '' }].map((g) => {
       const l = vivas.filter((f) => (nav?.subs.some((s) => s.slug === subF(f)) ? subF(f) : '') === g.s);
@@ -351,10 +364,10 @@ function Escoger({ p, b, todos, off, notacion, anadir, detras, alFinal, racha: a
     return (
       <li key={f.path}>
         <button type="button" className={`escoge${ya ? ' ya' : ''}`} title={v ? `En ${v.en.join(', ')}` : undefined} onClick={() => { anadir([temaDe(f)], `«${f.titulo}» añadida`); if (q) { setQ(''); caja.current?.focus(); } }}>
-          <span className="num">{deNavidad(f) ? (f.categoria === nav ? f.numero : '') : f.letra}</span>
+          {nv && deNavidad(f) ? <span className="num">{f.categoria === nav ? f.numero : ''}</span> : <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
           <span className="tit">{f.titulo}{ya > 0 && <small>Ya está aquí{ya > 1 && ` ${ya} veces`}</small>}</span>
           <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}</span>
-          {!p.listado && deNavidad(f) && f.numero !== 0 && <span className={`cuantas-veces ${n === 0 ? 'cero' : n < meta ? 'poco' : 'bien'}`} aria-label={`${n} veces`}>{n}</span>}
+          {!p.listado && (nv ? deNavidad(f) && f.numero !== 0 : n > 0) && <span className={`cuantas-veces ${!nv ? '' : n === 0 ? 'cero' : n < meta ? 'poco' : 'bien'}`} aria-label={`${n} veces`}>{n}</span>}
           <Plus size={16} aria-hidden />
         </button>
       </li>
@@ -370,7 +383,7 @@ function Escoger({ p, b, todos, off, notacion, anadir, detras, alFinal, racha: a
       {(detras || aviso || enlazando) && <p className="detras">{enlazando ? <>¿Cuál es «{enlazando}»? <button type="button" onClick={dejar}>Dejarlo</button></> : <>{detras && <>Irán detrás de «{detras}». <button type="button" onClick={alFinal}>Al final</button></>} {aviso}</>}</p>}
       {cual === 'cantoral' ? (
         <>
-          {!k && !p.listado && (
+          {!k && !p.listado && nv && (
             <div className="filtros">
               <button type="button" className="pildora" aria-pressed={solo} onClick={() => setSolo(!solo)}>Cantadas menos de</button>
               <input className="numero" inputMode="numeric" aria-label="Cuántas veces cantar cada una" key={meta} defaultValue={meta} onBlur={(e) => setMeta(Math.max(0, Math.min(20, Number.parseInt(e.target.value, 10) || 0)))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
@@ -392,7 +405,7 @@ function Escoger({ p, b, todos, off, notacion, anadir, detras, alFinal, racha: a
           <div className="rollo">
             {k ? (encontradas.length ? <ul>{encontradas.map(boton)}</ul> : <Vacio titulo="No está en el cantoral"><button type="button" onClick={() => { anadir([{ tipo: 'cancion', song: null, title: q.trim() }], `«${q.trim()}» apuntada`); setQ(''); }}>Apuntar «{q.trim()}» igualmente</button></Vacio>) : (
               <>
-                {grupos.map((g) => <section key={g.t} className="grupo-cat"><header><h2>{g.c && <i className="punto-tipo" style={{ background: g.c }} />}{g.t}</h2>{g.faltan > 0 && !p.listado && <span className="tenue">faltan {g.faltan}</span>}</header><ul>{g.filas.map(boton)}</ul></section>)}
+                {grupos.map((g) => <section key={g.t} className={'letra' in g ? 'grupo-cat tinte' : 'grupo-cat'} style={'letra' in g ? tinte(colorCategoria(cat, g.letra as string)) : undefined}><header>{'letra' in g && <LetraColor letra={g.letra as string} />}<h2>{g.c && <i className="punto-tipo" style={{ background: g.c }} />}{g.t}</h2>{g.faltan > 0 && !p.listado && <span className="tenue">faltan {g.faltan}</span>}</header><ul>{g.filas.map(boton)}</ul></section>)}
                 {!grupos.length && <Vacio titulo="Todas llegan" />}
                 {deFuera.length > 0 && <section className="grupo-cat"><header><h2>En otros repertorios, fuera de Navidad</h2></header><ul>{deFuera.map(({ x, v, f }) => f ? boton(f) : <li key={x}><button type="button" className="escoge" onClick={() => anadir([{ tipo: 'cancion', song: null, title: v.titulo }], `«${v.titulo}» añadida`)}><span className="num" /><span className="tit">{v.titulo}<small>No está en el cantoral</small></span><Plus size={16} aria-hidden /></button></li>)}</ul></section>}
                 {apagadasF.length > 0 && <section className="grupo-cat"><header><button type="button" aria-expanded={verOff} onClick={() => setVerOff(!verOff)}>No se cantan este año ({apagadasF.length})<ChevronDown size={15} /></button></header>{verOff && <ul className="apagadas">{apagadasF.map(boton)}</ul>}</section>}

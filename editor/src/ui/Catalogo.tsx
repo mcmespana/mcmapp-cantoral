@@ -1,7 +1,9 @@
 /** Todas las canciones: buscarlas, ordenarlas arrastrando y cambiarlas de muchas en muchas. */
+import { type Persona, useCompaneros } from '../companeros';
 import { CircleDot, FoldVertical, GripVertical, Link2, ListPlus, ListTree, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
+import { tinteCategoria } from '../colores';
 import { reservas, useFuentes } from '../fuentes';
 import { mostrar, type Notacion } from '../motor/acordes';
 import {
@@ -13,11 +15,16 @@ import { adivinar, leerEnlaces, TIPOS, valorEnlace } from '../motor/enlaces';
 import { buscable, type Filtro, filtrar, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
 import { abrirCancion, avisar, enlace, hacer, ir, ponerCola, useAjuste, useAncho } from '../navegar';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
-import { cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
+import { Categorias, LetraColor } from './Categorias';
+import { Escalera } from './Escalera';
+import { Hoja } from './Hoja';
+import { Caras } from './Gente';
+import { Cabecera, cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
 
 /** Se queda como estaba al volver de una canción. */
 let filtroVivo: Filtro = SIN_FILTRO;
 let scrollVivo = 0;
+let miradaViva = '';
 
 const DIRECTOS: Record<string, Partial<Filtro>> = { revisar: { estado: 'revisar' }, acordes: { estado: 'acordes' }, cambios: { solo: 'cambios' }, 'sin-video': { medio: 'sin-video' }, 'sin-audio': { medio: 'sin-audio' } };
 
@@ -57,17 +64,18 @@ function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
   );
 }
 
-const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, marcar, abrir, coger }: {
-  f: Fila; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean;
-  marcar: (p: string, rango: boolean) => void; abrir: (p: string) => void; coger: (e: React.PointerEvent, f: Fila) => void;
+const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, con, mirar, marcar, abrir, coger }: {
+  f: Fila; suelta: boolean; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean; con: Persona[];
+  mirar: (p: string) => void; marcar: (p: string, rango: boolean) => void; abrir: (p: string) => void; coger: (e: React.PointerEvent, f: Fila) => void;
 }) {
   const sub = f.categoria.subs.find((s) => s.slug === f.sub);
   const n = f.medios;
   const enlaces = (n.video ? 1 : 0) + n.youtube + n.audio + n.spotify + n.drive + n.otro;
   return (
-    <li className={['cancion', marcada && 'marcada-c', llevada && 'llevada', linea && `cae-${linea}`].filter(Boolean).join(' ')} data-path={f.path}>
+    <li className={['cancion', marcada && 'marcada-c', llevada && 'llevada', mirada && 'mirada', linea && `cae-${linea}`].filter(Boolean).join(' ')} data-path={f.path} onPointerEnter={(e) => { if (e.pointerType === 'mouse') mirar(f.path); }}>
       <label className="marca"><input type="checkbox" checked={marcada} aria-label={`Elegir ${f.titulo}`} onChange={(e) => marcar(f.path, (e.nativeEvent as MouseEvent).shiftKey)} /></label>
       <span className="agarre" onPointerDown={ordenable ? (e) => coger(e, f) : undefined} aria-hidden style={ordenable ? undefined : { visibility: 'hidden' }}><GripVertical size={16} /></span>
+      {suelta && <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
       <Numero valor={f.numero} etiqueta={`Número de ${f.titulo}`} poner={(k) => hacer(numerar(almacen.cat, f.path, k))} />
       <a className="abre" href={enlace('cancion', f.path.replace(/^songs\//, ''))} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrir(f.path); }}>
         <span className="tit">{f.titulo}{f.autor && <small>{f.autor}</small>}</span>
@@ -76,13 +84,14 @@ const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, toca
         <span className="cosas">
           {sub && <span className="tipo"><i className="punto-tipo" style={{ background: sub.color }} />{sub.corto || sub.titulo}</span>}
           {f.categoria.clave !== NAVIDAD && f.tambien.some((t) => t.categoria === NAVIDAD) && <span className="tipo">También en Navidad</span>}
-          {f.tags.slice(0, 3).map((t) => <span key={t} className="tag">{tags.get(t)?.label ?? t}</span>)}
-          {f.tags.length > 3 && <span className="tag" title={f.tags.slice(3).map((t) => tags.get(t)?.label ?? t).join(', ')}>+{f.tags.length - 3}</span>}
+          {f.tags.slice(0, caben).map((t) => <span key={t} className="tag">{tags.get(t)?.label ?? t}</span>)}
+          {caben > 0 && f.tags.length > caben && <span className="tag" title={f.tags.slice(caben).map((t) => tags.get(t)?.label ?? t).join(', ')}>+{f.tags.length - caben}</span>}
         </span>
       )}
       {!estrecho && <EnlaceRapido f={f} boton={<span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}{!enlaces && <Plus size={15} className="mas" />}</span>} />}
       <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>
       <MenuEstado filas={[f]} clase={`estado-fila${f.estado ? '' : ' lista'}`} boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} />{!estrecho && <span>{ESTADOS[f.estado]}</span>}</>} />
+      <Caras gente={con} />
       {tocada && <span className="tocada" title="Con cambios sin publicar" />}
     </li>
   );
@@ -94,24 +103,36 @@ function Hueco({ letra, n, hasta }: { letra: string; n: number; hasta: number })
     <li className="hueco-num" data-hueco={n} data-letra={letra}>
       <span className="numero">{hasta > n ? `${n}–${hasta}` : n}</span>
       <span className="tit">{de ? `Guardado para «${de}»` : hasta > n ? 'Libres' : 'Libre'}</span>
-      {de ? <a className="boton" href={enlace(letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'navidad' : 'traer', letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'fuentes' : 'word')}>Traerla</a>
+      {de ? <a className="boton" href={enlace('traer', letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'navidad' : 'word')}>Traerla</a>
         : <button type="button" onClick={() => hacer(cerrarHueco(almacen.cat, letra, n, hasta))}>Cerrar</button>}
     </li>
   );
 }
 
+const NADIE: Persona[] = [];
+
 export function Catalogo({ filtro: pedido }: { filtro: string }) {
   const a = useAlmacen();
   const { cat } = a;
   const { fuentes, cotejo } = useFuentes();
+  const { gente } = useCompaneros();
+  const acompanadas = useMemo(() => {
+    const m = new Map<string, Persona[]>();
+    for (const g of gente) for (const p of new Set([g.sitio, ...g.toca])) if (p) m.set(p, [...(m.get(p) ?? []), g]);
+    return m;
+  }, [gente]);
   const ancho = useAncho();
   const estrecho = ancho < 900;
+  const conColumna = ancho >= 1080;
+  const conHoja = ancho >= 1240;
   const [notacion] = useAjuste<Notacion>('notacion', 'ES');
   const [f, setF] = useState<Filtro>(filtroVivo);
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const ultimaMarca = useRef('');
   const [soltar, setSoltar] = useState<Soltar | null>(null);
   const caja = useRef<HTMLDivElement>(null);
+  const columna = useRef<HTMLDivElement>(null);
+  const [mirada, setMirada] = useState(miradaViva);
   const cambia = (x: Partial<Filtro>) => {
     filtroVivo = { ...f, ...x };
     setF(filtroVivo);
@@ -166,7 +187,49 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
       return s;
     });
   }, []);
-  const abrir = useCallback((p: string) => abrirCancion(p, refSalen.current.map((y) => y.path)), []);
+  const abrir = useCallback((p: string) => {
+    miradaViva = p;
+    abrirCancion(p, refSalen.current.map((y) => y.path));
+  }, []);
+
+  // ── Mirar sin abrir: al pasar el ratón por encima, o con las flechas ──
+  const espera = useRef(0);
+  const quietoDesde = useRef(0);
+  const mirar = useCallback((p: string) => {
+    clearTimeout(espera.current);
+    // Al moverse con las flechas la lista corre por debajo del ratón, y eso no es mirar.
+    if (performance.now() - quietoDesde.current < 400) return;
+    espera.current = window.setTimeout(() => setMirada((miradaViva = p)), 130);
+  }, []);
+  const enMira = salen.find((y) => y.path === mirada) ?? salen[0];
+  const mueveMirada = (d: number) => {
+    const i = enMira ? salen.indexOf(enMira) : -1;
+    const y = salen[Math.max(0, Math.min(salen.length - 1, i + d))];
+    if (!y) return;
+    clearTimeout(espera.current);
+    quietoDesde.current = performance.now();
+    setMirada((miradaViva = y.path));
+    caja.current?.querySelector(`[data-path="${CSS.escape(y.path)}"]`)?.scrollIntoView({ block: 'nearest' });
+  };
+  const tecla = useRef<(e: KeyboardEvent) => void>(() => {});
+  tecla.current = (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !conHoja) return;
+    const t = e.target as Element;
+    const enBusca = t.matches?.('.barra input[type=search]');
+    if (!enBusca && t.closest?.('input:not([type=checkbox]),textarea,select,dialog,[popover]')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      mueveMirada(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter' && enMira && (enBusca || t === document.body)) {
+      e.preventDefault();
+      abrir(enMira.path);
+    } else if (e.key === 'x' && !enBusca && enMira) marcar(enMira.path, false);
+  };
+  useEffect(() => {
+    const f2 = (e: KeyboardEvent) => tecla.current(e);
+    window.addEventListener('keydown', f2);
+    return () => { window.removeEventListener('keydown', f2); clearTimeout(espera.current); };
+  }, []);
 
   // ── Arrastrar para ordenar ──
   const refSoltar = useRef<Soltar | null>(null);
@@ -176,6 +239,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
     const c = caja.current;
     if (!c) return;
     let y = e.clientY;
+    let px = e.clientX;
     let cuadro = 0;
     const mira = () => {
       const m = c.getBoundingClientRect();
@@ -189,15 +253,18 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
         const r = li.getBoundingClientRect();
         s = { ...s, fila: li.dataset.path ?? null, lado: y < r.top + r.height / 2 ? 'antes' : 'despues' };
       } else if (cab?.dataset.hueco) s.fila = `hueco:${cab.dataset.letra}:${cab.dataset.hueco}`;
+      // Encima de una categoría de la columna, va a esa.
+      const vidrio = columna.current?.contains(document.elementFromPoint(px, y)) ? document.elementFromPoint(px, y)?.closest<HTMLElement>('[data-letra]') : null;
+      if (vidrio) s = { path: fila.path, y, fila: null, lado: 'antes', letra: vidrio.dataset.letra ?? null };
       const antes = refSoltar.current;
       if (antes?.fila !== s.fila || antes?.lado !== s.lado || antes?.letra !== s.letra || antes?.y !== s.y) setSoltar((refSoltar.current = s));
       cuadro = requestAnimationFrame(mira);
     };
     cuadro = requestAnimationFrame(mira);
-    const mover = (ev: PointerEvent) => { y = ev.clientY; };
+    const mover = (ev: PointerEvent) => { y = ev.clientY; px = ev.clientX; };
     const fin = (ev: Event) => {
       cancelAnimationFrame(cuadro);
-      for (const [t, h] of [['pointermove', mover], ['pointerup', fin], ['pointercancel', fin], ['keydown', tecla]] as const) window.removeEventListener(t, h as EventListener);
+      for (const [t, h] of [['pointermove', mover], ['pointerup', fin], ['pointercancel', fin], ['keydown', escape]] as const) window.removeEventListener(t, h as EventListener);
       const s = refSoltar.current;
       setSoltar((refSoltar.current = null));
       if (ev.type !== 'pointerup' || !s) return;
@@ -223,29 +290,42 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
         if (n !== fila.numero && n > 0) hacer(colocar(almacen.cat, fila.path, n));
       }
     };
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') fin(ev); };
+    const escape = (ev: KeyboardEvent) => { if (ev.key === 'Escape') fin(ev); };
     window.addEventListener('pointermove', mover);
     window.addEventListener('pointerup', fin);
     window.addEventListener('pointercancel', fin);
-    window.addEventListener('keydown', tecla);
+    window.addEventListener('keydown', escape);
   }, []);
 
   const elegidas = [...marcadas].flatMap((p) => cat.porPath.get(p) ?? []);
   const nEstado = useMemo(() => ({ revisar: cat.filas.filter((y) => y.estado === 'revisar').length, acordes: cat.filas.filter((y) => y.estado === 'acordes').length }), [cat]);
+  // Lo que hay en cada categoría con lo demás que esté filtrado.
+  const porCategoria = useMemo(() => {
+    const m = new Map<string, number>();
+    const sin = x.letra ? filtrar(cat, { ...x, letra: '' }, { alias: new Map(todas.flatMap((e) => e.alias.map((s) => [s, e.slug] as const))), cambios, mano: (y) => !enWord.has(y.path) }) : salen;
+    for (const y of sin) m.set(y.letra, (m.get(y.letra) ?? 0) + 1);
+    return m;
+  }, [cat, x, todas, cambios, enWord, salen]);
+  const elegirLetra = useCallback((letra: string) => {
+    filtroVivo = { ...filtroVivo, letra };
+    setF(filtroVivo);
+    scrollVivo = 0;
+    caja.current?.scrollTo(0, 0);
+  }, []);
   const pildora = (n: string, puesta: boolean, x2: Partial<Filtro>, quita: Partial<Filtro>) => <button type="button" className="pildora" aria-pressed={puesta} onClick={() => cambia(puesta ? quita : x2)}>{n}</button>;
   const masFiltros = [f.medio, f.tag, f.solo === 'mano', f.orden !== 'numero'].filter(Boolean).length;
 
   return (
     <div className="pagina" onKeyDown={(e) => { if (e.key === 'Escape' && marcadas.size) setMarcadas(new Set()); }}>
-      <header className="barra">
+      <Cabecera seccion="canciones">
         <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={f.busca} onChange={(e) => cambia({ busca: e.target.value })} placeholder="Título, autor o un trozo de letra" aria-label="Buscar canción"
-          onKeyDown={(e) => { if (e.key === 'Enter' && salen[0]) abrir(salen[0].path); }} /></label>
-        <select aria-label="Categoría" value={f.letra} onChange={(e) => cambia({ letra: e.target.value })}>
+          onKeyDown={(e) => { if (e.key === 'Enter' && salen[0] && !conHoja) abrir(salen[0].path); }} /></label>
+        {!conColumna && <select aria-label="Categoría" value={f.letra} onChange={(e) => cambia({ letra: e.target.value })}>
           <option value="">Todas las categorías</option>
           {cat.categorias.map((c) => <option key={c.letra} value={c.letra}>{c.letra}. {c.nombre} ({cat.de(c.letra).length})</option>)}
-        </select>
-        <a className="boton principal" href={enlace('traer')} onClick={(e) => { if (f.letra) { e.preventDefault(); ir('traer', `en-${f.letra}`); } }}><Plus size={18} /><span>Añadir</span></a>
-      </header>
+        </select>}
+        <a className="boton principal" aria-label="Añadir canciones" href={enlace('traer')} onClick={(e) => { if (f.letra) { e.preventDefault(); ir('traer', `en-${f.letra}`); } }}><Plus size={18} /><span>Añadir</span></a>
+      </Cabecera>
       <div className="filtros">
         {nEstado.revisar > 0 && pildora(`Por revisar ${nEstado.revisar}`, f.estado === 'revisar', { estado: 'revisar' }, { estado: '' })}
         {nEstado.acordes > 0 && pildora(`Revisar acordes ${nEstado.acordes}`, f.estado === 'acordes', { estado: 'acordes' }, { estado: '' })}
@@ -274,17 +354,20 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
         <span className="cuenta">{cuantas(salen.length)}</span>
       </div>
 
-      <div className="rollo" ref={caja} onScroll={(e) => { scrollVivo = e.currentTarget.scrollTop; }}>
+      <div className="tres">
+      {conColumna && <div className="tres-cat" ref={columna}><Categorias cat={cat} elegida={f.letra} cuantas={porCategoria} recibe={soltar && !soltar.fila && columna.current ? soltar.letra : null} elegir={elegirLetra} /></div>}
+      <div className={marcadas.size ? 'rollo eligiendo' : 'rollo'} ref={caja} onScroll={(e) => { scrollVivo = e.currentTarget.scrollTop; }}>
         {!salen.length && hayFiltro(f) && <Vacio titulo="No hay ninguna así">{f.busca && <a className="boton principal" href={enlace('traer')}>Añadirla</a>}</Vacio>}
         {grupos.map(({ c, filas }) => {
           let espera = 1;
           const nums = c && usados(cat, c.letra);
           return (
-            <section key={c?.letra ?? 'todas'} className="grupo-cat">
+            <section key={c?.letra ?? 'todas'} className={c ? 'grupo-cat tinte' : 'grupo-cat'} style={c ? tinteCategoria(cat, c.letra) : undefined}>
               {c && (
                 <header data-letra={c.letra} className={soltar && soltar.letra === c.letra && !soltar.fila ? 'recibe' : ''}>
-                  <h2>{c.letra}. {c.nombre}</h2><span className="tenue">{filas.length}</span>
+                  <LetraColor letra={c.letra} grande /><h2>{c.nombre}</h2><span className="tenue">{filas.length}</span>
                   <span className="hueco-flex" />
+                  {!hayFiltro({ ...f, letra: '' }) && <Escalera hechas={filas.filter((y) => !y.estado).length} total={filas.length} />}
                   <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<ListTree size={18} />}>
                     {(cerrar) => (
                       <>
@@ -311,13 +394,20 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                     espera = y.numero + 1;
                   }
                   const cae = soltar?.fila === y.path && soltar.path !== y.path ? soltar.lado : null;
-                  return [...huecos, <FilaCancion key={y.path} f={y} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
-                    estrecho={estrecho} marcar={marcar} abrir={abrir} coger={coger} />];
+                  return [...huecos, <FilaCancion key={y.path} f={y} suelta={!c} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
+                    estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} mirada={conHoja && y === enMira} con={acompanadas.get(almacen.movidas.get(y.path) ?? y.path) ?? NADIE} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
                 })}
               </ul>
             </section>
           );
         })}
+      </div>
+      {conHoja && enMira && (
+        <aside className="mirar" aria-label={`Hoja de ${enMira.titulo}`} onPointerEnter={() => clearTimeout(espera.current)}>
+          <Hoja texto={enMira.texto} />
+          <footer><LetraColor letra={enMira.letra} /><span className="tit">{enMira.titulo}<small>{enMira.categoria.nombre}{enMira.numero !== null && `, ${enMira.numero}`}</small></span><button type="button" className="principal" title="También con Intro, o con un clic en la canción" onClick={() => abrir(enMira.path)}><Pencil size={17} />Editar</button></footer>
+        </aside>
+      )}
       </div>
       {soltar && <div className="fantasma-fila" style={{ top: soltar.y }}>{cat.porPath.get(soltar.path)?.titulo}</div>}
 

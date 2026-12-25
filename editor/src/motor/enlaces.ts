@@ -29,6 +29,14 @@ export function adivinar(texto: string): Enlace | null {
   return { tipo, nombre, url };
 }
 
+/** Lo que se puede frenar y repetir mientras se corrigen los acordes. Drive y Spotify no dejan mandar sobre ellos. */
+export function escuchable(e: Enlace): { tipo: 'youtube'; id: string; desde: number } | { tipo: 'audio'; url: string } | null {
+  const y = youtube(e.url);
+  if (y) return { tipo: 'youtube', id: y, desde: Number(/[?&](?:t|start)=(\d+)/.exec(e.url)?.[1] ?? 0) };
+  const i = incrustar(e);
+  return i?.tipo === 'audio' ? { tipo: 'audio', url: i.url } : null;
+}
+
 /** Lo que se puede oír o ver aquí mismo, o null si solo se puede abrir. */
 export function incrustar(e: Enlace): { tipo: 'marco' | 'audio'; url: string } | null {
   const y = youtube(e.url);

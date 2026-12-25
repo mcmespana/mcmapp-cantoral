@@ -7,10 +7,12 @@ Hay dos clases de usuario:
   - Los del servidor, de CANTORAL_ADMIN_USERS («user1:pass1,user2:pass2»). Son
     administradores y no se tocan desde la web. También valen por Basic auth.
   - Los que se dan de alta en Ajustes, en `.usuarios.json` (fuera de git, solo
-    con la huella de la contraseña). Rol `admin` (todo) o `editor` (todo menos
-    los usuarios y las claves).
+    con la huella de la contraseña) o en la base de datos. Rol `admin` (todo),
+    `editor` (todo menos los usuarios y las claves) o `colaborador` (propone
+    cambios, y los publica otro; lo que no puede lo corta `editor_api`).
 
-Sin ninguno de los dos no se pide nada: es el uso en local. La sesión es una
+Sin ninguno de los dos no se pide nada: es el uso en local. Con base de datos se
+pide siempre, porque está en internet. La sesión es una
 cookie firmada que lleva la versión del usuario: al cambiar su contraseña o
 quitarle el acceso, las sesiones abiertas dejan de valer.
 
@@ -30,7 +32,6 @@ con una invitación: nadie se da de alta solo.
 from __future__ import annotations
 
 import base64
-import fcntl
 import hashlib
 import json
 import os
@@ -50,6 +51,8 @@ from flask import Flask, Response, abort, g, jsonify, redirect, request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import base
+
 ARCHIVO = Path(os.environ.get("CANTORAL_USUARIOS") or Path(__file__).resolve().parent / ".usuarios.json")
 COOKIE = "cantoral"
 COOKIE_GOOGLE = "cantoral_google"
@@ -57,7 +60,7 @@ COOKIE_FUERA = "cantoral_fuera"  # ha salido: no vale la Basic auth que recuerde
 DIAS = 86400
 SESION = 60 * DIAS
 INVITACION = 7 * DIAS
-ROLES = ("admin", "editor")
+ROLES = ("admin", "editor", "colaborador")
 CLAVE_MIN = 8
 CLAVE_MAX = 200
 USUARIO_RX = re.compile(r"^[a-z0-9][a-z0-9._-]{1,39}$")
@@ -68,7 +71,8 @@ GOOGLE_ID_RX = re.compile(r"^[\w.-]+\.apps\.googleusercontent\.com$")
 # lo que hace falta para entrar.
 PUBLICAS = {"/api/health", "/mcm-sheet.js", "/favicon.ico", "/nuevo"}
 SIN_SESION = {"/api/acceso", "/api/acceso/entrar", "/api/acceso/salir", "/api/acceso/invitacion",
-              "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta"}
+              "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta",
+              "/api/editor/puente"}  # el puente mira él quién llama
 
 # Una huella cualquiera, para que un usuario que no existe tarde lo mismo.
 _HUELLA_FALSA = generate_password_hash(secrets.token_hex(16))
@@ -76,35 +80,18 @@ _HUELLA_FALSA = generate_password_hash(secrets.token_hex(16))
 
 # ─────────── El archivo ─────────── #
 
-_cache: Dict[str, object] = {"marca": None, "datos": None}
 _hilo = threading.Lock()
-
-
-def _leer() -> dict:
-    try:
-        s = ARCHIVO.stat()
-    except OSError:
-        return {}
-    marca = (str(ARCHIVO), s.st_mtime_ns, s.st_size, s.st_ino)
-    if _cache["marca"] != marca:
-        # Si está roto, que falle: tomarlo por vacío abriría la puerta a cualquiera.
-        _cache.update(datos=json.loads(ARCHIVO.read_text(encoding="utf-8")), marca=marca)
-    return _cache["datos"]  # type: ignore[return-value]
+_doc = base.Documento("usuarios", lambda: ARCHIVO)
+_leer = _doc.leer
 
 
 @contextmanager
 def _cambiar():
     """Los datos para modificarlos, y se guardan al salir. Vale entre procesos."""
-    with _hilo, open(ARCHIVO.with_name(ARCHIVO.name + ".lock"), "w") as cerrojo:
-        fcntl.flock(cerrojo, fcntl.LOCK_EX)
-        datos = json.loads(json.dumps(_leer()))
+    with _doc.cambiar() as datos:
         datos.setdefault("secreto", secrets.token_urlsafe(48))
         datos.setdefault("usuarios", {})
         yield datos
-        tmp = ARCHIVO.with_name(ARCHIVO.name + ".tmp")
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-            json.dump(datos, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, ARCHIVO)
 
 
 def _usuarios() -> Dict[str, dict]:
@@ -256,8 +243,13 @@ def _usuario_de(nombre: str) -> str:
 # ─────────── Google ─────────── #
 
 def _google() -> Optional[dict]:
+    """Lo puesto en Ajustes o, si no, GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET."""
     c = _leer().get("google") or {}
-    return c if c.get("id") and c.get("secreto") and c.get("url") else None
+    if c.get("id") and c.get("secreto") and c.get("url"):
+        return c
+    gid, secreto = ((os.environ.get(k) or "").strip() for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
+    # La dirección es la de esta petición: Google solo vuelve a las que tiene apuntadas.
+    return {"id": gid, "secreto": secreto, "url": f"{'https' if _https() else 'http'}://{request.host}"} if gid and secreto else None
 
 
 def _pide_google(datos: Dict[str, str]) -> dict:
@@ -288,7 +280,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         return srv._ADMIN_USERS
 
     def abierto() -> bool:
-        return os.environ.get("CANTORAL_PRUEBA") == "1" or not (servidor() or _usuarios())
+        return os.environ.get("CANTORAL_PRUEBA") == "1" or not (base.hay() or servidor() or _usuarios())
 
     @app.before_request
     def puerta():
@@ -472,7 +464,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
     # ── El gestor ──
 
     def queda_admin(usuarios: Dict[str, dict]) -> None:
-        if servidor() or not usuarios:
+        if servidor() or (not usuarios and not base.hay()):
             return
         if not any(u["rol"] == "admin" and u.get("activo", True) and u.get("clave") for u in usuarios.values()):
             abort(409, "Tiene que quedar al menos un administrador con contraseña.")

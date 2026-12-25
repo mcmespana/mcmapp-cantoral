@@ -5,7 +5,7 @@ import { almacen, useAlmacen } from '../almacen';
 import { borrarEtiqueta, cambiarEtiqueta, type Etiqueta, etiquetar, etiquetas, fundirEtiquetas, renombrarEtiqueta } from '../motor/catalogo';
 import { llano, slug } from '../motor/titulos';
 import { abrirCancion, avisar, enlace, hacer, ir, useAncho } from '../navegar';
-import { cuantas, Menu, Opcion, Vacio } from './piezas';
+import { Cabecera, cuantas, Menu, Opcion, Vacio } from './piezas';
 
 export function Etiquetas({ elegida }: { elegida: string }) {
   const { cat } = useAlmacen();
@@ -16,16 +16,17 @@ export function Etiquetas({ elegida }: { elegida: string }) {
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const k = llano(q.trim());
   const salen = todas.filter((e) => (!k || llano([e.label, e.slug, ...e.alias].join(' ')).includes(k)) && (solo !== 'destacadas' || e.destacada) && (solo !== 'sueltas' || e.canciones.length < 2));
-  const e = todas.find((x) => x.slug === elegida || x.alias.includes(elegida));
+  // Con sitio para las dos partes, siempre hay una abierta.
+  const e = todas.find((x) => x.slug === elegida || x.alias.includes(elegida)) ?? (estrecho || elegida ? undefined : salen[0]);
   const nueva = slug(q);
   const elegidas = todas.filter((x) => marcadas.has(x.slug));
   const sueltas = todas.filter((x) => x.canciones.length < 2).length;
   return (
     <div className="pagina">
-      <header className="barra"><h1>Etiquetas</h1>
+      <Cabecera seccion="etiquetas">
         <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder="Buscar o crear" aria-label="Buscar o crear una etiqueta" onChange={(x) => setQ(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && salen[0]) ir('etiquetas', salen[0].slug); }} /></label>
         {nueva && !todas.some((x) => x.slug === nueva || x.alias.includes(nueva)) && <button type="button" className="principal" onClick={() => { hacer(cambiarEtiqueta(almacen.cat, nueva, { label: q.trim() })); setQ(''); ir('etiquetas', nueva); }}><Plus size={18} />Crear «{q.trim()}»</button>}
-      </header>
+      </Cabecera>
       <div className="filtros">
         <button type="button" className="pildora" aria-pressed={solo === 'destacadas'} onClick={() => setSolo(solo === 'destacadas' ? '' : 'destacadas')}>Destacadas {todas.filter((x) => x.destacada).length}</button>
         {sueltas > 0 && <button type="button" className="pildora" aria-pressed={solo === 'sueltas'} onClick={() => setSolo(solo === 'sueltas' ? '' : 'sueltas')}>Con una o ninguna {sueltas}</button>}

@@ -1,0 +1,44 @@
+/* La portada es siempre de día, con el tema claro o el oscuro. */
+.portada {
+  --p-fondo: #fff; --p-tinta: #1f1c2b; --p-suave: #4d4a5c; --p-campo: #f5f4f6; --p-raya: transparent; --p-foco: #c8175d; --p-boton: #c8175d; --p-sobre: #fff; --p-mal: #c42a1c;
+  color-scheme: light; position: fixed; inset: 0; z-index: 5; overflow: hidden auto; background: var(--p-fondo); color: var(--p-tinta); 
+}
+
+.pf { position: relative; width: min(360px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; transition: opacity .3s ease-out, transform .3s ease-out; }
+.pf h1 { font: 400 clamp(52px, 6.6vw, 104px)/.92 'Bagel Fat One', sans-serif; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 10px; }
+.pf label { display: grid; gap: 6px; font-size: 15px; color: var(--p-suave); }
+.pf input { height: 54px; padding: 0 22px; border: 0; border-radius: 27px; background: var(--p-campo); color: var(--p-tinta); font-size: 17px; box-shadow: inset 0 0 0 1px var(--p-raya); transition: box-shadow .15s ease-out; }
+.pf input[hidden] { display: none; }
+.pf input:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--p-foco); }
+.pf input:-webkit-autofill { -webkit-text-fill-color: var(--p-tinta); caret-color: var(--p-tinta); transition: background-color 99999s; }
+.pf-clave { position: relative; }
+.pf-clave input { padding-right: 54px; }
+.pf .pf-clave button { position: absolute; right: 5px; bottom: 5px; width: 44px; height: 44px; min-height: 0; padding: 0; justify-content: center; border-radius: 22px; color: var(--p-suave); background: none; box-shadow: none; }
+.pf .pf-entra { height: 54px; margin-top: 4px; justify-content: center; border-radius: 27px; background: var(--p-boton); color: var(--p-sobre); font-size: 17px; font-weight: 600; transition: transform .15s ease-out, filter .15s ease-out; }
+.pf a { display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 27px; color: inherit; text-decoration: none; box-shadow: inset 0 0 0 1px var(--p-raya); background: var(--p-campo); }
+.pf :is(button, a):focus-visible { outline: 2px solid var(--p-foco); outline-offset: 2px; }
+.pf p { font-size: 15px; } .pf p:empty { display: none; }
+.pf [role='alert'] { padding: 10px 14px; border-radius: 12px; background: var(--p-mal); color: var(--p-sobre); }
+.pf-nota { color: var(--p-suave); }
+.pf[data-va='mal'] { animation: pf-no .35s ease-out; }
+.pf[data-va='bien'] { opacity: 0; transform: translateY(-8px); }
+@keyframes pf-no { 25% { transform: translateX(-7px); } 60% { transform: translateX(5px); } 85% { transform: translateX(-2px); } }
+@media (hover: hover) { .portada .pf-entra:hover:not(:disabled) { background: var(--p-boton); filter: brightness(1.07); } .portada .pf-clave button:hover { color: var(--p-tinta); background: none; } }
+
+.portada .pf { position: absolute; left: clamp(40px, 8vw, 150px); top: 50%; translate: 0 -50%; }
+.portada .pf h1 { width: min(40vw, 600px); font-weight: 400; margin-bottom: 26px; }
+
+/* El xilófono: el único derroche de color de toda la casa */
+.xilofono { position: fixed; inset: 0 -30px 0 auto; width: 58vw; display: flex; gap: 1.1vw; align-items: center; transform: rotate(-7deg) scale(1.06); transform-origin: 70% 50%; padding-right: 3vw; }
+.xilofono b { flex: 1; height: calc(98vh - var(--k) * 7.2vh); border-radius: 26px; background: var(--c); color: var(--ct); position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 2.4vh 0; font: 400 clamp(20px, 2.7vw, 46px)/1 'Bagel Fat One', sans-serif; user-select: none; -webkit-user-select: none; cursor: pointer; transition: transform .5s cubic-bezier(.5, 0, .9, .4) calc(var(--k) * 28ms); box-shadow: inset 0 3px 0 rgb(255 255 255 / .45), inset 0 -5px 0 rgb(28 26 43 / .16), inset 9px 0 12px -9px rgb(255 255 255 / .6), inset -9px 0 12px -8px rgb(28 26 43 / .22), 0 26px 24px -14px rgb(28 26 43 / .38); }
+.xilofono u { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fff, #c9cede 45%, #81869c); box-shadow: 0 2px 4px rgb(28 26 43 / .45); }
+.xilofono .liston { position: absolute; left: -2vw; right: 0; height: 34px; background: linear-gradient(#f0cf9d, #dfae71 60%, #c99357); border-radius: 17px; z-index: -1; box-shadow: 0 14px 18px -8px rgb(28 26 43 / .3); transition: opacity .3s ease-out; } .l1 { top: 26%; transform: rotate(4deg); } .l2 { bottom: 26%; transform: rotate(-4deg); }
+.portada[data-va='bien'] .xilofono b { transform: translateY(-125vh); } .portada[data-va='bien'] .liston { opacity: 0; }
+
+@media (max-width: 819px) {
+  .portada { padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); display: flex; flex-direction: column; }
+  .portada .pf { position: relative; inset: auto; translate: none; width: min(380px, 100%); margin: auto auto 0; }
+  .portada .pf { padding-top: 42dvh; }
+  .xilofono { position: absolute; inset: -7dvh -20px auto -10px; width: auto; height: 46dvh; gap: 8px; padding: 0; } .xilofono b { height: calc(100% - var(--k) * 6%); border-radius: 16px; padding: 14px 0; } .xilofono u { width: 13px; height: 13px; } .xilofono .liston { height: 20px; } .portada .pf h1 { width: auto; margin-bottom: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .portada, .portada * { transition: none !important; animation: none !important; } }

@@ -6,6 +6,7 @@ on:
     paths:
       - 'songs/**'
       - '!songs/songs-v*.json'
+  workflow_dispatch:
 
 jobs:
   build:

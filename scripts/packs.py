@@ -302,6 +302,7 @@ def delete(slug: str) -> None:
 #     {"villancicos-solidarios": {
 #         "title": "Villancicos Solidarios",
 #         "choir": {"name": "Coro Consolación Castellón"},
+#         "color": "#dc2b23", "category": "navidad",
 #         "editions": {"2025": {"place": "Edificio Hucha"},
 #                      "2026": {"date": "2026-12-19"}}}}
 
@@ -327,6 +328,13 @@ def normalize_events(data: dict) -> dict:
         choir = parse_choir(ev.get("choir"))
         if choir:
             item["choir"] = choir
+        # Solo para el editor: con qué color se reconoce y de qué categoría salen
+        # sus canciones («» = de todo el cantoral). No van en lo publicado.
+        color = _clean(ev.get("color")).lower()
+        if re.fullmatch(r"#[0-9a-f]{6}", color):
+            item["color"] = color
+        if isinstance(ev.get("category"), str) and re.fullmatch(r"[a-z0-9-]*", ev["category"]):
+            item["category"] = ev["category"]
         editions: Dict[str, dict] = {}
         raw_eds = ev.get("editions") or {}
         if not isinstance(raw_eds, dict):

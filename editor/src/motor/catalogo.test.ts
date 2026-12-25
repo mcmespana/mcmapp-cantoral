@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { almacen } from '../almacen';
 import {
   borrarEtiqueta, colocar, compactar, crear, etiquetar, etiquetas, fundirEtiquetas, leerCatalogo, type Lote, moverACategoria, numerar, numeroFinal,
@@ -137,7 +137,54 @@ describe('cambios de ficheros', () => {
     almacen.escribir(`${A}02.dos.cho`, cancion('Dos y medio'));
     almacen.escribir(`${A}05.cinco.cho`, cancion('Cinco y medio'));
     almacen.cargar({ ...mini(), [`${A}02.dos.cho`]: cancion('Dos del servidor'), [`${A}05.cinco.cho`]: cancion('Cinco y medio') });
-    expect(almacen.pendientes().map((p) => [p.tipo, p.choque, p.path.slice(A.length)])).toEqual([['cambiada', true, '02.dos.cho'], ['movida', false, '09.uno.cho']]);
+    expect(almacen.pendientes().map((p) => [p.tipo, !!p.choque, p.path.slice(A.length)])).toEqual([['cambiada', true, '02.dos.cho'], ['movida', false, '09.uno.cho']]);
+  });
+
+  it('decidir un choque, y lo abierto sigue a la que otra persona mueve', () => {
+    const mueve: [string, string][] = [];
+    almacen.alMover = (m) => mueve.push(...m);
+    almacen.escribir(`${A}02.dos.cho`, cancion('Dos mía'));
+    const { [`${A}01.uno.cho`]: uno, ...resto } = mini();
+    almacen.cargar({ ...resto, [`${A}07.uno.cho`]: uno, [`${A}02.dos.cho`]: cancion('Dos suya') });
+    almacen.alMover = () => {};
+    expect(mueve).toEqual([[`${A}01.uno.cho`, `${A}07.uno.cho`]]);
+    almacen.decidir(`${A}02.dos.cho`, 0, 'suyo');
+    expect(almacen.pendientes()).toEqual([]);
+  });
+
+  it('aceptar una propuesta la junta con lo mío, y se deshace entera', () => {
+    const [p1, p2] = [`${A}01.uno.cho`, `${A}02.dos.cho`];
+    const [uno, dos] = [almacen.leer(p1) as string, almacen.leer(p2) as string];
+    haz(numerar(almacen.cat, p1, 9));
+    almacen.escribir(`${A}09.uno.cho`, `${uno}\nmía\n`);
+    const n = almacen.incorporar('p1', 'De Leo', [
+      { path: p1, antes: uno, despues: uno.replace('{title: Uno}', '{title: Uno de Leo}') },
+      { path: `${A}08.dos.cho`, de: p2, antes: dos, despues: dos },
+      { path: `${A}06.nueva.cho`, antes: null, despues: cancion('Nueva') },
+    ]);
+    expect(n).toBe(0);
+    expect(almacen.leer(`${A}09.uno.cho`)).toBe(`${uno.replace('{title: Uno}', '{title: Uno de Leo}')}\nmía\n`);
+    expect(almacen.pendientes().map((p) => [p.tipo, p.path.slice(A.length)])).toEqual([['nueva', '06.nueva.cho'], ['movida', '08.dos.cho'], ['movida', '09.uno.cho']]);
+    expect([...almacen.propuestas]).toEqual(['p1']);
+    almacen.deshacer();
+    expect(almacen.pendientes().map((p) => p.path.slice(A.length))).toEqual(['09.uno.cho']);
+    expect(almacen.propuestas.size).toBe(0);
+  });
+
+  it('publicar junta lo que otra persona ha publicado y vuelve a probar', async () => {
+    const [p1, p2] = [`${A}01.uno.cho`, `${A}02.dos.cho`];
+    const uno = almacen.leer(p1) as string;
+    almacen.escribir(p1, `${uno}\nmía\n`);
+    const suyo: Record<string, string> = { ...mini(), [p1]: uno.replace('Uno', 'Uno suyo'), [p2]: cancion('Dos suya') };
+    const pedidos: { foto: string; cambios: unknown }[] = [];
+    vi.stubGlobal('fetch', async (_r: string, o: { body: string }) => {
+      pedidos.push(JSON.parse(o.body));
+      return pedidos.length === 1 ? Response.json({ error: 'x', foto: 'f2', archivos: suyo }, { status: 409 }) : Response.json({ foto: 'f3', archivos: null, subido: true });
+    });
+    await almacen.publicar('x');
+    vi.unstubAllGlobals();
+    expect(pedidos[1]).toMatchObject({ foto: 'f2', cambios: [{ path: p1, antes: suyo[p1], texto: `${suyo[p1]}\nmía\n` }] });
+    expect([almacen.pendientes(), almacen.foto, almacen.leer(p2)]).toEqual([[], 'f3', cancion('Dos suya')]);
   });
 });
 

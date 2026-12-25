@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from 'react';
 import { ErrorServidor, pedir, recordar } from './almacen';
 
-export type Rol = 'admin' | 'editor';
+/** Quien colabora propone cambios, y los publica quien edita. */
+export type Rol = 'admin' | 'editor' | 'colaborador';
 export interface Usuario {
   id: string;
   usuario: string;
@@ -45,7 +46,7 @@ export async function mirarSesion(): Promise<void> {
     if (e.codigo === 404) return { abierto: true, prueba: false, google: false, yo: null };
     throw e;
   });
-  const pasa = r.prueba ? sessionStorage.getItem(VISTA) : r.abierto || r.yo;
+  const pasa = r.prueba ? !new URLSearchParams(location.search).has('portada') && sessionStorage.getItem(VISTA) : r.abierto || r.yo;
   pon({ ...r, estado: pasa ? 'dentro' : 'fuera' });
 }
 /** El servidor ha dicho que la sesión ya no vale. */

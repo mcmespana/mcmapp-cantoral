@@ -28,10 +28,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import threading
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
+
+import base
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 # Fuera de git (.gitignore): el commit del admin hace `git add -A`.
@@ -139,21 +140,20 @@ class ReviewError(RuntimeError):
 
 # ─────────── Ajustes ─────────── #
 
-_settings_lock = threading.Lock()
+_doc = base.Documento("ajustes", lambda: SETTINGS_PATH)  # puede llevar la clave
 
 
 def load_settings() -> Dict[str, object]:
     try:
-        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        data = _doc.leer()
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except ValueError:
         return {}
 
 
 def save_settings(changes: Dict[str, object]) -> Dict[str, object]:
     """Guarda los ajustes de IA que vengan (model, effort, auto)."""
-    with _settings_lock:
-        data = load_settings()
+    with _doc.cambiar() as data:
         if "model" in changes:
             m = str(changes["model"] or "").strip()
             if m and not m.startswith("claude-"):
@@ -172,10 +172,7 @@ def save_settings(changes: Dict[str, object]) -> Dict[str, object]:
                 raise ValueError("Eso no es una clave de Claude: empiezan por sk-ant-")
             data["ai_key"] = k  # "" = volver a la del servidor, si la hay
             _models_cache.update(at=0.0, items=None)
-        SETTINGS_PATH.touch(mode=0o600)
-        SETTINGS_PATH.chmod(0o600)  # puede llevar la clave
-        SETTINGS_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        return data
+    return data
 
 
 def model_name() -> str:

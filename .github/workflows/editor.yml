@@ -1,0 +1,43 @@
+name: Junta el editor con el repositorio
+
+# El editor de la nube guarda en su base de datos. Esto lleva lo publicado al
+# repositorio (y de ahí a las apps), y al revés. Ver docs/BASE_DE_DATOS.md.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths: ['songs/**', 'packs/**', '!songs/songs-v*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write   # para poner en marcha la publicación en las apps
+  id-token: write  # el carné con el que se identifica en el editor
+
+concurrency:
+  group: editor
+  cancel-in-progress: false
+
+jobs:
+  puente:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Ponerse de acuerdo
+        id: puente
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          python3 scripts/puente_editor.py
+      # Lo que sube un workflow no pone en marcha a los demás: hay que llamarlos.
+      - name: Publicar en las apps
+        if: steps.puente.outputs.subido == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run generate_and_upload.yml --ref main
+          gh workflow run publicar-packs.yml --ref main

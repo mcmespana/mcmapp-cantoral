@@ -1,13 +1,15 @@
-/** Lo que se toca de higos a brevas: la IA, las copias, el repositorio. */
-import { Download, RefreshCw, Trash2 } from 'lucide-react';
+/** Los ajustes, cada cosa en su sitio: `#/ajustes/<parte>`. */
+import { Archive, ArrowLeft, CloudUpload, Download, Keyboard, type LucideIcon, Mail, Palette, RefreshCw, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { almacen, pedir, useAlmacen } from '../almacen';
 import { cargarFuentes, ignoradas, useFuentes } from '../fuentes';
 import type { Notacion } from '../motor/acordes';
-import { avisar, avisarFallo, enlace, useAjuste } from '../navegar';
+import { tinte } from '../colores';
+import { avisar, avisarFallo, enlace, type Tema, useAjuste, useAncho } from '../navegar';
+import { SECCIONES } from '../secciones';
 import { archivar } from './Importar';
 import { mandaAqui, useSesion } from '../sesion';
-import { cuantas, Pestanas } from './piezas';
+import { Cabecera, cuantas, Pestanas } from './piezas';
 import { MiCuenta, Usuarios } from './Usuarios';
 
 interface Ia {
@@ -35,13 +37,88 @@ interface Git {
 const mb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', high: 'A fondo', xhigh: 'Muy a fondo', max: 'Todo lo que pueda' };
 
-export function Ajustes() {
-  const { modo, cat } = useAlmacen();
+type Parte = 'cuenta' | 'aspecto' | 'gente' | 'ia' | 'correo' | 'publicar' | 'copias' | 'atajos';
+const PARTES: Record<Parte, { nombre: string; de: string; Icono: LucideIcon }> = {
+  cuenta: { nombre: 'Tu cuenta', de: 'Contraseña y salir', Icono: UserRound },
+  aspecto: { nombre: 'Aspecto', de: 'Tema, acordes y tamaño', Icono: Palette },
+  gente: { nombre: 'Quién entra', de: 'Usuarios, permisos y Google', Icono: Users },
+  ia: { nombre: 'Inteligencia artificial', de: 'Clave de Claude y modelo', Icono: Sparkles },
+  correo: { nombre: 'Correo', de: 'La dirección del buzón', Icono: Mail },
+  publicar: { nombre: 'Publicar', de: 'Cómo llega a las apps', Icono: CloudUpload },
+  copias: { nombre: 'Copias', de: 'Descargar y recuperar', Icono: Archive },
+  atajos: { nombre: 'Atajos', de: 'Para ir más rápido', Icono: Keyboard },
+};
+
+/** A la izquierda, de qué va cada parte; en el móvil, primero la lista y luego la parte. */
+export function Ajustes({ parte }: { parte: string }) {
   const sesion = useSesion();
-  useFuentes();
+  const movil = useAncho() < 760;
+  const propone = sesion.yo?.rol === 'colaborador';
+  const manda = mandaAqui(sesion);
+  const hay = (Object.keys(PARTES) as Parte[]).filter((k) => (k === 'gente' || k === 'correo' ? manda : k === 'ia' ? !propone : k === 'cuenta' ? !!sesion.yo || sesion.prueba : k !== 'atajos' || !movil));
+  const pedida = hay.find((k) => k === parte);
+  const cual = pedida ?? (movil ? undefined : hay[0]);
+  return (
+    <div className="pagina">
+      <Cabecera seccion="ajustes" antes={movil && cual && <a className="boton icono" href={enlace('ajustes')} aria-label="Todos los ajustes"><ArrowLeft size={20} /></a>} />
+      <div className="con-indice">
+        {(!movil || !cual) && (
+          <nav className="indice tinte" style={tinte(SECCIONES.ajustes.color)} aria-label="Ajustes">
+            {hay.map((k) => { const { nombre, de, Icono } = PARTES[k]; return <a key={k} href={enlace('ajustes', k)} aria-current={k === cual ? 'page' : undefined}><Icono size={20} /><span>{nombre}<small>{de}</small></span></a>; })}
+          </nav>
+        )}
+        {cual && (
+          <div className="rollo ajustes" key={cual}>
+            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} />
+              : cual === 'correo' ? <Correo prueba={sesion.prueba} /> : cual === 'publicar' ? <AlPublicar propone={propone} /> : cual === 'copias' ? <LasCopias propone={propone} /> : <Atajos />}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Aspecto() {
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
-  const [oscuro, setOscuro] = useAjuste('oscuro', false);
-  const servidor = modo === 'servidor';
+  const [tema, setTema] = useAjuste<Tema>('tema', 'aparato');
+  const [letra, setLetra] = useAjuste<'normal' | 'grande'>('letra', 'normal');
+  const [junta, setJunta] = useAjuste('junta', false);
+  const [oir, setOir] = useAjuste('oir-acordes', true);
+  return (
+    <section>
+      <h2>Aspecto</h2>
+      <p>Solo cambia en este navegador.</p>
+      <div className="ajuste"><span>Tema</span><Pestanas nombre="Tema" valor={tema} cambiar={setTema} opciones={[['aparato', 'Como el aparato'], ['claro', 'Claro'], ['oscuro', 'Oscuro']]} /></div>
+      <div className="ajuste"><span>Acordes</span><Pestanas nombre="Acordes" valor={notacion} cambiar={setNotacion} opciones={[['ES', 'Do Re Mi'], ['EN', 'C D E']]} /></div>
+      <div className="ajuste"><span>Letra de la canción</span><Pestanas nombre="Letra de la canción" valor={letra} cambiar={setLetra} opciones={[['normal', 'Normal'], ['grande', 'Grande']]} /></div>
+      <label className="ajuste"><span>Líneas más juntas<small className="debajo">Para ver más canción de una vez al editar.</small></span><input type="checkbox" checked={junta} onChange={(e) => setJunta(e.target.checked)} /></label>
+      <label className="ajuste"><span>Que suenen los acordes al ponerlos<small className="debajo">Mientras corriges con la grabación.</small></span><input type="checkbox" checked={oir} onChange={(e) => setOir(e.target.checked)} /></label>
+    </section>
+  );
+}
+
+function AlPublicar({ propone }: { propone: boolean }) {
+  const { modo, nube } = useAlmacen();
+  const servidor = modo === 'servidor' && !nube;
+  return (
+    <>
+      <section>
+        <h2>Qué pasa al publicar</h2>
+        <p>{propone ? 'Tus cambios se quedan en este navegador hasta que pulsas Proponer. Alguien los mira, y si están bien los publica con tu nombre.'
+          : `Tus cambios se quedan en este navegador hasta que pulsas Publicar. ${nube ? 'Entonces los ve todo el que esté en el editor, y en unos minutos los tienen las apps.' : 'Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.'}`}</p>
+        <p>Podéis editar varios a la vez. Lo que publique otra persona te llega solo y se junta con lo tuyo; si habéis cambiado lo mismo, se te pregunta.</p>
+        {servidor && !propone && <p><a href="/">Abrir el gestor de antes</a></p>}
+        {modo === 'prueba' && <p>Esto es una prueba: puedes tocarlo todo, pero no se publica nada. <a href={enlace('canciones')}>Volver a las canciones</a></p>}
+      </section>
+      {nube && !propone && <BaseDeDatos />}
+      {servidor && !propone && <Repositorio />}
+    </>
+  );
+}
+
+function LasCopias({ propone }: { propone: boolean }) {
+  const { modo, cat, nube } = useAlmacen();
+  useFuentes();
   const fuera = Object.entries(ignoradas());
   const bajarTodo = () => {
     const a = document.createElement('a');
@@ -51,43 +128,68 @@ export function Ajustes() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   return (
-    <div className="pagina">
-      <header className="barra"><h1>Ajustes</h1></header>
-      <div className="rollo con-margen ajustes">
-        <MiCuenta />
+    <>
+      <section>
+        <h2>Copias</h2>
+        <div className="ajuste"><span>Todo el cantoral en un archivo<small className="debajo">Con lo que no hayas publicado.</small></span><button type="button" onClick={bajarTodo}><Download size={17} />Descargar</button></div>
+        {modo === 'servidor' && !nube && !propone && <CopiasViejas />}
+      </section>
+      {fuera.length > 0 && (
         <section>
-          <h2>Cómo se ve</h2>
-          <div className="ajuste"><span>Acordes</span><Pestanas nombre="Acordes" valor={notacion} cambiar={setNotacion} opciones={[['ES', 'Do Re Mi'], ['EN', 'C D E']]} /></div>
-          <div className="ajuste"><span>Tema</span><Pestanas nombre="Tema" valor={oscuro ? 'o' : 'c'} cambiar={(v) => setOscuro(v === 'o')} opciones={[['c', 'Claro'], ['o', 'Oscuro']]} /></div>
+          <h2>Canciones que no quisiste</h2>
+          <ul>{fuera.map(([k, v]) => <li key={k} className="ajuste"><span>{v.title || k}</span><button type="button" onClick={() => archivar([{ clave: k, titulo: v.title || k }], false)}>Volver a ponerla</button></li>)}</ul>
         </section>
-        {mandaAqui(sesion) && <Usuarios />}
-        <AjustesIa manda={mandaAqui(sesion)} prueba={sesion.prueba} />
-        {servidor && <Repositorio />}
-        <section>
-          <h2>Copias</h2>
-          <div className="ajuste"><span>Todo el cantoral en un archivo, con lo que no hayas publicado</span><button type="button" onClick={bajarTodo}><Download size={17} />Descargar</button></div>
-          {servidor && <CopiasViejas />}
-        </section>
-        {fuera.length > 0 && (
-          <section>
-            <h2>Canciones que no quisiste</h2>
-            <ul>{fuera.map(([k, v]) => <li key={k} className="ajuste"><span>{v.title || k}</span><button type="button" onClick={() => archivar([{ clave: k, titulo: v.title || k }], false)}>Volver a ponerla</button></li>)}</ul>
-          </section>
-        )}
-        <section>
-          <h2>Atajos</h2>
-          <dl className="atajos">
-            {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra)'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C y Ctrl V', 'Copiar y pegar versos, también de otra web']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
-          </dl>
-        </section>
-        <section>
-          <h2>Qué pasa al publicar</h2>
-          <p>Tus cambios se quedan en este navegador hasta que pulsas Publicar. Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.</p>
-          {servidor && <p><a href="/">Abrir el gestor de antes</a></p>}
-          {!servidor && <p>Esto es una prueba: puedes tocarlo todo, pero no se publica nada. <a href={enlace('canciones')}>Volver a las canciones</a></p>}
-        </section>
-      </div>
-    </div>
+      )}
+    </>
+  );
+}
+
+const Atajos = () => (
+  <section>
+    <h2>Atajos</h2>
+    <dl className="atajos">
+      {[['Ctrl K o /', 'Ir a cualquier canción o sitio'], ['Ctrl Z', 'Deshacer, lo que sea'], ['Ctrl S', 'Publicar'], ['Alt RePág y AvPág', 'Canción anterior y siguiente'], ['Mayús y clic', 'Elegir varias seguidas'], ['Alt ↑ ↓', 'Subir o bajar un verso, o una canción en un repertorio'], ['Alt ← →', 'Mover un acorde de sílaba (con Mayús, de letra)'], ['1 a 9', 'Poner en la sílaba ese acorde de los de abajo'], ['Ctrl D', 'Duplicar los versos marcados'], ['Ctrl Intro', 'Línea en blanco debajo'], ['Ctrl C y Ctrl V', 'Copiar y pegar versos, también de otra web']].map(([t, q]) => <div key={t}><dt>{t}</dt><dd>{q}</dd></div>)}
+    </dl>
+  </section>
+);
+
+/** La cuenta de Gmail que se lee en el Buzón. */
+function Correo({ prueba }: { prueba: boolean }) {
+  const [puesto, setPuesto] = useState<string | null>(prueba ? '' : null);
+  const [correo, setCorreo] = useState('');
+  const [clave, setClave] = useState('');
+  const [va, setVa] = useState(false);
+  useEffect(() => { if (!prueba) pedir<{ correo: string }>('/api/correo/ajustes').then((r) => setPuesto(r.correo), avisarFallo); }, [prueba]);
+  const pon = (x: { correo: string; clave?: string }) => {
+    if (prueba) return avisar('En la prueba esto se ve, pero no se guarda.');
+    setVa(true);
+    pedir<{ correo: string }>('/api/correo/ajustes', x).then((r) => {
+      setPuesto(r.correo);
+      setClave('');
+      avisar(r.correo ? 'Funciona. Lo que llegue sale en el Buzón.' : 'Ya no se lee ese correo.');
+    }, avisarFallo).finally(() => setVa(false));
+  };
+  if (puesto === null) return null;
+  return (
+    <section>
+      <h2>Correo</h2>
+      <p>Una dirección a la que mandar canciones, fotos y PDF. Lo que llega se queda en el Buzón, y de ahí lo añades con un toque.</p>
+      {puesto ? (
+        <div className="ajuste"><span>{puesto}<small className="debajo">Puesto. En Gmail no se borra ni se marca nada.</small></span>
+          <span className="botones"><a className="boton" href={enlace('buzon', 'correo')}>Ver el Buzón</a><button type="button" disabled={va} onClick={() => pon({ correo: '' })}>Quitar</button></span></div>
+      ) : (
+        <form className="campos-dialogo una" onSubmit={(e) => { e.preventDefault(); pon({ correo: correo.trim(), clave }); }}>
+          <ol className="pasos">
+            <li>Crea una <a href="https://accounts.google.com/signup" target="_blank" rel="noreferrer">cuenta de Gmail</a> solo para esto. Las cuentas de una organización no suelen dejar.</li>
+            <li>Actívale la <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noreferrer">verificación en dos pasos</a>.</li>
+            <li>Crea una <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">contraseña de aplicación</a> y pégala aquí.</li>
+          </ol>
+          <label><span>Correo</span><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="off" placeholder="cancionesmcm@gmail.com" /></label>
+          <label><span>Contraseña de aplicación, 16 letras</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" /></label>
+          <div><button type="submit" className="principal" disabled={va || !correo.trim() || clave.replace(/\s/g, '').length !== 16}>{va ? 'Probando…' : 'Probar y guardar'}</button></div>
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -145,6 +247,20 @@ function AjustesIa({ manda, prueba }: { manda: boolean; prueba: boolean }) {
           {!prueba && <div className="ajuste"><span role="status">{estado ? <span className={estado.bien ? 'dice-bien' : 'dice-mal'}>{estado.texto}</span> : 'Comprobar que la clave funciona, sin gastar'}</span><button type="button" onClick={() => { setEstado(null); void comprobar(true); }}>Comprobar</button></div>}
         </>
       )}
+    </section>
+  );
+}
+
+function BaseDeDatos() {
+  const [b, setB] = useState<{ pendientes: number; puente: { cuando?: number } } | null>(null);
+  useEffect(() => { pedir<{ pendientes: number; puente: { cuando?: number } }>('/api/editor/base').then(setB, () => {}); }, []);
+  const hace = b?.puente.cuando ? Math.round((Date.now() / 1000 - b.puente.cuando) / 60) : null;
+  return (
+    <section>
+      <h2>De camino a las apps</h2>
+      <div className="ajuste"><span>{!b ? 'Mirando…' : b.pendientes ? `${cuantas(b.pendientes, 'archivo publicado que todavía no ha llegado', 'archivos publicados que todavía no han llegado')} a las apps` : 'Las apps tienen todo lo publicado'}
+        {hace !== null && <small className="debajo">{hace < 2 ? 'Comprobado ahora mismo' : hace < 90 ? `Comprobado hace ${hace} minutos` : `Sin comprobar desde hace ${Math.round(hace / 60)} horas`}. Se mira solo cada pocos minutos.</small>}</span>
+        <a className="boton" href="https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/editor.yml" target="_blank" rel="noreferrer">Ver en GitHub</a></div>
     </section>
   );
 }

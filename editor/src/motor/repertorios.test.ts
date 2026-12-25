@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { leerCatalogo } from './catalogo';
-import { apagar, Buscador, desdePlaylist, ediciones, enlazar, escribirPack, leerDuracion, leerPack, repertorios, textoWhatsApp, tiempos } from './repertorios';
+import { apagar, borrarEdicion, borrarEvento, Buscador, cambiarEvento, deLaEdicion, desdePlaylist, ediciones, enlazar, escribirPack, esDeNavidad, eventos, guardarPack, leerDuracion, leerPack, letraDe, mezcla, nuevoEvento, packDeNavidad, ponerEdicion, repertorios, temaDe, textoWhatsApp, tiempos } from './repertorios';
 
 const repo = join(__dirname, '..', '..', '..');
 const archivos = new Map<string, string>();
@@ -55,5 +55,39 @@ describe('repertorios', () => {
       const e = enlazar(b, p);
       p.items.forEach((i, k) => { if (i.tipo === 'cancion' && b.buscar(i).como === 'ok' && cat.filas.some((f) => f.ref === i.song)) expect(e.items[k]).toBe(i); });
     }
+  });
+});
+
+describe('eventos', () => {
+  const con = (a: Map<string, string>, l: { pon: Map<string, string | null> }) => {
+    const m = new Map(a);
+    for (const [k, v] of l.pon) {
+      if (v === null) m.delete(k);
+      else m.set(k, v);
+    }
+    return m;
+  };
+  const nuevo = nuevoEvento(archivos, { titulo: 'Vigilia Pascual', coro: 'Coro joven', color: '#5b4bd6', categoria: '' });
+  let a = con(archivos, nuevo);
+  a = con(a, ponerEdicion(a, nuevo.id, 2027, 'Burriana', '2027-03-27'));
+
+  it('se crean con su color y su año, sin tocar los que hay', () => {
+    expect(eventos(a)[nuevo.id]).toMatchObject({ title: 'Vigilia Pascual', color: '#5b4bd6', choir: { name: 'Coro joven' }, editions: { 2027: { place: 'Burriana', date: '2027-03-27' } } });
+    expect(eventos(a)['villancicos-solidarios']).toEqual(eventos(archivos)['villancicos-solidarios']);
+    expect(nuevoEvento(a, { titulo: 'Vigilia Pascual', coro: '', color: '', categoria: '' }).id).not.toBe(nuevo.id);
+    expect(esDeNavidad(eventos(a)[nuevo.id])).toBe(false);
+    expect(esDeNavidad(eventos(a)['villancicos-solidarios'])).toBe(true);
+  });
+  it('sus repertorios siguen al evento cuando cambia de nombre, y no se borra con ellos dentro', () => {
+    const f = cat.filas[0];
+    const p = { slug: 'vigilia', title: 'Vigilia', targetMinutes: 60, items: [temaDe(f)], ...deLaEdicion(a, nuevo.id, 2027) };
+    const b2 = con(a, guardarPack(p, 'x'));
+    const c = con(b2, cambiarEvento(b2, nuevo.id, { titulo: 'Pascua joven', coro: 'Otro', color: '#e6409a', categoria: '' }));
+    const suyo = repertorios(c).find((x) => x.slug === 'vigilia');
+    expect(suyo?.event).toContain('Pascua joven');
+    expect(packDeNavidad(c, suyo as never)).toBe(false);
+    expect([...mezcla(b, p.items, letraDe)]).toEqual([[f.letra, 1]]);
+    expect(borrarEvento(c, nuevo.id).pon.size + borrarEdicion(c, nuevo.id, 2027).pon.size).toBe(0);
+    expect(eventos(con(a, borrarEvento(a, nuevo.id)))[nuevo.id]).toBeUndefined();
   });
 });

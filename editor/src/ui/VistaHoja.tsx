@@ -69,7 +69,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
         origen.current = o;
         pintada.current = apertura;
         const st = d.createElement('style');
-        st.textContent = '[data-line]{cursor:pointer}.mcm-aqui{outline:2px solid rgba(255,190,46,.65);outline-offset:3px;border-radius:4px}';
+        st.textContent = '[data-line]{cursor:pointer}.mcm-aqui{outline:2px solid rgba(43,63,174,.55);outline-offset:3px;border-radius:4px}';
         d.head.append(st);
         d.addEventListener('click', (e) => {
           const el = (e.target as Element).closest?.('[data-line]');

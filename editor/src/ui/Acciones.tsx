@@ -1,13 +1,15 @@
 /** Lo que se hace con una o varias canciones: lo usan el catálogo y el editor. */
 import { ArrowRightLeft, CalendarHeart, ListMusic, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { almacen, useAlmacen } from '../almacen';
+import { almacen, recordar, useAlmacen } from '../almacen';
+import { colorEvento } from '../colores';
 import { reservas } from '../fuentes';
 import {
   borrar, type Estado, ESTADOS, etiquetar, etiquetas, type Fila, moverACategoria, NAVIDAD, numeroLibre, ponerEstado, ponerSub, sugerirTags, tambienEn, usados,
 } from '../motor/catalogo';
 import { Buscador, claveItem, ediciones, guardarPack, temaDe } from '../motor/repertorios';
 import { avisar, hacer, ir } from '../navegar';
+import { LetraColor } from './Categorias';
 import { cuantas, ElegirEtiquetas, Menu, Opcion } from './piezas';
 
 export function MenuEstado({ filas, clase, boton }: { filas: Fila[]; clase?: string; boton: React.ReactNode }) {
@@ -47,7 +49,7 @@ export function MenuMover({ filas, clase, boton }: { filas: Fila[]; clase?: stri
   return (
     <Menu boton={boton ?? <><ArrowRightLeft size={17} /><span>Mover</span></>} etiqueta="Mover a otra categoría" clase={clase} ancho={330}>
       {(cerrar) => cat.categorias.map((c) => (
-        <Opcion key={c.letra} elegida={una ? una.letra === c.letra : undefined} disabled={filas.every((f) => f.letra === c.letra) && !una} icono={<b className="letra-cat">{c.letra}</b>}
+        <Opcion key={c.letra} elegida={una ? una.letra === c.letra : undefined} disabled={filas.every((f) => f.letra === c.letra) && !una} icono={<LetraColor letra={c.letra} />}
           nota={una && una.letra !== c.letra ? `Sería la ${numeroLibre(cat, c.letra, reservas())}` : undefined}
           onClick={() => { cerrar(); if (una?.letra !== c.letra) hacer(moverACategoria(almacen.cat, filas.map((f) => f.path), c.letra, reservas())); }}>{c.nombre}</Opcion>
       ))}
@@ -84,11 +86,13 @@ export function MenuRepertorio({ filas, clase, boton }: { filas: Fila[]; clase?:
     <Menu clase={clase} etiqueta="Añadir a un repertorio" ancho={320} boton={boton ?? <><ListMusic size={17} /><span>A un repertorio</span></>}>
       {(cerrar) => {
         const b = new Buscador(a.cat);
-        const [e] = ediciones(a.actual);
-        if (!e?.packs.length) return <p className="nota">Todavía no hay repertorios.</p>;
-        return (
-          <>
-            <p className="nota">{e.titulo}</p>
+        // Primero la edición en la que se está trabajando, y detrás lo último de los demás eventos.
+        const con = ediciones(a.actual).filter((e) => e.packs.length);
+        const eds = [...new Map(con.map((e) => [e.eventId ?? e.clave, con.find((x) => (x.eventId ?? x.clave) === (e.eventId ?? e.clave))])).values()].flatMap((e) => e ?? []).sort((x, y) => Number(y.clave === recordar('edicion', '')) - Number(x.clave === recordar('edicion', '')));
+        if (!eds.length) return <p className="nota">Todavía no hay repertorios.</p>;
+        return eds.map((e) => (
+          <section key={e.clave}>
+            <p className="nota"><i className="punto-tipo" style={{ background: colorEvento(a.actual, e.eventId) }} /> {e.titulo}</p>
             {e.packs.map((p) => {
               const hay = new Set(p.items.flatMap((i) => (i.tipo === 'cancion' ? [claveItem(b, i)] : [])));
               const nuevas = filas.filter((f) => !hay.has(f.path));
@@ -100,8 +104,8 @@ export function MenuRepertorio({ filas, clase, boton }: { filas: Fila[]; clase?:
                 }}>{p.title}</Opcion>
               );
             })}
-          </>
-        );
+          </section>
+        ));
       }}
     </Menu>
   );

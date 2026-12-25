@@ -4,39 +4,51 @@ export interface LineaDif {
   texto: string;
 }
 
-export function diferencias(antes: string, despues: string, contexto = 1): LineaDif[] {
-  const a = antes ? antes.replace(/\n$/, '').split('\n') : [];
-  const b = despues ? despues.replace(/\n$/, '').split('\n') : [];
+/**
+ * Lo común entre dos listas, en orden: [posición en a, posición en b]. Con
+ * textos enormes solo se mira el principio y el final.
+ */
+export function parejas(a: string[], b: string[]): [number, number][] {
+  const out: [number, number][] = [];
   let ini = 0;
-  while (ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
+  while (ini < a.length && ini < b.length && a[ini] === b[ini]) out.push([ini, ini++]);
   let fa = a.length;
   let fb = b.length;
   while (fa > ini && fb > ini && a[fa - 1] === b[fb - 1]) {
     fa--;
     fb--;
   }
-  const x = a.slice(ini, fa);
-  const y = b.slice(ini, fb);
-  const w = y.length + 1;
-  // Con textos enormes no se busca lo común: fuera lo viejo, dentro lo nuevo.
-  const grande = x.length * y.length > 4_000_000;
-  const t = new Uint16Array(grande ? 0 : (x.length + 1) * w);
-  if (!grande) {
-    for (let i = x.length - 1; i >= 0; i--) {
-      for (let j = y.length - 1; j >= 0; j--) t[i * w + j] = x[i] === y[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+  const n = fa - ini;
+  const m = fb - ini;
+  if (n && m && n * m <= 4_000_000) {
+    const w = m + 1;
+    const t = new Uint16Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) t[i * w + j] = a[ini + i] === b[ini + j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+    }
+    for (let i = 0, j = 0; i < n && j < m;) {
+      if (a[ini + i] === b[ini + j]) out.push([ini + i++, ini + j++]);
+      else if (t[(i + 1) * w + j] >= t[i * w + j + 1]) i++;
+      else j++;
     }
   }
-  const todo: LineaDif[] = a.slice(0, ini).map((texto) => ({ tipo: 'igual', texto }));
+  for (let i = fa, j = fb; i < a.length; i++, j++) out.push([i, j]);
+  return out;
+}
+
+export function diferencias(antes: string, despues: string, contexto = 1): LineaDif[] {
+  const a = antes ? antes.replace(/\n$/, '').split('\n') : [];
+  const b = despues ? despues.replace(/\n$/, '').split('\n') : [];
+  const todo: LineaDif[] = [];
   let i = 0;
   let j = 0;
-  while (i < x.length || j < y.length) {
-    if (!grande && i < x.length && j < y.length && x[i] === y[j]) {
-      todo.push({ tipo: 'igual', texto: x[i++] });
-      j++;
-    } else if (i < x.length && (grande || j >= y.length || t[(i + 1) * w + j] >= t[i * w + j + 1])) todo.push({ tipo: 'fuera', texto: x[i++] });
-    else todo.push({ tipo: 'dentro', texto: y[j++] });
+  for (const [x, y] of [...parejas(a, b), [a.length, b.length]]) {
+    while (i < x) todo.push({ tipo: 'fuera', texto: a[i++] });
+    while (j < y) todo.push({ tipo: 'dentro', texto: b[j++] });
+    if (i < a.length) todo.push({ tipo: 'igual', texto: a[i] });
+    i++;
+    j++;
   }
-  todo.push(...a.slice(fa).map((texto): LineaDif => ({ tipo: 'igual', texto })));
   const cerca = todo.map((_, k) => todo.slice(Math.max(0, k - contexto), k + contexto + 1).some((l) => l.tipo !== 'igual'));
   const out: LineaDif[] = [];
   todo.forEach((l, k) => {

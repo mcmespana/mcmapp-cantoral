@@ -95,6 +95,9 @@ export function rehacer() {
   if (t) avisar(t, { titulo: 'Deshacer', hacer: deshacer });
 }
 
+/** Abre lo que hay sin publicar, desde donde sea. */
+export const publicarSe = () => dispatchEvent(new Event('ver-pendientes'));
+
 // ── Ajustes de este navegador ──
 
 const ajustes = senal();
@@ -110,6 +113,19 @@ export function ponerAjuste(k: string, v: unknown) {
   valores.set(k, v);
   apuntar(k, v);
   ajustes.avisa();
+}
+
+/** El tema: el del aparato mientras no se elija otro. */
+export type Tema = 'aparato' | 'claro' | 'oscuro';
+const aparato = matchMedia('(prefers-color-scheme: dark)');
+const cambiaAparato = (f: () => void) => {
+  aparato.addEventListener('change', f);
+  return () => aparato.removeEventListener('change', f);
+};
+export function useOscuro(): [boolean, (v: boolean) => void] {
+  const [tema, poner] = useAjuste<Tema>('tema', 'aparato');
+  const suyo = useSyncExternalStore(cambiaAparato, () => aparato.matches);
+  return [tema === 'aparato' ? suyo : tema === 'oscuro', (v) => poner(v ? 'oscuro' : 'claro')];
 }
 
 const medidas = senal();
