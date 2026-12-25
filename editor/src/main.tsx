@@ -1,4 +1,4 @@
-import '@fontsource/bagel-fat-one/latin-400.css';
+import '@fontsource-variable/gabarito/wght.css';
 import '@fontsource/rubik/latin-400.css';
 import '@fontsource/rubik/latin-400-italic.css';
 import '@fontsource/rubik/latin-500.css';

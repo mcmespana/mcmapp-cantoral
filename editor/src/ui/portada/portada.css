@@ -5,7 +5,7 @@
 }
 
 .pf { position: relative; width: min(360px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; transition: opacity .3s ease-out, transform .3s ease-out; }
-.pf h1 { font: 400 clamp(52px, 6.6vw, 104px)/.92 'Bagel Fat One', sans-serif; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 10px; }
+.pf h1 { font: 800 clamp(48px, 6vw, 94px)/.95 var(--titulo); letter-spacing: -.035em; text-wrap: balance; margin-bottom: 10px; }
 .pf label { display: grid; gap: 6px; font-size: 15px; color: var(--p-suave); }
 .pf input { height: 54px; padding: 0 22px; border: 0; border-radius: 27px; background: var(--p-campo); color: var(--p-tinta); font-size: 17px; box-shadow: inset 0 0 0 1px var(--p-raya); transition: box-shadow .15s ease-out; }
 .pf input[hidden] { display: none; }
@@ -26,11 +26,11 @@
 @media (hover: hover) { .portada .pf-entra:hover:not(:disabled) { background: var(--p-boton); filter: brightness(1.07); } .portada .pf-clave button:hover { color: var(--p-tinta); background: none; } }
 
 .portada .pf { position: absolute; left: clamp(40px, 8vw, 150px); top: 50%; translate: 0 -50%; }
-.portada .pf h1 { width: min(40vw, 600px); font-weight: 400; margin-bottom: 26px; }
+.portada .pf h1 { width: min(40vw, 600px); margin-bottom: 26px; }
 
 /* El xilófono: el único derroche de color de toda la casa */
 .xilofono { position: fixed; inset: 0 -30px 0 auto; width: 58vw; display: flex; gap: 1.1vw; align-items: center; transform: rotate(-7deg) scale(1.06); transform-origin: 70% 50%; padding-right: 3vw; }
-.xilofono b { flex: 1; height: calc(98vh - var(--k) * 7.2vh); border-radius: 26px; background: var(--c); color: var(--ct); position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 2.4vh 0; font: 400 clamp(20px, 2.7vw, 46px)/1 'Bagel Fat One', sans-serif; user-select: none; -webkit-user-select: none; cursor: pointer; transition: transform .5s cubic-bezier(.5, 0, .9, .4) calc(var(--k) * 28ms); box-shadow: inset 0 3px 0 rgb(255 255 255 / .45), inset 0 -5px 0 rgb(28 26 43 / .16), inset 9px 0 12px -9px rgb(255 255 255 / .6), inset -9px 0 12px -8px rgb(28 26 43 / .22), 0 26px 24px -14px rgb(28 26 43 / .38); }
+.xilofono b { flex: 1; height: calc(98vh - var(--k) * 7.2vh); border-radius: 26px; background: var(--c); color: var(--ct); position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 2.4vh 0; font: 800 clamp(20px, 2.6vw, 44px)/1 var(--titulo); user-select: none; -webkit-user-select: none; cursor: pointer; transition: transform .5s cubic-bezier(.5, 0, .9, .4) calc(var(--k) * 28ms); box-shadow: inset 0 3px 0 rgb(255 255 255 / .45), inset 0 -5px 0 rgb(28 26 43 / .16), inset 9px 0 12px -9px rgb(255 255 255 / .6), inset -9px 0 12px -8px rgb(28 26 43 / .22), 0 26px 24px -14px rgb(28 26 43 / .38); }
 .xilofono u { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #fff, #c9cede 45%, #81869c); box-shadow: 0 2px 4px rgb(28 26 43 / .45); }
 .xilofono .liston { position: absolute; left: -2vw; right: 0; height: 34px; background: linear-gradient(#f0cf9d, #dfae71 60%, #c99357); border-radius: 17px; z-index: -1; box-shadow: 0 14px 18px -8px rgb(28 26 43 / .3); transition: opacity .3s ease-out; } .l1 { top: 26%; transform: rotate(4deg); } .l2 { bottom: 26%; transform: rotate(-4deg); }
 .portada[data-va='bien'] .xilofono b { transform: translateY(-125vh); } .portada[data-va='bien'] .liston { opacity: 0; }

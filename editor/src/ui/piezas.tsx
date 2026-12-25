@@ -175,7 +175,7 @@ export function Cabecera({ seccion, titulo, color, antes, children }: { seccion:
   const { nombre, Icono, color: suyo } = SECCIONES[seccion];
   return (
     <header className="barra tinte" style={tinte(color ?? suyo)}>
-      {antes}<h1>{!antes && <Icono size={26} aria-hidden />}{titulo ?? nombre}</h1>{children}
+      {antes}<h1><Icono aria-hidden />{titulo ?? nombre}</h1>{children}
     </header>
   );
 }

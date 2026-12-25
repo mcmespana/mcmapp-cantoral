@@ -37,7 +37,7 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
-- El estilo se llama «Siete notas» y es distinto al del cantoral. Los colores tienen dos trabajos: `--acento` (frambuesa) es lo que se pulsa, lo elegido y los acordes, siempre el mismo; `--c` dice dónde estás, y lo pone `tinte()` en cada sección, categoría y evento. Un acorde nunca lleva el color de su nota.
+- El estilo se llama «Siete notas» y es distinto al del cantoral. Los colores tienen dos trabajos: `--acento` (frambuesa) es lo que se pulsa, lo elegido y los acordes, siempre el mismo; `--c` dice dónde estás, y lo pone `tinte()` en cada sección, categoría y evento. Un acorde nunca lleva el color de su nota. La cabecera de cada sección lleva su ficha de color, el título en tinta y un tono suave de fondo: nunca una banda maciza. Los títulos van en Gabarito y todo lo demás en Rubik.
 - En el escritorio (desde 1240 px) la lista enseña la hoja al pasar por encima o con las flechas. Intro abre y `x` elige.
 - La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps. `scripts/hoja.mjs` lo copia de `scripts/admin/static/`.
 - `src/motor/app.ts` repite lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.
