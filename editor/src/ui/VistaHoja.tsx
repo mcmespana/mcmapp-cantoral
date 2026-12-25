@@ -1,6 +1,6 @@
 /** La hoja de verdad: el mismo código que MCM Cantoral, en el tamaño de cada aparato. */
 import { SlidersHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { apuntar, recordar } from '../almacen';
 import { mesa, useMesa } from '../estado';
 import type { Aparece } from '../motor/app';
@@ -26,7 +26,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
   const distinta = modo.acordes !== NORMAL.acordes || modo.compacta !== NORMAL.compacta || modo.estribillo !== NORMAL.estribillo;
   const [listo, setListo] = useState(false);
   const [fallo, setFallo] = useState('');
-  const [escala, setEscala] = useState(1);
+  const [cabe, setCabe] = useState({ escala: 1, alto: 0 });
   const hueco = useRef<HTMLDivElement>(null);
   const marcos = useRef<(HTMLIFrameElement | null)[]>([null, null]);
   const [delante, setDelante] = useState(0);
@@ -34,20 +34,30 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
   const origen = useRef<number[]>([]);
   const pintada = useRef(0);
   const { w, h } = APARATOS[aparato];
+  const { escala } = cabe;
+  const alto = cabe.alto || h;
 
   useEffect(() => {
     cargarHoja().then(() => setListo(true), (e: Error) => setFallo(e.message));
   }, []);
 
-  useEffect(() => {
+  // Antes de pintar: si no, la primera vez se ve de otro tamaño.
+  useLayoutEffect(() => {
     const el = hueco.current;
     if (!el) return;
-    const medir = () => setEscala(Math.min(1, (el.clientWidth - 24) / w, aparato === 'movil' ? 1 : Infinity));
+    // El aparato se ve siempre entero y llena el sitio. Si para eso hubiera que encoger la
+    // letra más de la cuenta, se acorta él: lo que manda en los cortes de línea es el ancho.
+    const medir = () => {
+      const ancho = (el.clientWidth - 24) / w;
+      const sitio = Math.max(200, el.clientHeight - 46);
+      const escala = Math.min(1.4, Math.max(Math.min(ancho, sitio / h), Math.min(0.9, ancho)));
+      setCabe({ escala, alto: Math.min(h, sitio / escala) });
+    };
     medir();
     const o = new ResizeObserver(medir);
     o.observe(el);
     return () => o.disconnect();
-  }, [w, aparato]);
+  }, [w, h]);
 
   // Se pinta en el marco de atrás y se cambia al estar listo: no parpadea.
   useEffect(() => {
@@ -120,7 +130,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
           <option value="cantoral">Texto de MCM Cantoral</option>
           <option value="mcmapp">Texto de MCM App</option>
         </select>
-        <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} />Cómo se ve</>}>
+        <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} /><span>Cómo se ve</span></>}>
           {() => (
             <>
               <button type="button" className="opcion" role="menuitemcheckbox" aria-checked={modo.acordes} onClick={() => cambia({ acordes: !modo.acordes })}><span className="casilla" /><span>Con acordes</span></button>
@@ -135,11 +145,11 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
       </div>
       {fallo && <p className="aviso-hoja" role="alert">{fallo}</p>}
       <div className="hueco" ref={hueco}>
-        <div className="aparato" style={{ width: w * escala, height: h * escala }}>
+        <div className="aparato" style={{ width: w * escala, height: alto * escala }}>
           {[0, 1].map((i) => (
             <iframe key={i} title={i === delante ? 'Hoja de la canción' : ''} aria-hidden={i !== delante} tabIndex={i === delante ? 0 : -1}
               ref={(el) => { marcos.current[i] = el; }}
-              style={{ width: w, height: h, transform: `scale(${escala})`, visibility: i === delante ? 'visible' : 'hidden' }} />
+              style={{ width: w, height: alto, transform: `scale(${escala})`, visibility: i === delante ? 'visible' : 'hidden' }} />
           ))}
         </div>
       </div>

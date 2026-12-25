@@ -1,6 +1,6 @@
 /** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Headphones, History, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
+  AlertTriangle, ArrowLeft, CaseSensitive, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, FoldVertical, Headphones, History, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
 } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
@@ -109,7 +109,7 @@ export function Cancion({ path }: { path: string }) {
   const graves = avisos.filter((a) => a.grave).length;
   const tono = dato(texto, 'key');
   const flota = ancho < 1200;
-  const ancha = ancho >= 1400;
+  const ancha = ancho >= 1240;
   const cabeCola = ancho >= 1700 && cola.length > 1;
   const alternar = (v: Vista) => setVistas(caben === 1 ? [...vistas.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : vistas) : [...visibles, v]);
   const transportar = async (n: number) => {
@@ -146,8 +146,8 @@ export function Cancion({ path }: { path: string }) {
         <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
         {cabeCola && <button type="button" className="icono" aria-pressed={conCola} aria-label="Ver las de la lista" title="Ver las de la lista" onClick={() => setConCola(!conCola)}><PanelLeft size={20} /></button>}
         <div className="titulo">
-          <h1>{f.titulo}</h1>
-          <Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} />{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
+          <h1 title={f.titulo}>{f.titulo}</h1>
+          <div className="donde-esta"><Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} /><span>{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}</span><ChevronDown size={14} /></>}>
             {(cerrar) => (
               <div className="menu-campos">
                 <label><span>Categoría</span><select value={f.letra} onChange={(e) => hacer(moverACategoria(almacen.cat, [path], e.target.value, reservas()))}>
@@ -157,8 +157,8 @@ export function Cancion({ path }: { path: string }) {
               </div>
             )}
           </Menu>
+          <Caras gente={gente} que={(p) => `${nombre(p)}: ${p.toca.includes(publicada) ? 'tiene cambios sin publicar en esta canción' : 'está mirando esta canción'}`} /></div>
         </div>
-        <Caras gente={gente} que={(p) => `${nombre(p)}: ${p.toca.includes(publicada) ? 'tiene cambios sin publicar en esta canción' : 'está mirando esta canción'}`} />
         {cola.length > 1 && (
           <div className="grupo pasar">
             <button type="button" className="icono" aria-label="Anterior" title="Anterior (Alt+RePág)" disabled={en <= 0} onClick={() => salto(-1)}><ChevronLeft size={20} /></button>
@@ -200,8 +200,8 @@ export function Cancion({ path }: { path: string }) {
                 <hr />
                 <Opcion icono={<Copy size={17} />} onClick={y(copiar)}>Copiar el ChordPro</Opcion>
                 <Opcion icono={<Download size={17} />} onClick={y(descargar)}>Descargar el archivo</Opcion>
-                <Opcion elegida={junta} onClick={y(() => setJunta(!junta))}>Líneas más juntas</Opcion>
-                <Opcion onClick={y(() => setNotacion(notacion === 'ES' ? 'EN' : 'ES'))}>Acordes en {notacion === 'ES' ? 'C D E' : 'Do Re Mi'}</Opcion>
+                <Opcion icono={<FoldVertical size={17} />} elegida={junta} onClick={y(() => setJunta(!junta))}>Líneas más juntas</Opcion>
+                <Opcion icono={<CaseSensitive size={17} />} onClick={y(() => setNotacion(notacion === 'ES' ? 'EN' : 'ES'))}>Acordes en {notacion === 'ES' ? 'C D E' : 'Do Re Mi'}</Opcion>
                 <hr />
                 <Opcion icono={<Trash2 size={17} />} peligro onClick={y(() => {
                   const sig = cola[en + 1] ?? cola[en - 1];

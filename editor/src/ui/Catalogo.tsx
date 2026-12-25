@@ -1,6 +1,6 @@
 /** Todas las canciones: buscarlas, ordenarlas arrastrando y cambiarlas de muchas en muchas. */
 import { type Persona, useCompaneros } from '../companeros';
-import { BetweenHorizontalStart, CircleDot, FoldVertical, GripVertical, Link2, ListPlus, ListTree, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { BetweenHorizontalStart, CircleDot, FoldVertical, GripVertical, Link2, ListPlus, MoreHorizontal, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
 import { tinteCategoria } from '../colores';
@@ -66,7 +66,7 @@ const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marca
       {suelta && <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
       <Numero valor={f.numero} etiqueta={`Número de ${f.titulo}`} poner={(k) => hacer(numerar(almacen.cat, f.path, k))} />
       <a className="abre" href={enlace('cancion', f.path.replace(/^songs\//, ''))} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrir(f.path); }}>
-        <span className="tit"><span>{f.titulo}</span>{f.autor && <small>{f.autor}</small>}{principio && <small className="principio">{buscable(f).empieza}</small>}</span>
+        <span className="tit"><span className="nombre"><span>{f.titulo}</span><Caras gente={con} /></span>{f.autor && <small>{f.autor}</small>}{principio && <small className="principio">{buscable(f).empieza}</small>}</span>
       </a>
       {!estrecho && (
         <span className="cosas">
@@ -79,7 +79,6 @@ const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marca
       {!estrecho && <EnlaceRapido f={f} boton={<span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}{!enlaces && <Plus size={15} className="mas" />}</span>} />}
       <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>
       <MenuEstado filas={[f]} clase={`estado-fila${f.estado ? '' : ' lista'}`} boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} />{!estrecho && <span>{ESTADOS[f.estado]}</span>}</>} />
-      <Caras gente={con} />
       {tocada && <span className="tocada" title="Con cambios sin publicar" />}
     </li>
   );
@@ -357,7 +356,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                   <LetraColor letra={c.letra} grande /><h2>{c.nombre}</h2><span className="tenue">{filas.length}</span>
                   <span className="hueco-flex" />
                   {!hayFiltro({ ...f, letra: '' }) && <Escalera hechas={filas.filter((y) => !y.estado).length} total={filas.length} />}
-                  <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<ListTree size={18} />}>
+                  <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<MoreHorizontal size={20} />}>
                     {(cerrar) => (
                       <>
                         <Opcion icono={<Plus size={17} />} onClick={() => { cerrar(); ir('traer', `en-${c.letra}`); }}>Añadir aquí</Opcion>

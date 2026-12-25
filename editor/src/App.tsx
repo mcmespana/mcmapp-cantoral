@@ -1,4 +1,4 @@
-import { CalendarHeart, CloudUpload, Rocket, Download, Headphones, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, soyLaUnica, useCompaneros, usarAqui } from './companeros';
@@ -116,7 +116,12 @@ export function App() {
     iba.current = deCamino(envio);
   }, [envio]);
   useEffect(() => { if (a.guardado === 'no' && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
-  useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    // La barra del navegador del móvil, del mismo color que la página.
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(raiz).getPropertyValue('--fondo').trim());
+  }, [oscuro]);
   useEffect(() => { document.documentElement.dataset.letra = letra; }, [letra]);
   useEffect(() => { deAntes(sitio, resto); }, [sitio, resto]);
   useEffect(() => { if (a.cargado && sitio === 'abrir') abrirDeFuera(resto); }, [a.cargado, sitio, resto]);
@@ -168,9 +173,9 @@ export function App() {
 
   const acciones = useMemo((): Accion[] => [
     { titulo: 'Añadir una canción', icono: <Plus size={18} />, mas: 'nueva traer pegar foto pdf enlace importar', hacer: () => ir('traer') },
-    { titulo: 'Volver a la última canción', mas: 'seguir editando', hacer: () => { const p = recordar('ultima', ''); if (almacen.leer(p)) abrirCancion(p); } },
-    { titulo: 'Canciones por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'revisar') },
-    { titulo: 'Canciones con acordes por revisar', mas: 'pendientes estado', hacer: () => ir('canciones', 'acordes') },
+    { titulo: 'Volver a la última canción', icono: <History size={18} />, mas: 'seguir editando', hacer: () => { const p = recordar('ultima', ''); if (almacen.leer(p)) abrirCancion(p); } },
+    { titulo: 'Canciones por revisar', icono: <i className="punto-estado e-revisar" />, mas: 'pendientes estado', hacer: () => ir('canciones', 'revisar') },
+    { titulo: 'Canciones con acordes por revisar', icono: <i className="punto-estado e-acordes" />, mas: 'pendientes estado', hacer: () => ir('canciones', 'acordes') },
     { titulo: 'Las que faltan del Word', icono: <Download size={18} />, mas: 'importar cantoral docx', hacer: () => ir('traer', 'word') },
     { titulo: 'LaTeX', icono: <Download size={18} />, mas: 'importar tex', hacer: () => ir('traer', 'latex') },
     { titulo: 'Buscar en doceacordes', icono: <Download size={18} />, mas: 'importar', hacer: () => ir('traer', 'doce') },
@@ -183,8 +188,15 @@ export function App() {
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
     ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
-    { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
+    { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion, a.comparte]);
+
+  // Las demás pantallas se traen sin prisa: la primera vez que se abren, ya están.
+  useEffect(() => {
+    if (!a.cargado) return;
+    const id = setTimeout(() => { for (const trae of [() => import('./ui/Cancion'), () => import('./ui/Eventos'), () => import('./ui/Repertorio'), () => import('./ui/Traer')]) trae().catch(() => {}); }, 1200);
+    return () => clearTimeout(id);
+  }, [a.cargado]);
 
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
   if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
@@ -268,14 +280,18 @@ export function App() {
 /** En la capa de arriba, para que también se vea con un diálogo abierto. */
 function Dicho({ dicho }: { dicho: ReturnType<typeof useDicho> }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
+  // Mientras se va, sigue diciendo lo mismo.
+  const ultimo = useRef(dicho);
+  if (dicho) ultimo.current = dicho;
+  const d = ultimo.current;
   useEffect(() => {
     if (!el) return;
     if (el.matches(':popover-open')) el.hidePopover();
     if (dicho) el.showPopover();
   }, [el, dicho]);
   return (
-    <div ref={setEl} popover="manual" className={dicho?.malo ? 'dicho malo' : 'dicho'} role="status">
-      {dicho && <><span>{dicho.texto}</span>{dicho.accion && <button type="button" onClick={() => { const f = dicho.accion?.hacer; callar(); f?.(); }}>{dicho.accion.titulo}</button>}</>}
+    <div ref={setEl} popover="manual" className={d?.malo ? 'dicho malo' : 'dicho'} role="status">
+      {d && <><span>{d.texto}</span>{d.accion && <button type="button" onClick={() => { const f = d.accion?.hacer; callar(); f?.(); }}>{d.accion.titulo}</button>}</>}
     </div>
   );
 }

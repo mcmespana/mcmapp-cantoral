@@ -41,6 +41,10 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.
 - El estilo se llama «Siete notas» y es distinto al del cantoral. Los colores tienen dos trabajos: `--acento` (frambuesa) es lo que se pulsa, lo elegido y los acordes, siempre el mismo; `--c` dice dónde estás, y lo pone `tinte()` en cada sección, categoría y evento. Un acorde nunca lleva el color de su nota. La cabecera de cada sección lleva su ficha de color, el título en tinta y un tono suave de fondo: nunca una banda maciza. Los títulos van en Gabarito y todo lo demás en Rubik.
+- Lo que se pulsa es redondo; lo que se rellena, las filas y las teclas de los acordes tienen esquinas. Las casillas, los desplegables y la equis de buscar son nuestros, no los del navegador: basta con usar `input`, `select` y `details` normales. Un `input` de casilla suelto dentro de `.ajuste` sale como interruptor.
+- Un solo botón `principal` a la vista. En escritorio, lo que solo hace falta con el ratón encima no se ve el resto del tiempo.
+- Al pulsar, el botón se hunde al momento y vuelve despacio (`--sale`). Los menús salen de su botón y los diálogos suben un poco. Lo que se abre con el teclado, como la paleta, no se anima. En un diálogo, `data-foco` dice dónde se empieza a escribir.
+- Antes de dar por buena una pantalla: 1280×720, 1440×900 y 2560×1440, claro y oscuro, y luego iPad y móvil; y con títulos, etiquetas y nombres larguísimos.
 - En el escritorio (desde 1240 px) la lista enseña la hoja al pasar por encima o con las flechas. Intro abre y `x` elige.
 - La hoja se pinta con `mcm-sheet.js`, el mismo código que usan las apps. `scripts/hoja.mjs` lo copia de `scripts/admin/static/`.
 - `src/motor/app.ts` repite lo que `crear_songs_json.py` y `packs.py` quitan antes de publicar. Un test comprueba que dan lo mismo.
