@@ -92,7 +92,7 @@ export function Ficha({ fila, cerrar, flota }: { fila: Fila; cerrar: () => void;
   );
 }
 
-function Enlaces({ datos, poner }: { datos: Record<string, string[]>; poner: (n: string, v: string[]) => void }) {
+export function Enlaces({ datos, poner }: { datos: Record<string, string[]>; poner: (n: string, v: string[]) => void }) {
   const lista = leerEnlaces(datos);
   const [suena, setSuena] = useState('');
   const campo = useRef<HTMLInputElement>(null);
@@ -129,7 +129,7 @@ function Enlaces({ datos, poner }: { datos: Record<string, string[]>; poner: (n:
           </div>
         );
       })}
-      <input ref={campo} placeholder="Pega aquí un enlace" aria-label="Añadir un enlace" inputMode="url"
+      <input ref={campo} data-foco placeholder="Pega aquí un enlace" aria-label="Añadir un enlace" inputMode="url"
         onPaste={(e) => { if (anadir(e.clipboardData.getData('text/plain'))) e.preventDefault(); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && anadir(e.currentTarget.value)) e.currentTarget.value = ''; }}
         onBlur={(e) => { if (anadir(e.target.value)) e.target.value = ''; }} />

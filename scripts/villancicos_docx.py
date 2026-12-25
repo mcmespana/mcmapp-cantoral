@@ -1409,7 +1409,14 @@ def layout_text(song: Song) -> str:
 
 # ─────────────────────────── API ─────────────────────────── #
 
+# Uno más nuevo que el del repositorio. En la nube no se puede escribir en él:
+# lo pone scripts/admin/fuentes_api.py.
+NUEVO: Optional[Path] = None
+
+
 def find_docx() -> Optional[Path]:
+    if NUEVO and NUEVO.exists():
+        return NUEVO
     found = sorted(VILLANCICOS_DIR.glob(DOCX_GLOB))
     return found[0] if found else None
 

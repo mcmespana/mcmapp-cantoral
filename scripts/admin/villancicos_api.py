@@ -288,6 +288,46 @@ def bulk_wanted_from_index(pairs) -> List[dict]:
     return out
 
 
+def read_page(srv, page: int, titles: List[str], page_pdf, *, client=None, retries: int = 1,
+              file_label: str = "cantoral-2008") -> List[dict]:
+    """Una página leída con IA, pidiendo solo esos títulos. Para cada uno, en
+    su orden, {song, uploads} o {error}. No escribe nada."""
+    import ai_review
+    import song_reader as sr
+
+    err = ""
+    for _attempt in range(retries + 1):
+        try:
+            data, mt = sr.prepare_upload(page_pdf(page), "application/pdf", f"{file_label}-p{page}.pdf")
+            res = sr.read_files([(data, mt)], categories=[c["title"] for c in srv.list_categories()],
+                                client=client, only=titles)
+            break
+        except (sr.ReadError, ai_review.ReviewError, OSError, ValueError) as e:
+            err = str(e)
+    else:
+        return [{"error": f"No se pudo leer la página {page}: {err}"} for _ in titles]
+    pairs = pair_read_songs(titles, res["songs"])
+    why = "; ".join(res.get("ignored") or [])
+    return [{"song": res["songs"][pairs[i]], "uploads": res.get("uploads") or []} if i in pairs else
+            {"error": "La IA no la ha encontrado en la página" + (f" ({why})" if why else "") + "."}
+            for i in range(len(titles))]
+
+
+def baja_google_doc(url: str) -> bytes:
+    """El .docx de un Google Doc compartido con «cualquiera con el enlace»."""
+    import web_import as wi
+    m = re.search(r"docs\.google\.com/document/d/([\w-]{10,})", url)
+    if not m:
+        abort(400, "Pega el enlace del Google Doc (docs.google.com/document/d/…).")
+    try:
+        data = wi.fetch(f"https://docs.google.com/document/d/{m.group(1)}/export?format=docx")["data"]
+    except wi.FetchError as e:
+        abort(502, str(e))
+    if not data.startswith(b"PK"):
+        abort(502, "Google no ha devuelto un .docx: ¿está compartido como «cualquier persona con el enlace»?")
+    return data
+
+
 def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update=None,
                     retries: int = 1, category_key: str = NAVIDAD, source: str = SOURCE_2008,
                     file_label: str = "cantoral-2008") -> List[dict]:
@@ -304,44 +344,24 @@ def read_2008_batch(srv, wanted: List[dict], page_pdf, *, client=None, on_update
     `source` (su {fuente:}, con «{page}») y `file_label` (nombre del PDF que ve
     la IA). Receta en docs/IMPORTAR_CANTORAL_ESCANEADO.md.
     """
-    import ai_review
-    import song_reader as sr
-
     items = [dict(w, status="waiting", error="") for w in wanted]
     notify = on_update or (lambda _items: None)
     pages: Dict[int, List[dict]] = {}
     for it in items:
         pages.setdefault(int(it["page"]), []).append(it)
-    cats = [c["title"] for c in srv.list_categories()]
     notify(items)
     for page, group in pages.items():
         for it in group:
             it["status"] = "reading"
         notify(items)
-        res, err = None, ""
-        for _attempt in range(retries + 1):
-            try:
-                data, mt = sr.prepare_upload(page_pdf(page), "application/pdf", f"{file_label}-p{page}.pdf")
-                res = sr.read_files([(data, mt)], categories=cats, client=client,
-                                    only=[it["title"] for it in group])
-                break
-            except (sr.ReadError, ai_review.ReviewError, OSError, ValueError) as e:
-                err = str(e)
-        if res is None:
-            for it in group:
-                it.update(status="error", error=f"No se pudo leer la página {page}: {err}")
-            notify(items)
-            continue
-        pairs = pair_read_songs([it["title"] for it in group], res["songs"])
-        for i, it in enumerate(group):
-            j = pairs.get(i)
-            if j is None:
-                why = "; ".join(res.get("ignored") or [])
-                it.update(status="error", error="La IA no la ha encontrado en la página"
-                          + (f" ({why})" if why else "") + ". Prueba con ✨ Leer con IA.")
+        read = read_page(srv, page, [it["title"] for it in group], page_pdf, client=client,
+                         retries=retries, file_label=file_label)
+        for it, got in zip(group, read):
+            if "error" in got:
+                it.update(status="error", error=got["error"])
                 continue
             try:
-                it.update(create_2008_song(srv, it, res["songs"][j], res.get("uploads") or [],
+                it.update(create_2008_song(srv, it, got["song"], got["uploads"],
                                            category_key=category_key, source=source),
                           status="done")
             except (ValueError, OSError) as e:
@@ -593,18 +613,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     def word_refresh():
         """Baja la última versión del Google Doc (compartido «cualquiera con el
         enlace») como .docx y sustituye la del repo (la vieja va a backup)."""
-        import web_import as wi
-        url = (request.get_json(silent=True) or {}).get("url") or ""
-        m = re.search(r"docs\.google\.com/document/d/([\w-]{10,})", url)
-        if not m:
-            abort(400, "Pega el enlace del Google Doc (docs.google.com/document/d/…).")
-        try:
-            got = wi.fetch(f"https://docs.google.com/document/d/{m.group(1)}/export?format=docx")
-        except wi.FetchError as e:
-            abort(502, str(e))
-        data = got["data"]
-        if not data.startswith(b"PK"):
-            abort(502, "Google no ha devuelto un .docx: ¿está compartido como «cualquier persona con el enlace»?")
+        data = baja_google_doc((request.get_json(silent=True) or {}).get("url") or "")
         current = vd.find_docx()
         target = current or (vd.VILLANCICOS_DIR / "Cantoral Villancicos Solidarios - Canciones Nuevas.docx")
         if current is not None and current.read_bytes() == data:
@@ -684,6 +693,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             w.write(buf)
             pdf_cache[n] = buf.getvalue()
         return pdf_cache[n]
+
+    app.extensions["pagina_2008"] = page_bytes  # para el editor nuevo (fuentes_api.py)
 
     @app.route("/api/villancicos/pdf/page/<int:n>")
     def pdf_page(n):

@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { almacen } from '../almacen';
 import {
-  borrarEtiqueta, colocar, compactar, crear, etiquetar, etiquetas, fundirEtiquetas, leerCatalogo, type Lote, moverACategoria, numerar, numeroFinal,
-  numeroLibre, ponerEstado, ponerSub, SIN_RESERVAS, tambienEn,
+  abrirHueco, alFinal, borrarEtiqueta, colocar, compactar, crear, etiquetar, etiquetas, fundirEtiquetas, leerCatalogo, type Lote, moverACategoria, numerar, numeroFinal,
+  numeroLibre, ponerEstado, ponerSub, SIN_RESERVAS, sugerirTags, tambienEn,
 } from './catalogo';
+import { filtrar, SIN_FILTRO } from './filtrar';
 import { letraDeWord } from './fuentes';
 import { parecido } from './titulos';
 
@@ -223,4 +224,41 @@ it('las secciones del Word van a su categoría de hoy, aunque la letra sea otra'
   ]));
   const de = (letra: string, seccion: string) => letraDeWord(c, { letra, seccion });
   expect(['A. Cantos de Entrada', 'B. Piedad y Gloria', 'F. Santos', 'J. Salidas', 'L. Alianza', 'M. Acción de Gracias', 'N. Pascua', 'N+1. Estribillos Cortos'].map((s) => de(s.split('.')[0], s)).join(' ')).toBe('A B F J M L O Y');
+});
+
+describe('lo que ya hacía el editor viejo', () => {
+  beforeEach(() => {
+    almacen.cargado = false;
+    almacen.cargar(mini());
+  });
+
+  it('deja un hueco delante de una y las que van seguidas corren', () => {
+    haz(abrirHueco(almacen.cat, 'A', 2));
+    expect(numeros()).toBe('1:Uno 3:Dos 4:Tres 5:Cinco');
+  });
+  it('pasa varias al final, una detrás de otra, y en Navidad después del 18', () => {
+    haz(alFinal(almacen.cat, [`${A}01.uno.cho`, `${A}02.dos.cho`, 'songs/N. Navidad/04.noche.cho'], SIN_RESERVAS));
+    expect(numeros()).toBe('3:Tres 5:Cinco 6:Uno 7:Dos');
+    expect(almacen.cat.de('N').map((f) => f.numero)).toEqual([0, 19]);
+  });
+  it('ordena del revés y por número en todas las categorías a la vez', () => {
+    const salen = (x: object) => filtrar(almacen.cat, { ...SIN_FILTRO, ...x }, { alias: new Map(), cambios: new Set(), mano: () => false }).map((f) => `${f.letra}${f.numero}`).join(' ');
+    expect(salen({ baja: true })).toBe('A5 A3 A2 A1 N4 N0');
+    expect(salen({ orden: 'numeros' })).toBe('N0 A1 A2 A3 N4 A5');
+    expect(salen({ orden: 'titulo', baja: true })).toBe('A1 A3 N4 N0 A2 A5');
+  });
+});
+
+it('propone etiquetas por lo que dice la canción; por la categoría, solo si casi todas las suyas son de ahí', () => {
+  almacen.cargado = false;
+  almacen.cargar({
+    ...mini(), 'songs/tags.json': '{}',
+    'songs/A. Entrada/06.seis.cho': cancion('Seis', '{tag: fiesta}\n{tag: suelta}\n'), 'songs/A. Entrada/07.siete.cho': cancion('Siete', '{tag: fiesta}\n'),
+    'songs/N. Navidad/05.a.cho': cancion('Aa', '{tag: suelta}\n'), 'songs/N. Navidad/06.b.cho': cancion('Bb', '{tag: suelta}\n'),
+  });
+  const de = (texto: string, solo = false) => sugerirTags(etiquetas(almacen.cat), 'Otra', 'A', texto, 6, solo).map((e) => e.slug);
+  expect(de('[G]Hola')).toEqual(expect.arrayContaining(['fiesta']));
+  expect(de('[G]Hola')).not.toContain('suelta');
+  expect(de('[G]Hola', true)).toEqual([]);
+  expect(de('Ave [G]María', true)).toEqual(['maria']);
 });

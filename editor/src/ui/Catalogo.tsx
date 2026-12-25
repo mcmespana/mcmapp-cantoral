@@ -1,22 +1,23 @@
 /** Todas las canciones: buscarlas, ordenarlas arrastrando y cambiarlas de muchas en muchas. */
 import { type Persona, useCompaneros } from '../companeros';
-import { CircleDot, FoldVertical, GripVertical, Link2, ListPlus, MoreHorizontal, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { BetweenHorizontalStart, CircleDot, FoldVertical, GripVertical, Link2, ListPlus, MoreHorizontal, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
 import { tinteCategoria } from '../colores';
 import { reservas, useFuentes } from '../fuentes';
 import { mostrar, type Notacion } from '../motor/acordes';
 import {
-  type Categoria, cerrarHueco, colocar, compactar, ESTADOS, type Etiqueta, etiquetas, type Fila, moverACategoria, NAVIDAD, numerar, usados,
+  abrirHueco, type Categoria, cerrarHueco, colocar, compactar, ESTADOS, type Etiqueta, etiquetas, type Fila, moverACategoria, NAVIDAD, numerar, usados,
   ponerCampo,
 } from '../motor/catalogo';
 import { leerDatos } from '../motor/cancion';
-import { adivinar, leerEnlaces, TIPOS, valorEnlace } from '../motor/enlaces';
+import { TIPOS, type TipoEnlace } from '../motor/enlaces';
 import { buscable, type Filtro, filtrar, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
 import { abrirCancion, avisar, enlace, hacer, ir, ponerCola, useAjuste, useAncho } from '../navegar';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
 import { Categorias, LetraColor } from './Categorias';
 import { Escalera } from './Escalera';
+import { Enlaces } from './Ficha';
 import { Hoja } from './Hoja';
 import { Caras } from './Gente';
 import { Cabecera, cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
@@ -37,29 +38,16 @@ interface Soltar {
   letra: string | null;
 }
 
-/** Pegar un vídeo o un audio sin abrir la canción. */
+/** Los vídeos y audios, sin abrir la canción. */
 function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
-  const datos = leerDatos(f.texto);
-  const lista = leerEnlaces(datos);
   return (
-    <Menu clase="boton-medios" etiqueta={`Vídeos y audios de ${f.titulo}`} ancho={340} boton={boton}>
-      {(cerrar) => {
-        const anadir = (t: string) => {
-          const e = adivinar(t);
-          if (!e) return false;
-          cerrar();
-          if (lista.some((x) => x.url === e.url)) avisar('Ese enlace ya estaba.');
-          else hacer(ponerCampo(almacen.cat, f.path, e.tipo, [...(datos[e.tipo] ?? []), valorEnlace(e)], `${TIPOS[e.tipo]} en «${f.titulo}»`));
-          return true;
-        };
-        return (
-          <div className="menu-campos">
-            {lista.map((e) => <a key={e.url} href={e.url} target="_blank" rel="noreferrer">{e.nombre || TIPOS[e.tipo]}</a>)}
-            <input placeholder="Pega un enlace" aria-label="Enlace" inputMode="url" onPaste={(e) => { if (anadir(e.clipboardData.getData('text/plain'))) e.preventDefault(); }} onKeyDown={(e) => { if (e.key === 'Enter') anadir(e.currentTarget.value); }} />
-            <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${f.titulo} ${f.autor}`)}`} target="_blank" rel="noreferrer">Buscarla en YouTube</a>
-          </div>
-        );
-      }}
+    <Menu clase="boton-medios" etiqueta={`Vídeos y audios de ${f.titulo}`} ancho={440} boton={boton}>
+      {() => (
+        <div className="menu-campos">
+          <Enlaces datos={leerDatos(f.texto)} poner={(n, v) => hacer(ponerCampo(almacen.cat, f.path, n, v, `${TIPOS[n as TipoEnlace]} en «${f.titulo}»`))} />
+          <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${f.titulo} ${f.autor}`)}`} target="_blank" rel="noreferrer">Buscarla en YouTube</a>
+        </div>
+      )}
     </Menu>
   );
 }
@@ -161,7 +149,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
   );
   const agrupa = x.orden === 'numero' && !x.busca;
   // Con filtros que se saltan canciones, arrastrar entre dos no diría dónde.
-  const ordenable = agrupa && !x.estado && !x.medio && !x.tag && !x.solo;
+  const ordenable = agrupa && !x.baja && !x.estado && !x.medio && !x.tag && !x.solo;
   const grupos = useMemo(() => {
     if (!agrupa) return [{ c: null as Categoria | null, filas: salen }];
     return cat.categorias.map((c) => ({ c, filas: salen.filter((y) => y.categoria === c) })).filter((g) => g.filas.length || (ordenable && (!x.letra || x.letra === g.c.letra)));
@@ -312,7 +300,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
     caja.current?.scrollTo(0, 0);
   }, []);
   const pildora = (n: string, puesta: boolean, x2: Partial<Filtro>, quita: Partial<Filtro>) => <button type="button" className="pildora" aria-pressed={puesta} onClick={() => cambia(puesta ? quita : x2)}>{n}</button>;
-  const masFiltros = [f.medio, f.tag, f.solo === 'mano', f.orden !== 'numero'].filter(Boolean).length;
+  const masFiltros = [f.medio, f.tag, f.solo === 'mano', f.orden !== 'numero' || f.baja].filter(Boolean).length;
 
   return (
     <div className="pagina" onKeyDown={(e) => { if (e.key === 'Escape' && marcadas.size) setMarcadas(new Set()); }}>
@@ -343,13 +331,14 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                 <option value="">Cualquiera</option><option value="cualquiera">Con algo por revisar</option><option value="lista">Listas</option><option value="revisar">Por revisar</option><option value="acordes">Revisar acordes</option>
               </select></label>
               <label><span>Orden</span><select value={f.orden} onChange={(e) => cambia({ orden: e.target.value as Filtro['orden'] })}>
-                <option value="numero">Por número</option><option value="titulo">Por título</option><option value="autor">Por autor</option>
+                <option value="numero">Por categoría y número</option><option value="numeros">Por número, todas seguidas</option><option value="titulo">Por título</option><option value="autor">Por autor</option>
               </select></label>
+              <label className="linea"><input type="checkbox" checked={f.baja} onChange={(e) => cambia({ baja: e.target.checked })} /><span>Del revés</span></label>
               {fuentes && <label className="linea"><input type="checkbox" checked={f.solo === 'mano'} onChange={(e) => cambia({ solo: e.target.checked ? 'mano' : '' })} /><span>Solo las que no están en el Word</span></label>}
             </div>
           )}
         </Menu>
-        {(hayFiltro(f) || f.orden !== 'numero') && <button type="button" className="pildora" onClick={() => cambia(SIN_FILTRO)}><X size={15} />Quitar filtros</button>}
+        {(hayFiltro(f) || f.orden !== 'numero' || f.baja) && <button type="button" className="pildora" onClick={() => cambia(SIN_FILTRO)}><X size={15} />Quitar filtros</button>}
         <span className="cuenta">{cuantas(salen.length)}</span>
       </div>
 
@@ -420,6 +409,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
           <MenuEstado filas={elegidas} boton={<><CircleDot size={17} /><span>Estado</span></>} />
           <Menu etiqueta="Etiquetas" ancho={300} boton={<><Tag size={17} /><span>Etiquetas</span></>}>{() => <PanelEtiquetas paths={[...marcadas]} />}</Menu>
           <MenuMover filas={elegidas} />
+          {elegidas.length === 1 && !!elegidas[0].numero && <button type="button" title={`Deja libre el ${elegidas[0].numero}: esta y las siguientes corren uno`} onClick={() => hacer(abrirHueco(almacen.cat, elegidas[0].letra, elegidas[0].numero as number))}><BetweenHorizontalStart size={17} /><span>Hueco antes</span></button>}
           <MenuNavidad filas={elegidas} />
           <MenuRepertorio filas={elegidas} />
           <BotonBorrar filas={elegidas} />

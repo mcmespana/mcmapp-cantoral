@@ -1,5 +1,5 @@
 /** Canciones que aún no están en el cantoral, vengan de donde vengan, y cómo entran. */
-import { abrirHueco, type Catalogo, conDato, crear, type Estado, type Fila, leerCatalogo, type Lote, NAVIDAD, numeroLibre, type Reservas, usados } from './catalogo';
+import { abrirHueco, type Catalogo, conDato, conEstado, crear, type Estado, type Fila, leerCatalogo, type Lote, NAVIDAD, lote, numeroLibre, type Reservas, usados } from './catalogo';
 import { transportar } from './acordes';
 import { dato, leerDatos, transportarCancion } from './cancion';
 import type { Situacion } from './fuentes';
@@ -13,8 +13,19 @@ export interface Original {
 export interface Version {
   nombre: string;
   texto?: string;
-  pedir?: () => Promise<{ texto: string; original?: Original }>;
+  /** Con `otraVez`, sin mirar lo que ya se hubiera bajado o leído. */
+  pedir?: (otraVez?: boolean) => Promise<Traida>;
   original?: Original;
+  /** La página de la que sale. */
+  url?: string;
+  /** Cómo se llama volver a pedirla: «Bajarla otra vez». */
+  repetir?: string;
+}
+export interface Traida {
+  texto: string;
+  original?: Original;
+  /** Lo que dudó la IA al leerla. */
+  avisos?: string[];
 }
 export interface Candidata {
   id: string;
@@ -97,6 +108,31 @@ export function anadir(cat: Catalogo, entradas: Entrada[], reservas: Reservas): 
   const n = crear(c, nuevas);
   return { ...junta(l, n), paths: n.paths };
 }
+
+/**
+ * La letra y los acordes nuevos en la canción que ya está. Conserva su número,
+ * su nombre (los repertorios la buscan por él) y todo lo que ya tuviera puesto:
+ * etiquetas, enlaces, tipo… Del texto nuevo solo mandan el tono y la cejilla, que van
+ * juntos: una cejilla vieja con los acordes nuevos sonaría en otro tono.
+ */
+export function reemplazar(cat: Catalogo, path: string, texto: string, estado: Estado): Lote {
+  const f = cat.porPath.get(path);
+  const l = lote(f ? `«${f.titulo}» con la letra y los acordes nuevos` : '');
+  // En blanco no se cambia por nada: se perdería la que hay.
+  if (!f || sinLetra(texto)) return l;
+  let t = `${texto.replace(/\r\n?/g, '\n').trimEnd()}\n`;
+  const nuevos = leerDatos(t);
+  for (const [k, v] of Object.entries(leerDatos(f.texto))) {
+    if (k === 'x_mcm_revisar' || ((k === 'key' || k === 'capo') && (nuevos.key || nuevos.capo))) continue;
+    t = conDato(t, k, v);
+  }
+  t = conEstado(t, estado);
+  if (t !== f.texto) l.pon.set(path, t);
+  return l;
+}
+
+/** Solo tiene datos: ni una línea de letra o acordes. */
+export const sinLetra = (texto: string) => !texto.replace(/\{[^}]*\}/g, '').trim();
 
 export const yaHay = (cat: Catalogo, titulo: string, clave: (s: string) => string): Fila | undefined => {
   const k = clave(titulo);

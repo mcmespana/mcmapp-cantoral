@@ -7,8 +7,11 @@ import { useAjuste, useOscuro } from '../navegar';
 
 interface Motor {
   render(cho: string, o: Record<string, unknown>): { html: string; error?: unknown };
+  chorusStyles?: { id: string; name: string }[];
 }
 const motor = () => (globalThis as { MCMSheet?: Motor }).MCMSheet;
+/** Las formas de marcar el estribillo que ofrece la app. */
+export const estilosEstribillo = () => (motor()?.chorusStyles ?? []).map((e) => ({ id: e.id, nombre: e.name }));
 let carga: Promise<void> | null = null;
 
 /** El código que pinta la hoja es el de MCM Cantoral: pesa, así que se trae cuando hace falta. */
