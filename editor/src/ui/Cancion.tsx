@@ -34,6 +34,7 @@ export function Cancion({ path }: { path: string }) {
   const [vistas, setVistas] = useAjuste<Vista[]>('vistas', ['hoja', 'acordes']);
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro] = useAjuste('oscuro', false);
+  const [junta, setJunta] = useAjuste('junta', false);
   const [ficha, setFicha] = useAjuste('ficha', false);
   const [panel, setPanel] = useState<'' | 'avisos' | 'historial' | 'ia'>('');
   const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : 3;
@@ -100,7 +101,7 @@ export function Cancion({ path }: { path: string }) {
   const copiar = () => navigator.clipboard.writeText(texto).then(() => avisar('ChordPro copiado.'), () => avisar('El navegador no ha dejado copiar.', undefined, true));
 
   return (
-    <div className="editor">
+    <div className={junta ? 'editor junta' : 'editor'}>
       <header className="cabecera">
         <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
         <div className="titulo">
@@ -152,6 +153,7 @@ export function Cancion({ path }: { path: string }) {
                 <hr />
                 <Opcion icono={<Copy size={17} />} onClick={y(copiar)}>Copiar el ChordPro</Opcion>
                 <Opcion icono={<Download size={17} />} onClick={y(descargar)}>Descargar el archivo</Opcion>
+                <Opcion elegida={junta} onClick={y(() => setJunta(!junta))}>Líneas más juntas</Opcion>
                 <Opcion onClick={y(() => setNotacion(notacion === 'ES' ? 'EN' : 'ES'))}>Acordes en {notacion === 'ES' ? 'C D E' : 'Do Re Mi'}</Opcion>
                 <hr />
                 <Opcion icono={<Trash2 size={17} />} peligro onClick={y(() => {

@@ -6,6 +6,7 @@ import {
   borrarEtiqueta, colocar, compactar, crear, etiquetar, etiquetas, fundirEtiquetas, leerCatalogo, type Lote, moverACategoria, numerar, numeroFinal,
   numeroLibre, ponerEstado, ponerSub, SIN_RESERVAS, tambienEn,
 } from './catalogo';
+import { letraDeWord } from './fuentes';
 import { parecido } from './titulos';
 
 const cancion = (t: string, mas = '') => `{title: ${t}}\n{key: G}\n${mas}\n[G]Hola\n`;
@@ -165,4 +166,14 @@ describe('con el cantoral de verdad', () => {
 it('parecido es el de difflib', () => {
   expect(parecido('ande la marimorena', 'ande ande la marimorena')).toBeCloseTo(0.878, 3);
   expect(parecido('abcd', 'bcde')).toBe(0.75);
+});
+
+it('las secciones del Word van a su categoría de hoy, aunque la letra sea otra', () => {
+  const songs = join(__dirname, '../../../songs');
+  const c = leerCatalogo(new Map([
+    ['songs/indice.json', readFileSync(join(songs, 'indice.json'), 'utf8')],
+    ...readdirSync(songs, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => [`songs/${d.name}/01.x.cho`, cancion('X')] as const),
+  ]));
+  const de = (letra: string, seccion: string) => letraDeWord(c, { letra, seccion });
+  expect(['A. Cantos de Entrada', 'B. Piedad y Gloria', 'F. Santos', 'J. Salidas', 'L. Alianza', 'M. Acción de Gracias', 'N. Pascua', 'N+1. Estribillos Cortos'].map((s) => de(s.split('.')[0], s)).join(' ')).toBe('A B F J M L O Y');
 });

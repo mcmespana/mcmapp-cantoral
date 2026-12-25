@@ -5,10 +5,10 @@ import { almacen, apuntar, pedir, recordar, useAlmacen } from '../almacen';
 import { useFuentes } from '../fuentes';
 import { dato } from '../motor/cancion';
 import { etiquetas, sugerirTags } from '../motor/catalogo';
-import { buscarDoce, type DeDoce } from '../motor/fuentes';
+import { buscarDoce, letraDeWord, type DeDoce } from '../motor/fuentes';
 import { aplicarCorrecciones, type RespuestaIa } from '../motor/ia';
 import { claveTitulo } from '../motor/titulos';
-import { type Candidata, conCabecera, type Original, type Version, yaHay } from '../motor/traer';
+import { type Candidata, conCabecera, conTags, type Original, type Version, yaHay } from '../motor/traer';
 import { avisar, avisarFallo, enlace, ir, useAjuste, useAncho } from '../navegar';
 import { type Donde, ElegirDonde, ListaCandidatas, meter } from './Importar';
 import { Hoja } from './Hoja';
@@ -28,7 +28,7 @@ export function Traer({ lista }: { lista: string }) {
   const word = useMemo((): Candidata[] => {
     if (!fuentes || !cotejo) return [];
     return fuentes.word.map((w): Candidata => ({
-      id: w.id, titulo: w.titulo, autor: w.autor, letra: cat.porLetra.has(w.letra) ? w.letra : '', numero: w.posicion && !w.archivo ? w.posicion : null,
+      id: w.id, titulo: w.titulo, autor: w.autor, letra: letraDeWord(cat, w), numero: w.posicion && !w.archivo ? w.posicion : null,
       sitio: w.posicion && w.letra ? `${w.letra} ${w.posicion}` : '', grupo: w.archivo ? w.archivo.replace(/\.docx$/, '') : w.seccion || 'Sin categoría',
       versiones: [
         { nombre: 'Word', texto: w.cho },
@@ -262,7 +262,7 @@ function Pegar({ letra }: { letra: string }) {
   const anade = (abrir: boolean) => {
     apuntar('letraNueva', d.letra);
     let t = cho || conCabecera('', { title: titulo, artist: autor });
-    for (const s of tags) t = t.replace(/^(\{title:[^\n]*\n?)/m, `$1{tag: ${s}}\n`);
+    if (tags.size) t = conTags(t, tags);
     const paths = meter([{ ...d, texto: t, empuja: d.numero !== null, original: p.texto ? original : undefined }], abrir);
     if (!paths.length) return;
     const quedan = varias.filter((_, k) => k !== i);

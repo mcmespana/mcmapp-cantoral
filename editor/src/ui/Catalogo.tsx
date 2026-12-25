@@ -6,7 +6,10 @@ import { reservas, useFuentes } from '../fuentes';
 import { mostrar, type Notacion } from '../motor/acordes';
 import {
   type Categoria, cerrarHueco, colocar, compactar, ESTADOS, type Etiqueta, etiquetas, type Fila, moverACategoria, NAVIDAD, numerar, usados,
+  ponerCampo,
 } from '../motor/catalogo';
+import { leerDatos } from '../motor/cancion';
+import { adivinar, leerEnlaces, TIPOS, valorEnlace } from '../motor/enlaces';
 import { buscable, type Filtro, filtrar, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
 import { abrirCancion, avisar, enlace, hacer, ir, ponerCola, useAjuste, useAncho } from '../navegar';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
@@ -25,6 +28,33 @@ interface Soltar {
   fila: string | null;
   lado: 'antes' | 'despues';
   letra: string | null;
+}
+
+/** Pegar un vídeo o un audio sin abrir la canción. */
+function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
+  const datos = leerDatos(f.texto);
+  const lista = leerEnlaces(datos);
+  return (
+    <Menu clase="boton-medios" etiqueta={`Vídeos y audios de ${f.titulo}`} ancho={340} boton={boton}>
+      {(cerrar) => {
+        const anadir = (t: string) => {
+          const e = adivinar(t);
+          if (!e) return false;
+          cerrar();
+          if (lista.some((x) => x.url === e.url)) avisar('Ese enlace ya estaba.');
+          else hacer(ponerCampo(almacen.cat, f.path, e.tipo, [...(datos[e.tipo] ?? []), valorEnlace(e)], `${TIPOS[e.tipo]} en «${f.titulo}»`));
+          return true;
+        };
+        return (
+          <div className="menu-campos">
+            {lista.map((e) => <a key={e.url} href={e.url} target="_blank" rel="noreferrer">{e.nombre || TIPOS[e.tipo]}</a>)}
+            <input placeholder="Pega un enlace" aria-label="Enlace" inputMode="url" onPaste={(e) => { if (anadir(e.clipboardData.getData('text/plain'))) e.preventDefault(); }} onKeyDown={(e) => { if (e.key === 'Enter') anadir(e.currentTarget.value); }} />
+            <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${f.titulo} ${f.autor}`)}`} target="_blank" rel="noreferrer">Buscarla en YouTube</a>
+          </div>
+        );
+      }}
+    </Menu>
+  );
 }
 
 const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, marcar, abrir, coger }: {
@@ -50,7 +80,7 @@ const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, toca
           {f.tags.length > 3 && <span className="tag" title={f.tags.slice(3).map((t) => tags.get(t)?.label ?? t).join(', ')}>+{f.tags.length - 3}</span>}
         </span>
       )}
-      {!estrecho && <span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}</span>}
+      {!estrecho && <EnlaceRapido f={f} boton={<span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}{!enlaces && <Plus size={15} className="mas" />}</span>} />}
       <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>
       <MenuEstado filas={[f]} clase={`estado-fila${f.estado ? '' : ' lista'}`} boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} />{!estrecho && <span>{ESTADOS[f.estado]}</span>}</>} />
       {tocada && <span className="tocada" title="Con cambios sin publicar" />}

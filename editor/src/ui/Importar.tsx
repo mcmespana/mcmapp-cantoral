@@ -3,11 +3,13 @@ import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronDown, Pencil, Search 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
 import { reservas, useFuentes } from '../fuentes';
-import { type Estado, ESTADOS, lote, NAVIDAD, numeroLibre, slugDe, tambienEn, usados } from '../motor/catalogo';
+import { mostrar, type Notacion } from '../motor/acordes';
+import { dato, leerDatos } from '../motor/cancion';
+import { type Estado, ESTADOS, etiquetas, lote, NAVIDAD, numeroLibre, slugDe, sugerirTags, tambienEn, usados } from '../motor/catalogo';
 import { IGNORADAS } from '../motor/fuentes';
 import { llano } from '../motor/titulos';
-import { anadir, type Candidata, type Entrada, type Original } from '../motor/traer';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, useAncho } from '../navegar';
+import { anadir, type Candidata, conTags, entreTonos, enTono, type Entrada, type Original } from '../motor/traer';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, useAjuste, useAncho } from '../navegar';
 import { MapaNumeros } from './Acciones';
 import { Hoja } from './Hoja';
 import { VerOriginal } from './Originales';
@@ -96,7 +98,18 @@ export function PanelCandidata({ c, volver, hecho, mas }: { c: Candidata; volver
   const [fallo, setFallo] = useState('');
   const [ver, setVer] = useState<'hoja' | 'texto' | 'original'>(c.ver ?? 'hoja');
   const [d, setD] = useState<Donde>({ letra: c.letra, numero: c.numero, sub: c.sub ?? '', estado: c.estado });
+  const [tags, setTags] = useState<ReadonlySet<string>>(new Set());
+  const [notacion] = useAjuste<Notacion>('notacion', 'ES');
   const version = c.versiones[k] ?? c.versiones[0];
+  const sugeridas = useMemo(() => {
+    if (!t || !d.letra) return [];
+    const ya = new Set(leerDatos(t.texto).tag ?? []);
+    return sugerirTags(etiquetas(cat), c.titulo, d.letra, t.texto, 5).filter((e) => !ya.has(e.slug));
+  }, [t, d.letra, cat, c.titulo]);
+  // Otra versión puede venir en otro tono: el bueno es el de la fuente de la que salió.
+  const suTono = dato(c.versiones[0].texto ?? '', 'key');
+  const otroTono = t ? dato(t.texto, 'key') : '';
+  const cambiaTono = k > 0 && entreTonos(otroTono, suTono) !== 0;
   useEffect(() => {
     let vale = true;
     setT(null);
@@ -110,7 +123,7 @@ export function PanelCandidata({ c, volver, hecho, mas }: { c: Candidata; volver
     if (!t) return;
     // Lo de su Word o PDF se guarda aunque se elija otra versión, para comparar.
     const original = t.original ?? c.versiones[0].original;
-    const paths = meter([{ ...d, texto: t.texto, empuja: d.numero !== null, original }], abrir);
+    const paths = meter([{ ...d, texto: tags.size ? conTags(t.texto, tags) : t.texto, empuja: d.numero !== null, original }], abrir);
     if (paths.length && !abrir) hecho(paths);
   };
   const nav = cat.porClave.get(NAVIDAD);
@@ -129,6 +142,7 @@ export function PanelCandidata({ c, volver, hecho, mas }: { c: Candidata; volver
         </div>
       )}
       {c.avisos.length > 0 && k === 0 && <ul className="nota avisos-lista">{c.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
+      {cambiaTono && t && <p className="aviso-linea">En {c.versiones[0].nombre} está en {mostrar(suTono, notacion)} y aquí en {mostrar(otroTono, notacion)}.<button type="button" onClick={() => setT({ ...t, texto: enTono(t.texto, suTono) })}>Pasarla a {mostrar(suTono, notacion)}</button></p>}
       <div className="candidata-ver">
         {fallo ? <Vacio titulo="No la he podido traer"><p>{fallo}</p><button type="button" onClick={() => { setFallo(''); textoDe(c, k).then(setT, (e: Error) => setFallo(e.message)); }}>Probar otra vez</button></Vacio>
           : !t ? <p className="nota">Trayendo {version.nombre}…</p>
@@ -142,6 +156,7 @@ export function PanelCandidata({ c, volver, hecho, mas }: { c: Candidata; volver
           </Menu>
         ) : (
           <>
+            {falta && sugeridas.length > 0 && <div className="pildoras" role="group" aria-label="Etiquetas que le pueden ir bien">{sugeridas.map((e) => <button type="button" key={e.slug} className="pildora" aria-pressed={tags.has(e.slug)} onClick={() => { const s = new Set(tags); if (!s.delete(e.slug)) s.add(e.slug); setTags(s); }}>{e.label}</button>)}</div>}
             <ElegirDonde v={d} cambiar={(x) => setD({ ...d, ...x })} />
             <div className="fila-mandos">
               <button type="button" className={falta ? 'principal' : ''} disabled={!t || !d.letra} onClick={() => pon(false)}><Check size={18} />{falta ? 'Añadir' : 'Añadir otra igual'}</button>

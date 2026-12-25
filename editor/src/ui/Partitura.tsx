@@ -7,7 +7,7 @@ import { clasificar, dato } from '../motor/cancion';
 import {
   alGuardar, barra, cargarAbcjs, EJEMPLOS, etiquetaDe, hayMusica, INSTRUMENTOS, instrumentoDe, leerPartituras, normalizar, ponerPartitura, quitarPartitura, quitarUltima, revisarTono, type Sitio, SITIOS, suena, tocar, tonoAbc, transportarAbc,
 } from '../motor/partituras';
-import { avisar, avisarFallo } from '../navegar';
+import { avisar, avisarFallo, useAjuste } from '../navegar';
 import { Dialogo } from './piezas';
 
 const FIGURAS: [number, string][] = [[1 / 16, 'Semicorchea'], [1 / 8, 'Corchea'], [1 / 4, 'Negra'], [3 / 8, 'Con puntillo'], [1 / 2, 'Blanca'], [1, 'Redonda']];
@@ -55,6 +55,7 @@ export function Partitura({ cual, linea, cerrar }: { cual: number | null; linea:
   const [octava, setOctava] = useState(0);
   const [sonando, setSonando] = useState(false);
   const [transporte, setTransporte] = useState(0);
+  const [lento, setLento] = useAjuste('lento', false);
   const [suenaYa, setSuenaYa] = useState(false);
   const [xml, setXml] = useState<{ file: File; partes: Parte[]; parte: string; de: number; a: number } | null>(null);
   const [fallo, setFallo] = useState('');
@@ -96,7 +97,7 @@ export function Partitura({ cual, linea, cerrar }: { cual: number | null; linea:
     const t = normalizar(abc, tono);
     const tune = A.renderAbc(document.createElement('div'), t)[0] as unknown as { setUpAudio: (o: object) => { tempo?: number; tracks?: { cmd: string; pitch?: number; start: number; duration: number }[][] } };
     const a = tune?.setUpAudio(/^Q:/m.test(t) ? {} : { qpm: 90 });
-    const redonda = 240 / (a?.tempo || 90);
+    const redonda = (240 / (a?.tempo || 90)) * (lento ? 1.6 : 1);
     const t0 = ctx.currentTime + 0.08;
     let fin = 0;
     nodos.current = (a?.tracks ?? []).flat().flatMap((e) => {
@@ -164,6 +165,7 @@ export function Partitura({ cual, linea, cerrar }: { cual: number | null; linea:
         <div className="papel" ref={papel} />
         <div className="fila-mandos">
           <button type="button" onClick={escuchar}>{suenaYa ? <Square size={17} /> : <Play size={17} />}{suenaYa ? 'Parar' : 'Escuchar'}</button>
+          <button type="button" aria-pressed={lento} onClick={() => { parar(); setLento(!lento); }}>Despacio</button>
           <button type="button" onClick={() => mover(-1)}>Bajar medio tono</button><button type="button" onClick={() => mover(1)}>Subir medio tono</button>
           <button type="button" onClick={() => archivo.current?.click()}><FileUp size={17} />Traer un MusicXML</button>
           <input ref={archivo} type="file" hidden accept=".musicxml,.xml,.mxl" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importar(f); }} />

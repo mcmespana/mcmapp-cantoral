@@ -90,6 +90,17 @@ export interface Cotejo {
 
 export const FUENTE_2008 = (pagina: number) => `Cantoral Villancicos Solidarios 2008 (p. ${pagina})`;
 
+/**
+ * La categoría de hoy de una sección del Word. Va por el nombre, no por la letra:
+ * en el Word la N es Pascua, la L Alianza y la «N+1» los estribillos.
+ */
+export function letraDeWord(cat: Catalogo, w: Pick<DeWord, 'letra' | 'seccion'>): string {
+  const raices = (t: string) => llano(t).split(/[^a-z]+/).filter((x) => x.length > 2 && x !== 'cantos').map((x) => x.slice(0, 5));
+  const suyas = raices(w.seccion);
+  const c = cat.categorias.find((x) => raices(x.nombre).some((r) => suyas.includes(r)));
+  return c?.letra ?? (cat.porLetra.has(w.letra) ? w.letra : '');
+}
+
 export function cotejar(cat: Catalogo, f: Fuentes, ign: Ignoradas): Cotejo {
   const todas = new PorTitulo(cat.filas, (x) => x.titulo);
   const word = new Map<string, Situacion>();
@@ -153,9 +164,10 @@ export function cotejar(cat: Catalogo, f: Fuentes, ign: Ignoradas): Cotejo {
   const reservas = new Map<string, Map<number, string>>();
   for (const w of f.word) {
     if (w.archivo || !w.letra || !w.posicion || word.get(w.id)?.como !== 'falta') continue;
-    if (usados(cat, w.letra).has(w.posicion)) continue;
-    if (!reservas.has(w.letra)) reservas.set(w.letra, new Map());
-    reservas.get(w.letra)?.set(w.posicion, w.titulo);
+    const letra = letraDeWord(cat, w);
+    if (!letra || usados(cat, letra).has(w.posicion)) continue;
+    if (!reservas.has(letra)) reservas.set(letra, new Map());
+    reservas.get(letra)?.set(w.posicion, w.titulo);
   }
   const letraNav = cat.porClave.get(NAVIDAD)?.letra;
   if (letraNav) {
@@ -178,7 +190,8 @@ export function numeroAjeno(f: Fila, duenos: Cotejo['duenos']): string {
 /** Candidatas de doceacordes para un título. */
 export function buscarDoce(doce: DeDoce[], titulo: string, autor = '', max = 4): DeDoce[] {
   const t = claveTitulo(titulo);
-  const pt = new Set(t.split(' ').filter((w) => w.length > 2));
+  const pesa = (w: string) => w.length > 2 && !/^(que|los|las|del|con|por|una|mis|tus|sus)$/.test(w);
+  const pt = new Set(t.split(' ').filter(pesa));
   if (!t) return [];
   return doce
     .map((d) => {
@@ -186,7 +199,7 @@ export function buscarDoce(doce: DeDoce[], titulo: string, autor = '', max = 4):
       let n = 0;
       if (k === t) n = 100;
       else {
-        const pk = k.split(' ').filter((w) => w.length > 2);
+        const pk = k.split(' ').filter(pesa);
         const c = pk.filter((w) => pt.has(w)).length;
         if (c) n = (200 * c) / (pt.size + pk.length);
         // Compartir solo «eres» no es ser la misma: el parecido cuenta si casi todas las palabras están o es casi igual.

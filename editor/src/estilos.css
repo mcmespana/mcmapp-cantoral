@@ -460,3 +460,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   .veces { width: auto; } .candidata > .fila-campos { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.campo-arreglo { margin: 4px 0 8px; } .campo-arreglo .pildoras { margin-top: 6px; } .campo-arreglo .pildora { min-height: 32px; } @media (pointer: coarse) { .campo-arreglo .pildora { min-height: 44px; } }
+.junta .verso { padding-bottom: 0; line-height: 1.15; font-size: 17px; } .junta .arriba { height: 22px; } .junta .blanco { height: 12px; }
+.boton-medios { min-height: 40px; padding: 0 2px; background: none; } .boton-medios .mas { opacity: 0; } @media (hover: hover) { .cancion:hover .mas, .boton-medios:focus-visible .mas { opacity: 1; } }
+.pildora[aria-pressed='true'], .pildora[aria-pressed='true']:hover { background: var(--ambar) !important; color: var(--sobre-ambar) !important; }

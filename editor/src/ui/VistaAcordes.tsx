@@ -11,6 +11,7 @@ import {
   acordesUsados, armonizar, bloqueDe, bloques, borrarLineas, cambiarValor, clasificar, dato, duplicar, estribillos, inicios, insertarTras, marcarSeccion, modeloDe, moverLineas,
   type Rango, seccionDe, type TipoLinea,
 } from '../motor/cancion';
+import { leerPapel, MUSICOS, PAPELES, ponerMusico, ponerPapel } from '../motor/arreglos';
 import { cambiarAcorde, cambiarLetra, type Letra, leerLinea, type Linea, moverAcorde, paradas, ponerAcorde, quitarAcorde, textoDe } from '../motor/linea';
 import { avisar } from '../navegar';
 import { Menu, Opcion } from './piezas';
@@ -124,6 +125,32 @@ function Campo({ valor, clase, alSalir }: { valor: string; clase: string; alSali
           salir(e.currentTarget.value, e.shiftKey ? -1 : 1);
         }
       }} />
+  );
+}
+
+/** Un arreglo, con atajos para decir quién empieza, tiene un solo o cierra. */
+function CampoArreglo({ valor, alSalir }: { valor: string; alSalir: (v: string | null, sigue: 0 | 1 | -1) => void }) {
+  const [v, setV] = useState(valor);
+  const ref = useRef<HTMLInputElement>(null);
+  const hecho = useRef(false);
+  const salir = (x: string | null) => {
+    if (hecho.current) return;
+    hecho.current = true;
+    alSalir(x, 0);
+  };
+  useEffect(() => ref.current?.focus(), []);
+  const { papel, musicos } = leerPapel(v);
+  return (
+    <div className="campo-arreglo" onKeyDown={(e) => e.stopPropagation()}>
+      <input ref={ref} value={v} aria-label="Arreglo" placeholder="Entra el coro, solo guitarra…" enterKeyHint="done" onChange={(e) => setV(e.target.value)} onBlur={() => salir(v)}
+        onKeyDown={(e) => { if (e.key === 'Escape') salir(null); else if (e.key === 'Enter') salir(v); }} />
+      {/* El foco se queda en el campo: al salir de él se guarda. */}
+      <div className="pildoras" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+        {PAPELES.map(([p, n]) => <button type="button" key={p} className="pildora" tabIndex={-1} aria-pressed={papel === p} onClick={() => setV(ponerPapel(v, p))}>{n}</button>)}
+        <span className="corte" />
+        {MUSICOS.map((m) => <button type="button" key={m} className="pildora" tabIndex={-1} aria-pressed={musicos.includes(m)} onClick={() => setV(ponerMusico(v, m))}>{m}</button>)}
+      </div>
+    </div>
   );
 }
 
@@ -372,8 +399,27 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
     if (!letras.length) return;
     const s = elegido ?? { linea: letras[0], pos: 0, acorde: null };
     const mod = e.metaKey || e.ctrlKey;
-    if (mod) return;
     const hecho = () => e.preventDefault();
+    const r = bloque ?? (elegido ? { desde: elegido.linea, hasta: elegido.linea } : null);
+    if (mod) {
+      if (r && e.key.toLowerCase() === 'd') {
+        hecho();
+        mesa.cambiar(duplicar(texto, r));
+      } else if (r && e.key === 'Enter') {
+        hecho();
+        anadir('blanco');
+      }
+      return;
+    }
+    if (e.altKey && r && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      hecho();
+      const m = moverLineas(texto, r, e.key === 'ArrowUp' ? -1 : 1);
+      if (!m) return;
+      mesa.cambiar(m.cambios);
+      setSitio(null);
+      setRango(m.rango);
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       hecho();
       const dir = e.key === 'ArrowRight' ? 1 : -1;
@@ -560,6 +606,7 @@ export function VistaAcordes({ notacion }: { notacion: Notacion }) {
         return <div className="repite">Se repite el {(t.etiqueta || 'estribillo').toLowerCase()}</div>;
       case 'rotulo':
       case 'arreglo':
+        if (enEdicion && t.tipo === 'arreglo') return <CampoArreglo valor={t.texto} alSalir={(v, s) => guardarCampo(i, v, s)} />;
         if (enEdicion) return <Campo valor={t.texto} clase="campo-suelto" alSalir={(v, s) => guardarCampo(i, v, s)} />;
         return <button type="button" className={t.tipo} onClick={() => { mesa.irA(i, 'acordes'); setEditando(i); }}>{t.texto || 'Sin texto'}</button>;
       case 'partitura': {

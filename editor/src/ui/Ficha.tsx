@@ -1,15 +1,15 @@
-import { ExternalLink, Play, Plus, Tag, X } from 'lucide-react';
+import { ArrowUp, ExternalLink, Play, Plus, Tag, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { almacen, useAlmacen } from '../almacen';
 import { mesa, useMesa } from '../estado';
 import { aIngles, mostrar, type Notacion } from '../motor/acordes';
 import { leerDatos, ponerDato } from '../motor/cancion';
-import { etiquetar, etiquetas, type Fila, NAVIDAD, sugerirTags } from '../motor/catalogo';
+import { etiquetar, etiquetas, type Fila, NAVIDAD, sugerirTags, tambienEn } from '../motor/catalogo';
 import { adivinar, type Enlace, incrustar, leerEnlaces, type TipoEnlace, TIPOS, valorEnlace } from '../motor/enlaces';
 import { Buscador, repertorios } from '../motor/repertorios';
-import { avisar, enlace, useAjuste } from '../navegar';
+import { avisar, enlace, hacer, useAjuste } from '../navegar';
 import { MenuNavidad, PanelEtiquetas } from './Acciones';
-import { Menu } from './piezas';
+import { Menu, Opcion } from './piezas';
 
 const CAMPOS: [string, string, string?][] = [
   ['title', 'Título'], ['artist', 'Autor o intérprete'], ['composer', 'Compositor'], ['key', 'Tono', 'Sol, Lam…'], ['capo', 'Cejilla', '0'],
@@ -77,6 +77,15 @@ export function Ficha({ fila, cerrar, flota }: { fila: Fila; cerrar: () => void;
             <MenuNavidad filas={[fila]} clase="como-campo" boton={<>{enNav === undefined ? 'No sale en Navidad' : (nav.subs.find((s) => s.slug === enNav)?.titulo ?? 'Sin tipo')}</>} />
           </div>
         )}
+        <div className="entero">
+          <span>También sale en</span>
+          <div className="pildoras">
+            {fila.tambien.filter((t) => t.categoria !== NAVIDAD).map((t) => <span key={t.categoria} className="pildora puesta">{cat.porClave.get(t.categoria)?.nombre ?? t.categoria}<button type="button" aria-label="Quitarla de ahí" onClick={() => hacer(tambienEn(almacen.cat, [fila.path], t.categoria, null))}><X size={14} /></button></span>)}
+            <Menu clase="pildora" boton={<><Plus size={14} />Otra categoría</>}>
+              {(cerrar) => cat.categorias.filter((c) => c !== fila.categoria && c.clave !== NAVIDAD && !fila.tambien.some((t) => t.categoria === c.clave)).map((c) => <Opcion key={c.clave} icono={<span className="letra-cat">{c.letra}</span>} onClick={() => { cerrar(); hacer(tambienEn(almacen.cat, [fila.path], c.clave, '')); }}>{c.nombre}</Opcion>)}
+            </Menu>
+          </div>
+        </div>
         {enPacks.length > 0 && <div className="entero"><span>Está en</span><div className="pildoras">{enPacks.map((p) => <a key={p.slug} className="pildora" href={enlace('repertorio', p.slug)}>{p.title}{p.year ? ` (${p.year})` : ''}</a>)}</div></div>}
       </div>
     </aside>
@@ -113,6 +122,7 @@ function Enlaces({ datos, poner }: { datos: Record<string, string[]>; poner: (n:
               <select aria-label="Qué es" value={e.tipo} onChange={(x) => cambia({ tipo: x.target.value as TipoEnlace })}>
                 {(Object.entries(TIPOS) as [TipoEnlace, string][]).filter(([t]) => t !== 'video' || e.tipo === 'video' || !lista.some((y) => y.tipo === 'video')).map(([t, n]) => <option key={t} value={t}>{n}</option>)}
               </select>
+              {lista.findIndex((y) => y.tipo === e.tipo) < i && <button type="button" className="icono" aria-label="Que salga antes" title="Que salga antes" onClick={() => guardar(lista.map((y, j) => (j === i - 1 ? e : j === i ? lista[i - 1] : y)), [e.tipo])}><ArrowUp size={17} /></button>}
               <button type="button" className="icono" aria-label="Quitar el enlace" onClick={() => guardar(lista.filter((_, k) => k !== i), [e.tipo])}><X size={17} /></button>
             </div>
             {suena === e.url && inc && (inc.tipo === 'audio' ? <audio src={inc.url} controls autoPlay /> : <iframe src={inc.url} title={e.nombre || TIPOS[e.tipo]} allow="autoplay; encrypted-media" allowFullScreen />)}

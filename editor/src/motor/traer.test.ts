@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { leerCatalogo, SIN_RESERVAS } from './catalogo';
-import { anadir, conCabecera } from './traer';
+import { anadir, conCabecera, conTags, entreTonos, enTono } from './traer';
 
 const cat = leerCatalogo(new Map([
   ['songs/indice.json', JSON.stringify({ entrada: { categoryTitle: 'A. Entrada', order: 1 }, navidad: { categoryTitle: 'N. Navidad', order: 2 } })],
@@ -23,4 +23,13 @@ test('en un número ocupado, las de detrás corren hasta el hueco', () => {
 });
 test('la cabecera se corrige sin tocar lo demás', () => {
   expect(conCabecera('{title: Uno}\n{artist: X}\nla', { title: 'Dos', artist: '' })).toBe('{title: Dos}\nla');
+});
+
+test('una versión en otro tono se pasa al de la fuente', () => {
+  expect(entreTonos('A', 'G')).toBe(-2);
+  expect(entreTonos('Am', 'Dm')).toBe(5);
+  expect(entreTonos('Bb', 'A#')).toBe(0);
+  expect(entreTonos('', 'G')).toBe(0);
+  expect(enTono('{key: A}\n[A]Hola [F#m]tú', 'G')).toBe('{key: G}\n[G]Hola [Em]tú');
+  expect(conTags('{title: Uno}\n{tag: maria}\nHola', ['maria', 'taize']).match(/\{tag: \w+\}/g)).toEqual(['{tag: maria}', '{tag: taize}']);
 });

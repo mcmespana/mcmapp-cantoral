@@ -1,7 +1,9 @@
 /** Canciones que aún no están en el cantoral, vengan de donde vengan, y cómo entran. */
 import { abrirHueco, type Catalogo, conDato, crear, type Estado, type Fila, leerCatalogo, type Lote, NAVIDAD, numeroLibre, type Reservas, usados } from './catalogo';
-import { dato } from './cancion';
+import { transportar } from './acordes';
+import { dato, leerDatos, transportarCancion } from './cancion';
 import type { Situacion } from './fuentes';
+import { aplicar } from './util';
 
 export interface Original {
   texto?: string;
@@ -52,6 +54,20 @@ export function conCabecera(texto: string, c: { title?: string; artist?: string 
   for (const k of ['title', 'artist'] as const) if (c[k] !== undefined && c[k] !== dato(t, k)) t = conDato(t, k, c[k] ? [c[k]] : []);
   return t;
 }
+
+export const conTags = (texto: string, tags: Iterable<string>) => conDato(texto, 'tag', [...new Set([...(leerDatos(texto).tag ?? []), ...tags])]);
+
+/** Cuántos semitonos hay de un tono al otro (−5…6), o 0 si falta alguno. */
+export function entreTonos(de: string, a: string): number {
+  if (!de || !a) return 0;
+  for (let n = -5; n <= 6; n++) if (n && [false, true].some((b) => transportar(de.replace(/m.*$/, ''), n, b) === a.replace(/m.*$/, ''))) return n;
+  return 0;
+}
+/** La misma canción en el tono que ya tenía en otra parte. */
+export const enTono = (texto: string, a: string) => {
+  const n = entreTonos(dato(texto, 'key'), a);
+  return n ? aplicar(texto, transportarCancion(texto, n)) : texto;
+};
 
 const junta = (a: Lote, b: Lote): Lote => ({ titulo: b.titulo, pon: new Map([...a.pon, ...b.pon]), mueve: [...a.mueve, ...b.mueve] });
 function con(cat: Catalogo, l: Lote): Catalogo {
