@@ -115,7 +115,12 @@ export function App() {
     iba.current = deCamino(envio);
   }, [envio]);
   useEffect(() => { if (a.guardado === 'no' && !a.pendientes().some((p) => p.choque)) avisar(`Sin guardar todavía: ${a.porque}`, undefined, true); }, [a, a.guardado, a.porque]);
-  useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    // La barra del navegador del móvil, del mismo color que la página.
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(raiz).getPropertyValue('--fondo').trim());
+  }, [oscuro]);
   useEffect(() => { document.documentElement.dataset.letra = letra; }, [letra]);
   useEffect(() => { deAntes(sitio, resto); }, [sitio, resto]);
   useEffect(() => { if (a.cargado && sitio === 'abrir') abrirDeFuera(resto); }, [a.cargado, sitio, resto]);
@@ -272,14 +277,18 @@ export function App() {
 /** En la capa de arriba, para que también se vea con un diálogo abierto. */
 function Dicho({ dicho }: { dicho: ReturnType<typeof useDicho> }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
+  // Mientras se va, sigue diciendo lo mismo.
+  const ultimo = useRef(dicho);
+  if (dicho) ultimo.current = dicho;
+  const d = ultimo.current;
   useEffect(() => {
     if (!el) return;
     if (el.matches(':popover-open')) el.hidePopover();
     if (dicho) el.showPopover();
   }, [el, dicho]);
   return (
-    <div ref={setEl} popover="manual" className={dicho?.malo ? 'dicho malo' : 'dicho'} role="status">
-      {dicho && <><span>{dicho.texto}</span>{dicho.accion && <button type="button" onClick={() => { const f = dicho.accion?.hacer; callar(); f?.(); }}>{dicho.accion.titulo}</button>}</>}
+    <div ref={setEl} popover="manual" className={d?.malo ? 'dicho malo' : 'dicho'} role="status">
+      {d && <><span>{d.texto}</span>{d.accion && <button type="button" onClick={() => { const f = d.accion?.hacer; callar(); f?.(); }}>{d.accion.titulo}</button>}</>}
     </div>
   );
 }
