@@ -1,6 +1,6 @@
 /** La hoja de verdad: el mismo código que MCM Cantoral, en el tamaño de cada aparato. */
 import { SlidersHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { apuntar, recordar } from '../almacen';
 import { mesa, useMesa } from '../estado';
 import type { Aparece } from '../motor/app';
@@ -41,7 +41,8 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
     cargarHoja().then(() => setListo(true), (e: Error) => setFallo(e.message));
   }, []);
 
-  useEffect(() => {
+  // Antes de pintar: si no, la primera vez se ve de otro tamaño.
+  useLayoutEffect(() => {
     const el = hueco.current;
     if (!el) return;
     // El aparato se ve siempre entero y llena el sitio. Si para eso hubiera que encoger la

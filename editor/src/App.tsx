@@ -184,6 +184,13 @@ export function App() {
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion, a.comparte]);
 
+  // Las demás pantallas se traen sin prisa: la primera vez que se abren, ya están.
+  useEffect(() => {
+    if (!a.cargado) return;
+    const id = setTimeout(() => { for (const trae of [() => import('./ui/Cancion'), () => import('./ui/Eventos'), () => import('./ui/Repertorio'), () => import('./ui/Traer')]) trae().catch(() => {}); }, 1200);
+    return () => clearTimeout(id);
+  }, [a.cargado]);
+
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
   if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
   if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
