@@ -3,7 +3,7 @@
 export type Notacion = 'ES' | 'EN';
 
 const NOTA_ES: Record<string, string> = {
-  C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si',
+  C: 'DO', D: 'RE', E: 'MI', F: 'FA', G: 'SOL', A: 'LA', B: 'SI',
 };
 const SOSTENIDOS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const BEMOLES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -31,11 +31,13 @@ export function esAcorde(raw: string): boolean {
 /** `[*palmas]` es una nota, no un acorde: ni se transporta ni se revisa. */
 export const esNota = (raw: string) => raw.startsWith('*');
 
-/** Como se enseña: «Am7/G» → «Lam7/Sol». */
+/** Como se enseña, igual que en las apps: los mayores «DO7/SOL», los menores «lam7/sol». */
 export function mostrar(acorde: string, notacion: Notacion): string {
   if (esNota(acorde)) return acorde.slice(1);
   if (notacion === 'EN' || !esAcorde(acorde)) return acorde;
-  return acorde.replace(/(^\(?|\/)([A-G])/g, (_, antes: string, n: string) => antes + NOTA_ES[n]);
+  const menor = /^\(?[A-G][#b]?m(?!aj)/.test(acorde);
+  // Solo cambia la nota: lo de detrás («M7», «sus4») se queda como está escrito.
+  return acorde.replace(/(^\(?|\/)([A-G])/g, (_, antes: string, n: string) => antes + (menor ? NOTA_ES[n].toLowerCase() : NOTA_ES[n]));
 }
 
 const RAICES_ES: [string, string][] = [

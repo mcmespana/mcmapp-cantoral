@@ -22,14 +22,15 @@ describe('sílabas', () => {
 describe('acordes', () => {
   it('se escriben en español o en inglés y se guardan en inglés', () => {
     expect(['Sol7', 'lam', 'do/mi', 'g', 'FA#m', 'SIb', 'la-'].map(aIngles)).toEqual(['G7', 'Am', 'C/E', 'G', 'F#m', 'Bb', 'Am']);
-    expect(mostrar('F#m7/C#', 'ES')).toBe('Fa#m7/Do#');
+    expect(['F#m7/C#', 'D/F#', 'Bb', 'Cmaj7', 'AmM7'].map((a) => mostrar(a, 'ES'))).toEqual(['fa#m7/do#', 'RE/FA#', 'SIb', 'DOmaj7', 'lamM7']);
+    for (const a of ['F#m7/C#', 'D/F#', 'Bbm', 'AmM7', 'Ab', '(Em)', 'Cm', 'Dadd9/E']) expect(aIngles(mostrar(a, 'ES')), a).toBe(a);
     expect(mostrar('*palmas', 'ES')).toBe('palmas');
     expect(['G', 'Dsus4', 'C#m7(b5)', 'Do', 'Xyz', ''].map(esAcorde)).toEqual([true, true, true, false, false, false]);
   });
   it('entre paréntesis son de paso, y siguen siendo acordes', () => {
     expect(['(em)', '(Lam)', '(do/mi)', '(G7(b9))', 'C(add9)'].map(aIngles)).toEqual(['(Em)', '(Am)', '(C/E)', '(G7(b9))', 'C(add9)']);
     expect(['(Em)', '(D/F#)', '(G7(b9))', '(x2)', '()', '(Em', '(Do)'].map(esAcorde)).toEqual([true, true, true, false, false, false, false]);
-    expect(['(Em)', '(D/F#)', 'C(add9)'].map((a) => mostrar(a, 'ES'))).toEqual(['(Mim)', '(Re/Fa#)', 'Do(add9)']);
+    expect(['(Em)', '(D/F#)', 'C(add9)'].map((a) => mostrar(a, 'ES'))).toEqual(['(mim)', '(RE/FA#)', 'DO(add9)']);
     expect(['(Em)', '(D/F#)', 'C(add9)'].map((a) => transportar(a, 2, false))).toEqual(['(F#m)', '(E/G#)', 'D(add9)']);
     expect([dePaso('(Em)'), dePaso('C(add9)'), dePaso('(C)(D)')]).toEqual(['Em', null, null]);
     expect([alternarPaso('Em'), alternarPaso('(Em)')]).toEqual(['(Em)', 'Em']);

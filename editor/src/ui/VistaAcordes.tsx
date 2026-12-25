@@ -1253,7 +1253,7 @@ export function VistaAcordes({ notacion, suenan = false }: { notacion: Notacion;
               setOtro('');
               caja.current?.focus({ preventScroll: true });
             }}>
-              <input ref={campoOtro} value={otro} onChange={(e) => setOtro(e.target.value)} placeholder={pideFila ? 'Sol Re Mim Do' : 'Otro acorde'} aria-label="Escribir un acorde, o varios seguidos" title="Un acorde, o varios: «Sol Re Mim Do»"
+              <input ref={campoOtro} value={otro} onChange={(e) => setOtro(e.target.value)} placeholder={pideFila ? 'SOL RE mim DO' : 'Otro acorde'} aria-label="Escribir un acorde, o varios seguidos" title="Un acorde, o varios: «Sol Re Mim Do»"
                 autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" onBlur={() => setPideFila(false)}
                 onKeyDown={(e) => { if (e.key === 'Escape') { setOtro(''); caja.current?.focus({ preventScroll: true }); } }} />
             </form>
