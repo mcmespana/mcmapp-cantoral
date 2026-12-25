@@ -49,7 +49,11 @@ def pregunta(archivos: dict) -> dict:
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        sys.exit(f"El editor ha dicho {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
+        dicho = e.read().decode("utf-8", "replace")
+        if e.code == 403 and '"prueba":true' in dicho.replace(" ", ""):
+            print("::notice::El editor está en modo prueba, sin base de datos: no hay nada que juntar.")
+            sys.exit(0)
+        sys.exit(f"El editor ha dicho {e.code}: {dicho[:300]}")
 
 
 def escribe(bajar: dict) -> None:

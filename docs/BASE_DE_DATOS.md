@@ -23,7 +23,7 @@ La contraseña de cada usuario se guarda como huella. La clave de Claude y la co
 
 ## El puente
 
-`.github/workflows/editor.yml` corre `scripts/puente_editor.py` cada cinco minutos y con cada cambio en `main`. Lleva al repositorio lo publicado en el editor y al editor lo que haya cambiado en el repositorio. Se identifica con el carné que GitHub da a cada ejecución (OIDC), así que no hay ninguna clave que guardar. **Solo funciona desde `main`.**
+`.github/workflows/editor.yml` corre `scripts/puente_editor.py` cada cinco minutos y con cada cambio en `main`. Lleva al repositorio lo publicado en el editor y al editor lo que haya cambiado en el repositorio. Se identifica con el carné que GitHub da a cada ejecución (OIDC), así que no hay ninguna clave que guardar. **Solo funciona desde `main`.** Mientras el editor esté en modo prueba no hace nada, y no da error.
 
 Si los dos han cambiado la misma canción, gana el editor y lo del repositorio queda en «Versiones anteriores».
 

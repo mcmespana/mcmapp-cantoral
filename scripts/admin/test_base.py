@@ -286,3 +286,23 @@ def test_sin_base_de_datos_lo_dice(monkeypatch):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+@pytest.mark.parametrize("codigo, cuerpo, sale", [
+    (403, b'{"error": "En la prueba no.", "prueba": true}', 0),
+    (403, b'{"error": "Ese carne no vale"}', "403"),
+])
+def test_el_puente_no_da_error_mientras_no_hay_base(monkeypatch, codigo, cuerpo, sale):
+    """Sin base de datos, fallar cada cinco minutos llenaría el correo de avisos."""
+    import io
+    import urllib.error
+    sys.path.insert(0, str(HERE.parent))
+    import puente_editor as pe
+
+    def no(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, codigo, "", {}, io.BytesIO(cuerpo))
+    monkeypatch.setattr(pe, "carne", lambda: "x")
+    monkeypatch.setattr(pe.urllib.request, "urlopen", no)
+    with pytest.raises(SystemExit) as e:
+        pe.pregunta({A: CHO})
+    assert e.value.code == 0 if sale == 0 else sale in str(e.value.code)
