@@ -3878,6 +3878,10 @@ editor_api.register(app, sys.modules[__name__])
 import correo  # noqa: E402
 correo.register(app, app.extensions["solo_admin"])
 
+# Buscar sola la grabación de cada canción.
+import grabaciones  # noqa: E402
+grabaciones.register(app, app.extensions["solo_admin"])
+
 
 def _prewarm() -> None:
     """Prepara en segundo plano las cachés caras antes del primer request.
