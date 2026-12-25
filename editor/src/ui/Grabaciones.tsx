@@ -32,6 +32,8 @@ export function Grabaciones() {
   /** Hasta que no se pide oír una, no se carga YouTube. Luego suenan solas al pasar. */
   const [oir, setOir] = useState(false);
   const donde = useRef(0);
+  /** Al quedarse sin propuestas baja al último grupo: las flechas siguen desde donde estaba. */
+  const seFue = useRef<{ path: string; i: number } | null>(null);
   const esta = lista.findIndex((x) => x.f.path === path);
   if (esta >= 0) donde.current = esta;
   // La que se acaba de poner sale de la lista: sigue la que ocupa su sitio.
@@ -57,9 +59,10 @@ export function Grabaciones() {
   const esEsta = (v: Video) => una && poner([una], v, r.current?.dura());
   const quitar = (v: Video) => {
     if (!una) return;
+    if (una.h.videos.length === 1) seFue.current = { path: una.f.path, i: donde.current };
     noEs(una.f, v);
     setOtra('');
-    avisar('Esa ya no se propone.', { titulo: 'Deshacer', hacer: () => siEra(una.f, v) });
+    avisar('Esa ya no se propone.', { titulo: 'Deshacer', hacer: () => { seFue.current = null; siEra(una.f, v); } });
   };
   const pegar = (t: string) => {
     const e = adivinar(t);
@@ -75,7 +78,11 @@ export function Grabaciones() {
     const t = e.target as Element;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || t.closest?.('input,textarea,select,dialog,[popover]')) return;
     const enBoton = !!t.closest?.('button,a');
-    const mueve = (d: number) => elegir(lista[Math.max(0, Math.min(lista.length - 1, donde.current + d))]);
+    const mueve = (d: number) => {
+      const i = seFue.current?.path === una?.f.path && seFue.current ? seFue.current.i + (d > 0 ? 0 : d) : donde.current + d;
+      seFue.current = null;
+      elegir(lista[Math.max(0, Math.min(lista.length - 1, i))]);
+    };
     const haz: Record<string, (() => void) | undefined> = {
       ArrowDown: () => mueve(1), ArrowUp: () => mueve(-1),
       Enter: enBoton || !video ? undefined : () => esEsta(video),
