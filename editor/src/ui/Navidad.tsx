@@ -278,7 +278,7 @@ function Fuentes() {
   const extra = (
     <>
       <Pestanas nombre="Fuente" valor={cual} cambiar={setCual} opciones={[['word', 'Word'], ['2008', 'Cantoral de 2008']]} />
-      {cual === 'word' && almacen.modo === 'servidor' && <button type="button" className="pildora" onClick={() => setPide(true)}><RefreshCw size={15} />Actualizar el Word</button>}
+      {cual === 'word' && almacen.modo === 'servidor' && !almacen.nube && <button type="button" className="pildora" onClick={() => setPide(true)}><RefreshCw size={15} />Actualizar el Word</button>}
     </>
   );
   return (

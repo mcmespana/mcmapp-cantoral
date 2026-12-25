@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from 'react';
 import { ErrorServidor, pedir, recordar } from './almacen';
 
-export type Rol = 'admin' | 'editor';
+/** Quien colabora propone cambios, y los publica quien edita. */
+export type Rol = 'admin' | 'editor' | 'colaborador';
 export interface Usuario {
   id: string;
   usuario: string;

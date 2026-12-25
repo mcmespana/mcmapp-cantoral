@@ -36,12 +36,13 @@ const mb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} 
 const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', high: 'A fondo', xhigh: 'Muy a fondo', max: 'Todo lo que pueda' };
 
 export function Ajustes() {
-  const { modo, cat } = useAlmacen();
+  const { modo, cat, nube } = useAlmacen();
   const sesion = useSesion();
   useFuentes();
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro, setOscuro] = useAjuste('oscuro', false);
-  const servidor = modo === 'servidor';
+  const servidor = modo === 'servidor' && !nube;
+  const propone = sesion.yo?.rol === 'colaborador';
   const fuera = Object.entries(ignoradas());
   const bajarTodo = () => {
     const a = document.createElement('a');
@@ -61,12 +62,13 @@ export function Ajustes() {
           <div className="ajuste"><span>Tema</span><Pestanas nombre="Tema" valor={oscuro ? 'o' : 'c'} cambiar={(v) => setOscuro(v === 'o')} opciones={[['c', 'Claro'], ['o', 'Oscuro']]} /></div>
         </section>
         {mandaAqui(sesion) && <Usuarios />}
-        <AjustesIa manda={mandaAqui(sesion)} prueba={sesion.prueba} />
-        {servidor && <Repositorio />}
+        {!propone && <AjustesIa manda={mandaAqui(sesion)} prueba={sesion.prueba} />}
+        {nube && !propone && <BaseDeDatos />}
+        {servidor && !propone && <Repositorio />}
         <section>
           <h2>Copias</h2>
           <div className="ajuste"><span>Todo el cantoral en un archivo, con lo que no hayas publicado</span><button type="button" onClick={bajarTodo}><Download size={17} />Descargar</button></div>
-          {servidor && <CopiasViejas />}
+          {servidor && !propone && <CopiasViejas />}
         </section>
         {fuera.length > 0 && (
           <section>
@@ -82,9 +84,11 @@ export function Ajustes() {
         </section>
         <section>
           <h2>Qué pasa al publicar</h2>
-          <p>Tus cambios se quedan en este navegador hasta que pulsas Publicar. Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.</p>
-          {servidor && <p><a href="/">Abrir el gestor de antes</a></p>}
-          {!servidor && <p>Esto es una prueba: puedes tocarlo todo, pero no se publica nada. <a href={enlace('canciones')}>Volver a las canciones</a></p>}
+          <p>{propone ? 'Tus cambios se quedan en este navegador hasta que pulsas Proponer. Alguien los mira, y si están bien los publica con tu nombre.'
+            : `Tus cambios se quedan en este navegador hasta que pulsas Publicar. ${nube ? 'Entonces los ve todo el que esté en el editor, y en unos minutos los tienen las apps.' : 'Entonces se guardan en GitHub, y en un par de minutos las apps bajan el cantoral nuevo solas.'}`}</p>
+          <p>Podéis editar varios a la vez. Lo que publique otra persona te llega solo y se junta con lo tuyo; si habéis cambiado lo mismo, se te pregunta.</p>
+          {servidor && !propone && <p><a href="/">Abrir el gestor de antes</a></p>}
+          {modo === 'prueba' && <p>Esto es una prueba: puedes tocarlo todo, pero no se publica nada. <a href={enlace('canciones')}>Volver a las canciones</a></p>}
         </section>
       </div>
     </div>
@@ -145,6 +149,20 @@ function AjustesIa({ manda, prueba }: { manda: boolean; prueba: boolean }) {
           {!prueba && <div className="ajuste"><span role="status">{estado ? <span className={estado.bien ? 'dice-bien' : 'dice-mal'}>{estado.texto}</span> : 'Comprobar que la clave funciona, sin gastar'}</span><button type="button" onClick={() => { setEstado(null); void comprobar(true); }}>Comprobar</button></div>}
         </>
       )}
+    </section>
+  );
+}
+
+function BaseDeDatos() {
+  const [b, setB] = useState<{ pendientes: number; puente: { cuando?: number } } | null>(null);
+  useEffect(() => { pedir<{ pendientes: number; puente: { cuando?: number } }>('/api/editor/base').then(setB, () => {}); }, []);
+  const hace = b?.puente.cuando ? Math.round((Date.now() / 1000 - b.puente.cuando) / 60) : null;
+  return (
+    <section>
+      <h2>De camino a las apps</h2>
+      <div className="ajuste"><span>{!b ? 'Mirando…' : b.pendientes ? `${cuantas(b.pendientes, 'archivo publicado que todavía no ha llegado', 'archivos publicados que todavía no han llegado')} a las apps` : 'Las apps tienen todo lo publicado'}
+        {hace !== null && <small className="debajo">{hace < 2 ? 'Comprobado ahora mismo' : hace < 90 ? `Comprobado hace ${hace} minutos` : `Sin comprobar desde hace ${Math.round(hace / 60)} horas`}. Se mira solo cada pocos minutos.</small>}</span>
+        <a className="boton" href="https://github.com/mcmespana/mcmapp-cantoral/actions/workflows/editor.yml" target="_blank" rel="noreferrer">Ver en GitHub</a></div>
     </section>
   );
 }

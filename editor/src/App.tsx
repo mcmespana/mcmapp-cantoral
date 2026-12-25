@@ -1,11 +1,14 @@
 import { CalendarHeart, CloudUpload, Download, Inbox, Library, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { almacen, recordar, useAlmacen } from './almacen';
+import { almacen, recordar, type Ultima, useAlmacen } from './almacen';
+import { acompanar, soyLaUnica, useCompaneros, usarAqui } from './companeros';
 import { mesa } from './estado';
+import type { Replantado } from './motor/juntar';
 import { cargarFuentes } from './fuentes';
-import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useRuta } from './navegar';
+import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useRuta } from './navegar';
 import { mirarSesion, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
+import { Caras } from './ui/Gente';
 import { type Accion, Paleta } from './ui/Paleta';
 import { Menu, Opcion } from './ui/piezas';
 import { Publicar } from './ui/Publicar';
@@ -35,6 +38,18 @@ almacen.alMover = (mueve) => {
   if (mesa.path && mesa.path !== antes && location.hash.startsWith('#/cancion/')) ir('cancion', mesa.path.replace(/^songs\//, ''), true);
 };
 
+/** Lo que ha llegado de otra persona, y qué ha pasado con lo mío. */
+function contar(r: Replantado, u: Ultima | null) {
+  const n = r.choques.size;
+  const titulo = (p: string) => almacen.cat.porPath.get(p)?.titulo ?? '';
+  const quien = u?.quien || 'Alguien';
+  if (n) return avisar(`${u ? `${quien} ha publicado` : 'Se ha publicado'} algo que tú también has cambiado${n === 1 && titulo([...r.choques.keys()][0]) ? `, en «${titulo([...r.choques.keys()][0])}»` : ''}.`, { titulo: 'Elegir', hacer: () => publicarSe() }, true);
+  const [nueva] = r.renumeradas;
+  if (nueva) return avisar(`Su número ya lo tenía otra: «${titulo(nueva[1])}» pasa al ${almacen.cat.porPath.get(nueva[1])?.numero ?? 'final'}.`);
+  if (r.restauradas.length) return avisar(`«${titulo(r.restauradas[0])}» no se borra: alguien la acaba de cambiar.`, undefined, true);
+  if (u) avisar(`${quien} ha publicado: ${u.mensaje}.${r.juntadas.length ? ' Está juntado con lo tuyo.' : ''}`);
+}
+
 export function App() {
   const a = useAlmacen();
   const sesion = useSesion();
@@ -47,11 +62,14 @@ export function App() {
   const [paleta, setPaleta] = useState(false);
   const [publica, setPublica] = useState(false);
 
-  const abrir = () => {
+  const { gente, propuestas, otra } = useCompaneros();
+  const propone = sesion.yo?.rol === 'colaborador';
+
+  const abrir = async () => {
     setFallo('');
-    almacen.abrir().then(() => {
-      const choques = almacen.choques.size;
-      if (choques) avisar(`${choques === 1 ? 'Una de tus canciones a medias ha' : `${choques} de tus canciones a medias han`} cambiado también en el cantoral.`, { titulo: 'Ver', hacer: () => setPublica(true) });
+    if (!(await soyLaUnica())) return;
+    almacen.abrir().then((r) => {
+      if (r) contar(r, null);
       // Lo que se puede traer tarda más: se va cargando mientras se trabaja.
       setTimeout(() => void cargarFuentes(), 400);
     }, (e: Error) => setFallo(e.message));
@@ -61,14 +79,16 @@ export function App() {
     mirarSesion().catch((e: Error) => setFallo(e.message));
   };
   useEffect(mirar, []);
-  useEffect(() => { if (sesion.estado === 'dentro') abrir(); }, [sesion.estado]);
+  useEffect(() => { if (sesion.estado === 'dentro') void abrir(); }, [sesion.estado]);
   useEffect(() => {
     if (a.modo !== 'servidor' || !a.cargado) return;
+    if (a.nube || propone) return;
     // Lo último de GitHub, por si alguien ha publicado desde otro sitio.
     fetch('/api/git/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (j?.changed) almacen.abrir().catch(avisarFallo);
     }).catch(() => {});
-  }, [a.modo, a.cargado]);
+  }, [a.modo, a.nube, a.cargado, propone]);
+  useEffect(() => (a.cargado ? acompanar(contar) : undefined), [a.cargado]);
   useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
   useEffect(() => { if (a.sinSitio) avisar('Este navegador no deja guardar: si recargas, pierdes lo que no hayas publicado.', undefined, true); }, [a.sinSitio]);
 
@@ -105,8 +125,13 @@ export function App() {
   const pendientes = a.cargado ? a.pendientes().length : 0;
   useEffect(() => {
     const f = () => almacen.persistir();
+    const v = () => setPublica(true);
     window.addEventListener('pagehide', f);
-    return () => window.removeEventListener('pagehide', f);
+    window.addEventListener('ver-pendientes', v);
+    return () => {
+      window.removeEventListener('pagehide', f);
+      window.removeEventListener('ver-pendientes', v);
+    };
   }, []);
 
   const acciones = useMemo((): Accion[] => [
@@ -130,7 +155,8 @@ export function App() {
 
   // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
   if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
-  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={sesion.estado === 'dentro' ? abrir : mirar}>Probar otra vez</button></main>;
+  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
+  if (otra) return <main className="cargando"><p>Tienes el editor abierto en otra pestaña. Lo que tengas a medias está allí.</p><button type="button" className="principal" onClick={() => void usarAqui().then(abrir)}>Traerlo aquí</button></main>;
   if (!a.cargado) return <main className="cargando"><p>Abriendo el cantoral…</p></main>;
 
   const activo = DE[sitio] ?? sitio;
@@ -146,14 +172,15 @@ export function App() {
       default: return <Catalogo filtro={resto} />;
     }
   })();
-  const nombreP = pendientes ? `Publicar ${pendientes} ${pendientes === 1 ? 'cambio' : 'cambios'}` : 'Todo publicado';
+  const hacerlo = propone ? 'Proponer' : 'Publicar';
+  const nombreP = pendientes ? `${hacerlo} ${pendientes} ${pendientes === 1 ? 'cambio' : 'cambios'}` : 'Todo publicado';
   return (
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
         {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" width={40} height={40} /></a>}
         {!movil && <button type="button" onClick={() => setPaleta(true)} title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /><span>Buscar</span></button>}
         {SITIOS.filter(([s]) => !movil || !['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => (
-          <a key={s} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}><Icono size={21} /><span>{n}</span></a>
+          <a key={s} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}><Icono size={21} /><span>{n}</span>{s === 'buzon' && propuestas > 0 && <b className="cuantos" title="Propuestas por mirar">{propuestas}</b>}</a>
         ))}
         {movil && <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>}
         {movil ? (
@@ -161,7 +188,7 @@ export function App() {
             {(cerrar) => (
               <>
                 <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
-                {SITIOS.filter(([s]) => ['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => <Opcion key={s} icono={<Icono size={18} />} onClick={() => { cerrar(); ir(s); }}>{n}</Opcion>)}
+                {SITIOS.filter(([s]) => ['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => <Opcion key={s} icono={<Icono size={18} />} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{n}</Opcion>)}
                 <hr />
                 <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
                 <Opcion icono={<Redo2 size={18} />} disabled={!a.siguiente} onClick={() => { cerrar(); rehacer(); }}>Rehacer</Opcion>
@@ -172,8 +199,9 @@ export function App() {
         ) : (
           <>
             <span className="hueco-flex" />
+            <Caras gente={gente} />
             <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}>
-              <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>Publicar</span>
+              <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>{hacerlo}</span>
             </button>
           </>
         )}

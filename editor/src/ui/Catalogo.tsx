@@ -1,4 +1,5 @@
 /** Todas las canciones: buscarlas, ordenarlas arrastrando y cambiarlas de muchas en muchas. */
+import { type Persona, useCompaneros } from '../companeros';
 import { CircleDot, FoldVertical, GripVertical, Link2, ListPlus, ListTree, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
@@ -16,6 +17,7 @@ import { luzDe } from '../motor/colores';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
 import { Categorias, Vidrio } from './Categorias';
 import { Hoja } from './Hoja';
+import { Caras } from './Gente';
 import { cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
 
 /** Se queda como estaba al volver de una canción. */
@@ -61,8 +63,8 @@ function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
   );
 }
 
-const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, mirar, marcar, abrir, coger }: {
-  f: Fila; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean;
+const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, con, mirar, marcar, abrir, coger }: {
+  f: Fila; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean; con: Persona[];
   mirar: (p: string) => void; marcar: (p: string, rango: boolean) => void; abrir: (p: string) => void; coger: (e: React.PointerEvent, f: Fila) => void;
 }) {
   const sub = f.categoria.subs.find((s) => s.slug === f.sub);
@@ -87,6 +89,7 @@ const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, toca
       {!estrecho && <EnlaceRapido f={f} boton={<span className="medios">{buscable(f).partitura && <Music size={15} aria-label="Con partitura" />}{enlaces > 0 && <span title={cuantas(enlaces, 'enlace', 'enlaces')}><Link2 size={15} />{enlaces > 1 && enlaces}</span>}{!enlaces && <Plus size={15} className="mas" />}</span>} />}
       <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}{f.capo > 0 && <small>C{f.capo}</small>}</span>
       <MenuEstado filas={[f]} clase={`estado-fila${f.estado ? '' : ' lista'}`} boton={<><i className={`punto-estado e-${f.estado || 'lista'}`} />{!estrecho && <span>{ESTADOS[f.estado]}</span>}</>} />
+      <Caras gente={con} />
       {tocada && <span className="tocada" title="Con cambios sin publicar" />}
     </li>
   );
@@ -104,10 +107,18 @@ function Hueco({ letra, n, hasta }: { letra: string; n: number; hasta: number })
   );
 }
 
+const NADIE: Persona[] = [];
+
 export function Catalogo({ filtro: pedido }: { filtro: string }) {
   const a = useAlmacen();
   const { cat } = a;
   const { fuentes, cotejo } = useFuentes();
+  const { gente } = useCompaneros();
+  const acompanadas = useMemo(() => {
+    const m = new Map<string, Persona[]>();
+    for (const g of gente) for (const p of new Set([g.sitio, ...g.toca])) if (p) m.set(p, [...(m.get(p) ?? []), g]);
+    return m;
+  }, [gente]);
   const ancho = useAncho();
   const estrecho = ancho < 900;
   const conColumna = ancho >= 1080;
@@ -382,7 +393,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                   }
                   const cae = soltar?.fila === y.path && soltar.path !== y.path ? soltar.lado : null;
                   return [...huecos, <FilaCancion key={y.path} f={y} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
-                    estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} mirada={conHoja && y === enMira} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
+                    estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} mirada={conHoja && y === enMira} con={acompanadas.get(almacen.movidas.get(y.path) ?? y.path) ?? NADIE} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
                 })}
               </ul>
             </section>

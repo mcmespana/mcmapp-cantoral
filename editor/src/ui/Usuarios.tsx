@@ -5,6 +5,13 @@ import { avisar, avisarFallo } from '../navegar';
 import { borrarUsuario, cambiarMiClave, cambiarUsuario, darAcceso, enlaceInvitacion, invitar, ponerGoogle, type Rol, salir, useSesion, type Usuario, usuarioDe, verUsuarios, vueltaDeGoogle } from '../sesion';
 import { Dialogo, Menu, Opcion, Pestanas } from './piezas';
 
+const HACE: Record<Rol, string> = { admin: 'administra', editor: 'edita', colaborador: 'propone' };
+const PUEDE: Record<Rol, string> = {
+  colaborador: 'Cambia lo que quiera, pero no publica: te lo propone y tú lo miras en el Buzón.',
+  editor: 'Todo el cantoral, y publicar. No ve los usuarios ni las claves.',
+  admin: 'Todo, también dar y quitar accesos.',
+};
+
 const hace = (s: number | null) => {
   if (!s) return '';
   const dias = Math.floor((Date.now() / 1000 - s) / 86400);
@@ -67,7 +74,7 @@ export function Usuarios() {
             <span>{u.nombre}{yo && <small> (tú)</small>}<small className="debajo">{[u.usuario !== u.nombre && u.usuario, u.correo, !u.activo ? 'Sin acceso' : u.deServidor ? 'Puesto en el servidor' : !u.clave && !u.correo ? 'Todavía no ha abierto su enlace' : hace(u.ultimo)].filter(Boolean).join(', ')}</small></span>
             {u.deServidor ? <small>Administra</small> : (
               <span className="botones">
-                <select aria-label={`Qué puede hacer ${u.nombre}`} value={u.rol} disabled={yo} onChange={(e) => void cambia(u, { rol: e.target.value as Rol }, `${u.nombre} ${e.target.value === 'admin' ? 'administra' : 'edita'}.`, { rol: u.rol })}><option value="editor">Edita</option><option value="admin">Administra</option></select>
+                <select aria-label={`Qué puede hacer ${u.nombre}`} value={u.rol} disabled={yo} onChange={(e) => void cambia(u, { rol: e.target.value as Rol }, `${u.nombre} ${HACE[e.target.value as Rol]}.`, { rol: u.rol })}><option value="colaborador">Propone</option><option value="editor">Edita</option><option value="admin">Administra</option></select>
                 <Menu clase="icono" boton={<MoreHorizontal size={19} />} etiqueta={`Más de ${u.nombre}`}>
                   {(cerrar) => (
                     <>
@@ -115,7 +122,7 @@ function DarAcceso({ google, primero, cerrar, hecho }: { google: boolean; primer
         <label><span>Correo{google ? ', para entrar con Google' : ', si quieres que valga como usuario'}</span><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="off" /></label>
         {!primero && (
           <>
-            <div className="campo"><span>Qué puede hacer</span><Pestanas nombre="Qué puede hacer" valor={rol} cambiar={setRol} opciones={[['editor', 'Editar'], ['admin', 'Administrar']]} /><small className="nota">{rol === 'editor' ? 'Todo el cantoral, y publicar. No ve los usuarios ni las claves.' : 'Todo, también dar y quitar accesos.'}</small></div>
+            <div className="campo"><span>Qué puede hacer</span><Pestanas nombre="Qué puede hacer" valor={rol} cambiar={setRol} opciones={[['colaborador', 'Proponer'], ['editor', 'Editar'], ['admin', 'Administrar']]} /><small className="nota">{PUEDE[rol]}</small></div>
             <div className="campo"><span>Cómo entra la primera vez</span><Pestanas nombre="Cómo entra la primera vez" valor={como} cambiar={setComo} opciones={[['enlace', 'Con un enlace'], ['clave', 'Le pongo contraseña']]} />{como === 'enlace' && <small className="nota">Se lo mandas por WhatsApp y elige su contraseña{google ? ' o entra con Google' : ''}.</small>}</div>
           </>
         )}

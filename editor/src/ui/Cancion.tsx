@@ -14,7 +14,9 @@ import { revisar } from '../motor/revisar';
 import { reservas } from '../fuentes';
 import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho } from '../navegar';
 import { borrarCanciones, MapaNumeros, MenuEstado, MenuRepertorio } from './Acciones';
+import { enCancion, useCompaneros } from '../companeros';
 import { Ficha } from './Ficha';
+import { Caras, useNombre } from './Gente';
 import { Menu, Opcion, Vacio } from './piezas';
 import { VistaAcordes } from './VistaAcordes';
 import { VistaHoja } from './VistaHoja';
@@ -47,6 +49,9 @@ export function Cancion({ path }: { path: string }) {
   const f = cat.porPath.get(path);
   useEffect(() => { if (almacen.leer(path) !== null) mesa.abrir(path); }, [path]);
   useEffect(() => { setPanel(''); }, [m.apertura]);
+  const gente = enCancion(useCompaneros().gente, path);
+  const nombre = useNombre();
+  const publicada = almacen.movidas.get(path) ?? path;
   const cerrarFicha = useCallback(() => setFicha(false), [setFicha]);
 
   const original = recordar<{ texto?: string; fotos?: string[] } | null>(`original:${f?.slug}`, null);
@@ -130,6 +135,7 @@ export function Cancion({ path }: { path: string }) {
             )}
           </Menu>
         </div>
+        <Caras gente={gente} que={(p) => `${nombre(p)}: ${p.toca.includes(publicada) ? 'tiene cambios sin publicar en esta canción' : 'está mirando esta canción'}`} />
         {cola.length > 1 && (
           <div className="grupo pasar">
             <button type="button" className="icono" aria-label="Anterior" title="Anterior (Alt+RePág)" disabled={en <= 0} onClick={() => salto(-1)}><ChevronLeft size={20} /></button>

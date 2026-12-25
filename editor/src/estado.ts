@@ -3,10 +3,11 @@
  * ficha mandan sus cambios aquí, y comparten el mismo deshacer.
  */
 import { history, isolateHistory, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
-import { EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
+import { EditorState, type Extension, Transaction, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { useSyncExternalStore } from 'react';
 import { almacen, apuntar } from './almacen';
+import { parejas } from './motor/diferencias';
 import type { Cambio } from './motor/linea';
 
 class Mesa {
@@ -64,13 +65,17 @@ class Mesa {
   }
 
   /** Algo de fuera (etiquetas en bloque, deshacer…) ha cambiado el archivo abierto. */
-  sincronizar(path: string) {
+  sincronizar(path: string, deFuera = false) {
     if (path !== this.path) return;
     const t = almacen.leer(path);
     if (t === null) {
       this.path = null;
       this.avisa();
-    } else if (t !== this.texto) this.cambiar(diferencia(this.texto, t));
+    } else if (t !== this.texto) {
+      // Lo que llega de otra persona no se mete en mi deshacer.
+      if (deFuera) this.enviar({ changes: porLineas(this.texto, t), annotations: Transaction.addToHistory.of(false) });
+      else this.cambiar(diferencia(this.texto, t));
+    }
   }
   seguir(a: string) {
     this.path = a;
@@ -141,12 +146,29 @@ function diferencia(a: string, b: string): Cambio[] {
   return [{ from: i, to: fa, insert: b.slice(i, fb) }];
 }
 
+/** Un cambio por cada grupo de líneas distintas, para no mover el cursor de donde está. */
+function porLineas(a: string, b: string): Cambio[] {
+  const x = a.split('\n');
+  const y = b.split('\n');
+  const de = [0];
+  for (const l of x) de.push((de.at(-1) as number) + l.length + 1);
+  const out: Cambio[] = [];
+  let [i, j] = [0, 0];
+  for (const [p, q] of [...parejas(x, y), [x.length, y.length]]) {
+    if (p > i && q > j) out.push({ from: de[i], to: de[p] - 1, insert: y.slice(j, q).join('\n') });
+    else if (p > i) out.push(p < x.length ? { from: de[i], to: de[p], insert: '' } : { from: Math.max(0, de[i] - 1), to: a.length, insert: '' });
+    else if (q > j) out.push(p < x.length ? { from: de[i], to: de[i], insert: `${y.slice(j, q).join('\n')}\n` } : { from: a.length, to: a.length, insert: `\n${y.slice(j, q).join('\n')}` });
+    [i, j] = [p + 1, q + 1];
+  }
+  return out;
+}
+
 export const mesa = new Mesa();
 almacen.alMover = (mueve) => {
   const m = mueve.find(([de]) => de === mesa.path);
   if (m) mesa.seguir(m[1]);
 };
-almacen.alCambiar = (path) => mesa.sincronizar(path);
+almacen.alCambiar = (path, deFuera) => mesa.sincronizar(path, deFuera);
 
 /** Se vuelve a pintar con cada cambio del texto o de la línea activa. */
 export function useMesa() {

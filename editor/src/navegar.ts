@@ -95,6 +95,9 @@ export function rehacer() {
   if (t) avisar(t, { titulo: 'Deshacer', hacer: deshacer });
 }
 
+/** Abre lo que hay sin publicar, desde donde sea. */
+export const publicarSe = () => dispatchEvent(new Event('ver-pendientes'));
+
 // ── Ajustes de este navegador ──
 
 const ajustes = senal();

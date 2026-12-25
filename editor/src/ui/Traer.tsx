@@ -69,7 +69,7 @@ export function Traer({ lista }: { lista: string }) {
             : parte === 'word' ? <ListaCandidatas key="word" todas={word} nombre="el Word" />
               : parte === 'latex' ? <ListaCandidatas key="latex" todas={latex} nombre="LaTeX" />
                 : <ListaCandidatas key={`doce${letraDoce}`} todas={doce} nombre="doceacordes" siempre
-                  alVer={(cs) => { if (almacen.modo === 'servidor') void pedir('/api/doce/prefetch', { ids: cs.map((c) => c.id.slice(4)) }).catch(() => {}); }}
+                  alVer={(cs) => { if (almacen.modo === 'servidor' && !almacen.nube) void pedir('/api/doce/prefetch', { ids: cs.map((c) => c.id.slice(4)) }).catch(() => {}); }}
                   extra={<select aria-label="A qué categoría van" className="pildora" value={letraDoce} onChange={(e) => setLetraDoce(e.target.value)}><option value="">Categoría al añadir</option>{cat.categorias.map((c) => <option key={c.letra} value={c.letra}>A {c.nombre}</option>)}</select>} />}
     </div>
   );

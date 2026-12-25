@@ -8,6 +8,9 @@ import type { Fila } from '../motor/catalogo';
 import { leerPartituras, revisarTono } from '../motor/partituras';
 import { PorTitulo } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, ir, useAjuste } from '../navegar';
+import { useCompaneros } from '../companeros';
+import { useSesion } from '../sesion';
+import { Propuestas } from './Propuestas';
 import { cuantas, Pestanas, Vacio } from './piezas';
 
 interface Peticion {
@@ -39,7 +42,11 @@ const cuando = (t?: number) => (t ? new Date(t).toLocaleDateString('es', { day: 
 export function Buzon() {
   const { cat, modo } = useAlmacen();
   const { cotejo } = useFuentes();
-  const [cual, setCual] = useAjuste<'gente' | 'cantoral'>('buzon', 'gente');
+  const propone = useSesion().yo?.rol === 'colaborador';
+  const porMirar = useCompaneros().propuestas;
+  const [elegida, setCual] = useAjuste<'gente' | 'cantoral' | 'propuestas'>('buzon', 'gente');
+  // A quien propone no le llega lo de la gente, y la prueba no tiene propuestas.
+  const cual = propone && elegida === 'gente' ? 'propuestas' : modo === 'prueba' && elegida === 'propuestas' ? 'gente' : elegida;
   const [b, setB] = useState<Buzon | null>(null);
   const [fallo, setFallo] = useState('');
   const [va, setVa] = useState(false);
@@ -57,9 +64,9 @@ export function Buzon() {
     }, (e: Error) => setFallo(e.message)).finally(() => setVa(false));
   };
   useEffect(() => {
-    if (modo !== 'servidor') return;
+    if (modo !== 'servidor' || propone) return;
     pedir<Buzon>('/api/peticiones').then(setB, () => {}).finally(mirar);
-  }, [modo]);
+  }, [modo, propone]);
 
   const porTitulo = useMemo(() => new PorTitulo(cat.filas, (f) => f.titulo), [cat]);
   const cancion = (p: Peticion): Fila | undefined => cat.filas.find((f) => f.archivo === p.songFilename) ?? porTitulo.exacto(p.songTitle ?? p.title ?? '');
@@ -100,11 +107,15 @@ export function Buzon() {
   return (
     <div className="pagina">
       <header className="barra"><h1>Buzón</h1>
-        <Pestanas nombre="Buzón" valor={cual} cambiar={setCual} opciones={[['gente', 'De la gente'], ['cantoral', 'Por mirar']]} />
+        <Pestanas nombre="Buzón" valor={cual} cambiar={setCual} opciones={[
+          ...(propone ? [] : [['gente', 'De la gente']] as ['gente', string][]),
+          ...(modo === 'prueba' ? [] : [['propuestas', propone ? 'Lo que propones' : porMirar ? `Propuestas (${porMirar})` : 'Propuestas']] as ['propuestas', string][]),
+          ['cantoral', 'Por mirar'],
+        ]} />
         <span className="hueco-flex" />
         {cual === 'gente' && modo === 'servidor' && <button type="button" disabled={va} onClick={mirar}><RefreshCw size={17} /><span>{va ? 'Mirando…' : 'Mirar otra vez'}</span></button>}
       </header>
-      {cual === 'gente' ? (
+      {cual === 'propuestas' ? <div className="rollo con-margen"><Propuestas /></div> : cual === 'gente' ? (
         <div className="rollo con-margen">
           {modo === 'prueba' ? <Vacio titulo="En la prueba no se ven"><p>Aquí salen las canciones que pide la gente y los fallos que avisan desde las apps.</p></Vacio>
             : !b ? <p className="nota">{fallo || 'Mirando qué hay…'}</p> : (
