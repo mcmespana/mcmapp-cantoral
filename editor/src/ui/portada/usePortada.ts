@@ -3,7 +3,8 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { apuntar, type ErrorServidor, pedir } from '../../almacen';
 import { useRuta } from '../../navegar';
 import { entrar, estrenar, pasar, type Sesion, ultimoUsuario, type Usuario } from '../../sesion';
-import { quieto } from './luz';
+
+const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const FALLOS: Record<string, string> = {
   'sin-cuenta': 'Ese correo no tiene acceso. Pídeselo a quien lleve el cantoral.',

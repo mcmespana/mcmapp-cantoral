@@ -65,7 +65,7 @@ PRUEBA_LIBRES = {
 }
 PDF_RX = r"/api/villancicos/pdf/page/\d+"
 COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|{PDF_RX})$")
-NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
+NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|correo|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 
 _escribir = threading.Lock()

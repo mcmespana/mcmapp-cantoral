@@ -5,7 +5,7 @@ import { almacen, useAlmacen } from '../almacen';
 import { borrarEtiqueta, cambiarEtiqueta, type Etiqueta, etiquetar, etiquetas, fundirEtiquetas, renombrarEtiqueta } from '../motor/catalogo';
 import { llano, slug } from '../motor/titulos';
 import { abrirCancion, avisar, enlace, hacer, ir, useAncho } from '../navegar';
-import { cuantas, Menu, Opcion, Vacio } from './piezas';
+import { Cabecera, cuantas, Menu, Opcion, Vacio } from './piezas';
 
 export function Etiquetas({ elegida }: { elegida: string }) {
   const { cat } = useAlmacen();
@@ -23,10 +23,10 @@ export function Etiquetas({ elegida }: { elegida: string }) {
   const sueltas = todas.filter((x) => x.canciones.length < 2).length;
   return (
     <div className="pagina">
-      <header className="barra"><h1>Etiquetas</h1>
+      <Cabecera seccion="etiquetas">
         <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={q} placeholder="Buscar o crear" aria-label="Buscar o crear una etiqueta" onChange={(x) => setQ(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && salen[0]) ir('etiquetas', salen[0].slug); }} /></label>
         {nueva && !todas.some((x) => x.slug === nueva || x.alias.includes(nueva)) && <button type="button" className="principal" onClick={() => { hacer(cambiarEtiqueta(almacen.cat, nueva, { label: q.trim() })); setQ(''); ir('etiquetas', nueva); }}><Plus size={18} />Crear «{q.trim()}»</button>}
-      </header>
+      </Cabecera>
       <div className="filtros">
         <button type="button" className="pildora" aria-pressed={solo === 'destacadas'} onClick={() => setSolo(solo === 'destacadas' ? '' : 'destacadas')}>Destacadas {todas.filter((x) => x.destacada).length}</button>
         {sueltas > 0 && <button type="button" className="pildora" aria-pressed={solo === 'sueltas'} onClick={() => setSolo(solo === 'sueltas' ? '' : 'sueltas')}>Con una o ninguna {sueltas}</button>}

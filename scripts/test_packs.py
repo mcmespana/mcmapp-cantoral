@@ -330,6 +330,8 @@ def test_catalogo_de_eventos():
         assert pk.add_event("Gala Solidaria")[0] == "gala-solidaria"       # sin coro vale
         assert "choir" not in pk.load_events()["gala-solidaria"]
     # Un catálogo mal escrito no se traga calladamente
+    assert pk.normalize_events({"p": {"title": "Pascua", "color": "#5B4BD6", "category": "pascua"}})["p"].items() >= {"title": "Pascua", "color": "#5b4bd6", "category": "pascua"}.items()
+    assert "color" not in pk.normalize_events({"p": {"title": "Pascua", "color": "red;}"}})["p"]
     raises(pk.normalize_events, {"vs": {"title": ""}})
     raises(pk.normalize_events, {"VS 1": {"title": "x"}})
     raises(pk.normalize_events, {"vs": {"title": "x", "editions": {"mil": {}}}})

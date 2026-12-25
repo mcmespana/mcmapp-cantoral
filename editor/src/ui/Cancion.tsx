@@ -4,17 +4,18 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
+import { tinteCategoria } from '../colores';
 import { mesa, useMesa } from '../estado';
 import { mostrar, type Notacion, transportarTono } from '../motor/acordes';
 import { dato, tienePartitura, transportarCancion } from '../motor/cancion';
 import { ESTADOS, moverACategoria, numerar } from '../motor/catalogo';
 import { leerPartituras, transportarPartituras } from '../motor/partituras';
-import { luzDe } from '../motor/colores';
 import { revisar } from '../motor/revisar';
 import { reservas } from '../fuentes';
-import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho } from '../navegar';
+import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, leerCola, ponerCola, useAjuste, useAncho, useOscuro } from '../navegar';
 import { borrarCanciones, MapaNumeros, MenuEstado, MenuRepertorio } from './Acciones';
 import { enCancion, useCompaneros } from '../companeros';
+import { LetraColor } from './Categorias';
 import { Ficha } from './Ficha';
 import { Caras, useNombre } from './Gente';
 import { Menu, Opcion, Vacio } from './piezas';
@@ -37,7 +38,7 @@ export function Cancion({ path }: { path: string }) {
   const ancho = useAncho();
   const [vistas, setVistas] = useAjuste<Vista[]>('vistas', ['hoja', 'acordes']);
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
-  const [oscuro] = useAjuste('oscuro', false);
+  const [oscuro] = useOscuro();
   const [junta, setJunta] = useAjuste('junta', false);
   const [ficha, setFicha] = useAjuste('ficha', false);
   // Se queda puesto al pasar de una canción a otra: así se revisan seguidas.
@@ -119,12 +120,12 @@ export function Cancion({ path }: { path: string }) {
   const aRepertorio = <MenuRepertorio filas={[f]} clase="con-texto" />;
 
   return (
-    <div className={junta ? 'editor junta' : 'editor'} data-luz style={luzDe(cat, f.letra)}>
-      <header className="cabecera">
+    <div className={junta ? 'editor junta' : 'editor'}>
+      <header className="cabecera tinte" style={tinteCategoria(cat, f.letra)}>
         <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
         <div className="titulo">
           <h1>{f.titulo}</h1>
-          <Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<>{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
+          <Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} />{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
             {(cerrar) => (
               <div className="menu-campos">
                 <label><span>Categoría</span><select value={f.letra} onChange={(e) => hacer(moverACategoria(almacen.cat, [path], e.target.value, reservas()))}>

@@ -1,8 +1,10 @@
 /** Piezas que se usan en todas las pantallas. */
 import { Check, Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { tinte } from '../colores';
 import type { Etiqueta } from '../motor/catalogo';
 import { llano, slug } from '../motor/titulos';
+import { type Seccion, SECCIONES } from '../secciones';
 
 /** Un botón que abre un panel pegado a él. Se cierra al tocar fuera o con Esc. */
 export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
@@ -165,6 +167,16 @@ export function ElegirEtiquetas({ todas, puestas, total, sugeridas = [], cambiar
         {nueva && !existe && <button type="button" className="opcion" onClick={() => { pone(nueva); setQ(''); }}><Plus size={17} /><span>Crear «{q.trim()}»</span></button>}
       </div>
     </div>
+  );
+}
+
+/** La banda de arriba de cada sección: su dibujo, su nombre y su color, y dentro lo que se hace en ella. */
+export function Cabecera({ seccion, titulo, color, antes, children }: { seccion: Seccion; titulo?: string; color?: string; antes?: ReactNode; children?: ReactNode }) {
+  const { nombre, Icono, color: suyo } = SECCIONES[seccion];
+  return (
+    <header className="barra tinte" style={tinte(color ?? suyo)}>
+      {antes}<h1>{!antes && <Icono size={26} aria-hidden />}{titulo ?? nombre}</h1>{children}
+    </header>
   );
 }
 

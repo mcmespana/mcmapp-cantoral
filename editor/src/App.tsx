@@ -1,13 +1,16 @@
-import { CalendarHeart, CloudUpload, Download, Inbox, Library, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CloudUpload, Download, Inbox, Moon, MoreHorizontal, Plus, Redo2, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { almacen, recordar, type Ultima, useAlmacen } from './almacen';
 import { acompanar, soyLaUnica, useCompaneros, usarAqui } from './companeros';
+import { tinte } from './colores';
 import { mesa } from './estado';
 import type { Replantado } from './motor/juntar';
 import { cargarFuentes } from './fuentes';
-import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useRuta } from './navegar';
+import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, publicarSe, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useOscuro, useRuta } from './navegar';
+import { type Seccion, SECCIONES } from './secciones';
 import { mirarSesion, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
+import { Laminas } from './ui/Escalera';
 import { Caras } from './ui/Gente';
 import { type Accion, Paleta } from './ui/Paleta';
 import { Menu, Opcion } from './ui/piezas';
@@ -15,19 +18,26 @@ import { Publicar } from './ui/Publicar';
 
 const Cancion = lazy(() => import('./ui/Cancion').then((m) => ({ default: m.Cancion })));
 const Traer = lazy(() => import('./ui/Traer').then((m) => ({ default: m.Traer })));
-const Navidad = lazy(() => import('./ui/Navidad').then((m) => ({ default: m.Navidad })));
+const Eventos = lazy(() => import('./ui/Eventos').then((m) => ({ default: m.Eventos })));
 const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
 
-const Portada = lazy(() => import('./ui/Portada').then((m) => ({ default: m.Portada })));
+const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default: m.Portada })));
 
-const SITIOS = [
-  ['canciones', 'Canciones', Library], ['traer', 'Añadir', Plus], ['navidad', 'Navidad', CalendarHeart],
-  ['etiquetas', 'Etiquetas', Tags], ['buzon', 'Buzón', Inbox], ['ajustes', 'Ajustes', Settings],
-] as const;
-const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'navidad' };
+// En el móvil caben tres abajo; lo demás está en «Más».
+const ABAJO: Seccion[] = ['canciones', 'eventos', 'traer'];
+const ARRIBA: Seccion[] = ['canciones', 'eventos', 'etiquetas', 'traer', 'buzon'];
+const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos' };
+
+/** Los enlaces de cuando solo había Navidad. */
+function deAntes(sitio: string, resto: string) {
+  if (sitio !== 'navidad') return;
+  const [id, anio] = recordar('edicion', '').split('|');
+  if (resto === 'fuentes') ir('traer', 'navidad', true);
+  else ir('eventos', id && anio ? `${id}/${anio}${resto === 'canciones' ? '/canciones' : ''}` : '', true);
+}
 
 // Al renumerar o mover, la canción abierta y la cola la siguen.
 const seguirMesa = almacen.alMover;
@@ -56,7 +66,8 @@ export function App() {
   const { sitio, resto } = useRuta();
   const dicho = useDicho();
   const movil = useAncho() < 760;
-  const [oscuro] = useAjuste('oscuro', matchMedia('(prefers-color-scheme: dark)').matches);
+  const [oscuro, ponerOscuro] = useOscuro();
+  const [letra] = useAjuste<'normal' | 'grande'>('letra', 'normal');
   const [notacion] = useAjuste<'ES' | 'EN'>('notacion', 'ES');
   const [fallo, setFallo] = useState('');
   const [paleta, setPaleta] = useState(false);
@@ -90,6 +101,8 @@ export function App() {
   }, [a.modo, a.nube, a.cargado, propone]);
   useEffect(() => (a.cargado ? acompanar(contar) : undefined), [a.cargado]);
   useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro'; }, [oscuro]);
+  useEffect(() => { document.documentElement.dataset.letra = letra; }, [letra]);
+  useEffect(() => { deAntes(sitio, resto); }, [sitio, resto]);
   useEffect(() => { if (a.sinSitio) avisar('Este navegador no deja guardar: si recargas, pierdes lo que no hayas publicado.', undefined, true); }, [a.sinSitio]);
 
   useEffect(() => {
@@ -142,14 +155,13 @@ export function App() {
     { titulo: 'Las que faltan del Word', icono: <Download size={18} />, mas: 'importar cantoral docx', hacer: () => ir('traer', 'word') },
     { titulo: 'LaTeX', icono: <Download size={18} />, mas: 'importar tex', hacer: () => ir('traer', 'latex') },
     { titulo: 'Buscar en doceacordes', icono: <Download size={18} />, mas: 'importar', hacer: () => ir('traer', 'doce') },
-    { titulo: 'Repertorios', icono: <CalendarHeart size={18} />, mas: 'packs navidad bloques', hacer: () => ir('navidad') },
-    { titulo: 'Villancicos', icono: <CalendarHeart size={18} />, mas: 'navidad especiales clasicos', hacer: () => ir('navidad', 'canciones') },
-    { titulo: 'Word de villancicos y cantoral de 2008', icono: <CalendarHeart size={18} />, mas: 'navidad pdf importar', hacer: () => ir('navidad', 'fuentes') },
+    { titulo: 'Eventos', icono: <CalendarHeart size={18} />, mas: 'repertorios packs navidad pascua concierto bloques', hacer: () => ir('eventos') },
+    { titulo: 'Word de villancicos y cantoral de 2008', icono: <Download size={18} />, mas: 'navidad pdf importar', hacer: () => ir('traer', 'navidad') },
     { titulo: 'Etiquetas', icono: <Tags size={18} />, hacer: () => ir('etiquetas') },
-    { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app', hacer: () => ir('buzon') },
-    { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'ia copias backups git descargar json', hacer: () => ir('ajustes') },
+    { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
+    { titulo: 'Ajustes', icono: <Settings size={18} />, mas: 'menu cuenta tema', hacer: () => ir('ajustes') },
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
-    { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerAjuste('oscuro', !oscuro) },
+    { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion]);
 
@@ -157,49 +169,59 @@ export function App() {
   if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
   if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={() => void (sesion.estado === 'dentro' ? abrir() : mirar())}>Probar otra vez</button></main>;
   if (otra) return <main className="cargando"><p>Tienes el editor abierto en otra pestaña. Lo que tengas a medias está allí.</p><button type="button" className="principal" onClick={() => void usarAqui().then(abrir)}>Traerlo aquí</button></main>;
-  if (!a.cargado) return <main className="cargando"><p>Abriendo el cantoral…</p></main>;
+  if (!a.cargado) return <main className="cargando"><Laminas clase="abriendo" /><p>Abriendo el cantoral…</p></main>;
 
   const activo = DE[sitio] ?? sitio;
   const pantalla = (() => {
     switch (sitio) {
       case 'cancion': return <Cancion path={`songs/${resto}`} />;
       case 'traer': return <Traer lista={resto} />;
-      case 'navidad': return <Navidad parte={resto} />;
+      case 'eventos': return <Eventos parte={resto} />;
       case 'repertorio': return <Repertorio key={resto} slug={resto} />;
       case 'etiquetas': return <Etiquetas elegida={resto} />;
-      case 'buzon': return <Buzon />;
-      case 'ajustes': return <Ajustes />;
+      case 'buzon': return <Buzon parte={resto} />;
+      case 'ajustes': return <Ajustes parte={resto} />;
       default: return <Catalogo filtro={resto} />;
     }
   })();
   const hacerlo = propone ? 'Proponer' : 'Publicar';
   const nombreP = pendientes ? `${hacerlo} ${pendientes} ${pendientes === 1 ? 'cambio' : 'cambios'}` : 'Todo publicado';
+  const boton = (s: Seccion) => {
+    const { nombre, Icono, color } = SECCIONES[s];
+    return (
+      <a key={s} className="tinte" style={tinte(color)} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}>
+        <Icono size={21} /><span>{nombre}</span>{s === 'buzon' && propuestas > 0 && <b className="cuantos" title="Propuestas por mirar">{propuestas}</b>}
+      </a>
+    );
+  };
   return (
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
-        {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" width={40} height={40} /></a>}
-        {!movil && <button type="button" onClick={() => setPaleta(true)} title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /><span>Buscar</span></button>}
-        {SITIOS.filter(([s]) => !movil || !['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => (
-          <a key={s} href={s === 'canciones' && sitio === 'cancion' ? enlace('canciones', recordar('filtro', '')) : enlace(s)} aria-current={activo === s ? 'page' : undefined}><Icono size={21} /><span>{n}</span>{s === 'buzon' && propuestas > 0 && <b className="cuantos" title="Propuestas por mirar">{propuestas}</b>}</a>
-        ))}
-        {movil && <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>}
+        {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><Laminas /></a>}
+        {(movil ? ABAJO : ARRIBA).map(boton)}
         {movil ? (
-          <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{pendientes > 0 && <i />}</span><span>Más</span></>} etiqueta="Más">
-            {(cerrar) => (
-              <>
-                <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
-                {SITIOS.filter(([s]) => ['etiquetas', 'buzon', 'ajustes'].includes(s)).map(([s, n, Icono]) => <Opcion key={s} icono={<Icono size={18} />} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{n}</Opcion>)}
-                <hr />
-                <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
-                <Opcion icono={<Redo2 size={18} />} disabled={!a.siguiente} onClick={() => { cerrar(); rehacer(); }}>Rehacer</Opcion>
-                <Opcion icono={oscuro ? <Sun size={18} /> : <Moon size={18} />} onClick={() => ponerAjuste('oscuro', !oscuro)}>{oscuro ? 'Tema claro' : 'Tema oscuro'}</Opcion>
-              </>
-            )}
-          </Menu>
+          <>
+            <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>
+            <Menu boton={<><span className="con-punto"><MoreHorizontal size={21} />{(pendientes > 0 || propuestas > 0) && <i />}</span><span>Más</span></>} etiqueta="Más">
+              {(cerrar) => (
+                <>
+                  <Opcion icono={<CloudUpload size={18} />} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
+                  {(['etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
+                  <hr />
+                  <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
+                  <Opcion icono={<Redo2 size={18} />} disabled={!a.siguiente} onClick={() => { cerrar(); rehacer(); }}>Rehacer</Opcion>
+                  <Opcion icono={oscuro ? <Sun size={18} /> : <Moon size={18} />} onClick={() => ponerOscuro(!oscuro)}>{oscuro ? 'Tema claro' : 'Tema oscuro'}</Opcion>
+                </>
+              )}
+            </Menu>
+          </>
         ) : (
           <>
             <span className="hueco-flex" />
             <Caras gente={gente} />
+            <button type="button" className="icono" onClick={() => setPaleta(true)} aria-label="Buscar cualquier cosa" title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /></button>
+            <button type="button" className="icono" onClick={() => ponerOscuro(!oscuro)} aria-label={oscuro ? 'Tema claro' : 'Tema oscuro'} title={oscuro ? 'Tema claro' : 'Tema oscuro'}>{oscuro ? <Sun size={21} /> : <Moon size={21} />}</button>
+            <a className="icono tinte" style={tinte(SECCIONES.ajustes.color)} href={enlace('ajustes')} aria-label="Ajustes" title="Ajustes" aria-current={activo === 'ajustes' ? 'page' : undefined}><Settings size={21} /></a>
             <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}>
               <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>{hacerlo}</span>
             </button>

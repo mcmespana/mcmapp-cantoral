@@ -216,6 +216,13 @@ def test_reimport_is_idempotent():
         assert si.import_text(r.cho).cho == r.cho, name
 
 
+def test_titulo_con_su_etiqueta():
+    # Como lo escribe la gente en un correo.
+    r = si.import_text("Título: Pan de vida nueva\nAutor: Ana\n\nSol      Do\nPan de vida nueva\n").to_dict()
+    assert (r["meta"]["title"], r["meta"]["artist"]) == ("Pan de vida nueva", "Ana")
+    assert "Título" not in r["cho"]
+
+
 def test_marker_never_reaches_the_app():
     cho = load("hoy_ha_nacido").cho
     assert cp.DEDUCED_DIRECTIVE in cho

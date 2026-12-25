@@ -3,6 +3,7 @@ import { type Persona, useCompaneros } from '../companeros';
 import { CircleDot, FoldVertical, GripVertical, Link2, ListPlus, ListTree, Music, Pencil, Plus, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, useAlmacen } from '../almacen';
+import { tinteCategoria } from '../colores';
 import { reservas, useFuentes } from '../fuentes';
 import { mostrar, type Notacion } from '../motor/acordes';
 import {
@@ -13,12 +14,12 @@ import { leerDatos } from '../motor/cancion';
 import { adivinar, leerEnlaces, TIPOS, valorEnlace } from '../motor/enlaces';
 import { buscable, type Filtro, filtrar, hayFiltro, type Medio, MEDIOS, SIN_FILTRO } from '../motor/filtrar';
 import { abrirCancion, avisar, enlace, hacer, ir, ponerCola, useAjuste, useAncho } from '../navegar';
-import { luzDe } from '../motor/colores';
 import { BotonBorrar, MenuEstado, MenuMover, MenuNavidad, MenuRepertorio, PanelEtiquetas } from './Acciones';
-import { Categorias, Vidrio } from './Categorias';
+import { Categorias, LetraColor } from './Categorias';
+import { Escalera } from './Escalera';
 import { Hoja } from './Hoja';
 import { Caras } from './Gente';
-import { cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
+import { Cabecera, cuantas, Menu, Numero, Opcion, Vacio } from './piezas';
 
 /** Se queda como estaba al volver de una canción. */
 let filtroVivo: Filtro = SIN_FILTRO;
@@ -63,8 +64,8 @@ function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
   );
 }
 
-const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, con, mirar, marcar, abrir, coger }: {
-  f: Fila; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean; con: Persona[];
+const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, con, mirar, marcar, abrir, coger }: {
+  f: Fila; suelta: boolean; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean; con: Persona[];
   mirar: (p: string) => void; marcar: (p: string, rango: boolean) => void; abrir: (p: string) => void; coger: (e: React.PointerEvent, f: Fila) => void;
 }) {
   const sub = f.categoria.subs.find((s) => s.slug === f.sub);
@@ -74,6 +75,7 @@ const FilaCancion = memo(function FilaCancion({ f, tags, notacion, marcada, toca
     <li className={['cancion', marcada && 'marcada-c', llevada && 'llevada', mirada && 'mirada', linea && `cae-${linea}`].filter(Boolean).join(' ')} data-path={f.path} onPointerEnter={(e) => { if (e.pointerType === 'mouse') mirar(f.path); }}>
       <label className="marca"><input type="checkbox" checked={marcada} aria-label={`Elegir ${f.titulo}`} onChange={(e) => marcar(f.path, (e.nativeEvent as MouseEvent).shiftKey)} /></label>
       <span className="agarre" onPointerDown={ordenable ? (e) => coger(e, f) : undefined} aria-hidden style={ordenable ? undefined : { visibility: 'hidden' }}><GripVertical size={16} /></span>
+      {suelta && <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
       <Numero valor={f.numero} etiqueta={`Número de ${f.titulo}`} poner={(k) => hacer(numerar(almacen.cat, f.path, k))} />
       <a className="abre" href={enlace('cancion', f.path.replace(/^songs\//, ''))} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrir(f.path); }}>
         <span className="tit">{f.titulo}{f.autor && <small>{f.autor}</small>}</span>
@@ -101,7 +103,7 @@ function Hueco({ letra, n, hasta }: { letra: string; n: number; hasta: number })
     <li className="hueco-num" data-hueco={n} data-letra={letra}>
       <span className="numero">{hasta > n ? `${n}–${hasta}` : n}</span>
       <span className="tit">{de ? `Guardado para «${de}»` : hasta > n ? 'Libres' : 'Libre'}</span>
-      {de ? <a className="boton" href={enlace(letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'navidad' : 'traer', letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'fuentes' : 'word')}>Traerla</a>
+      {de ? <a className="boton" href={enlace('traer', letra === almacen.cat.porClave.get(NAVIDAD)?.letra ? 'navidad' : 'word')}>Traerla</a>
         : <button type="button" onClick={() => hacer(cerrarHueco(almacen.cat, letra, n, hasta))}>Cerrar</button>}
     </li>
   );
@@ -315,16 +317,15 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
 
   return (
     <div className="pagina" onKeyDown={(e) => { if (e.key === 'Escape' && marcadas.size) setMarcadas(new Set()); }}>
-      <header className="barra">
-        <h1 className="solo-voz">Canciones</h1>
+      <Cabecera seccion="canciones">
         <label className="buscar"><Search size={18} aria-hidden /><input type="search" value={f.busca} onChange={(e) => cambia({ busca: e.target.value })} placeholder="Título, autor o un trozo de letra" aria-label="Buscar canción"
           onKeyDown={(e) => { if (e.key === 'Enter' && salen[0] && !conHoja) abrir(salen[0].path); }} /></label>
         {!conColumna && <select aria-label="Categoría" value={f.letra} onChange={(e) => cambia({ letra: e.target.value })}>
           <option value="">Todas las categorías</option>
           {cat.categorias.map((c) => <option key={c.letra} value={c.letra}>{c.letra}. {c.nombre} ({cat.de(c.letra).length})</option>)}
         </select>}
-        <a className="boton principal" href={enlace('traer')} onClick={(e) => { if (f.letra) { e.preventDefault(); ir('traer', `en-${f.letra}`); } }}><Plus size={18} /><span>Añadir</span></a>
-      </header>
+        <a className="boton principal" aria-label="Añadir canciones" href={enlace('traer')} onClick={(e) => { if (f.letra) { e.preventDefault(); ir('traer', `en-${f.letra}`); } }}><Plus size={18} /><span>Añadir</span></a>
+      </Cabecera>
       <div className="filtros">
         {nEstado.revisar > 0 && pildora(`Por revisar ${nEstado.revisar}`, f.estado === 'revisar', { estado: 'revisar' }, { estado: '' })}
         {nEstado.acordes > 0 && pildora(`Revisar acordes ${nEstado.acordes}`, f.estado === 'acordes', { estado: 'acordes' }, { estado: '' })}
@@ -361,11 +362,12 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
           let espera = 1;
           const nums = c && usados(cat, c.letra);
           return (
-            <section key={c?.letra ?? 'todas'} className="grupo-cat" data-luz={c ? '' : undefined} style={c ? luzDe(cat, c.letra) : undefined}>
+            <section key={c?.letra ?? 'todas'} className={c ? 'grupo-cat tinte' : 'grupo-cat'} style={c ? tinteCategoria(cat, c.letra) : undefined}>
               {c && (
                 <header data-letra={c.letra} className={soltar && soltar.letra === c.letra && !soltar.fila ? 'recibe' : ''}>
-                  <h2><Vidrio letra={c.letra} />{c.nombre}</h2><span className="tenue">{filas.length}</span>
+                  <LetraColor letra={c.letra} grande /><h2>{c.nombre}</h2><span className="tenue">{filas.length}</span>
                   <span className="hueco-flex" />
+                  {!hayFiltro({ ...f, letra: '' }) && <Escalera hechas={filas.filter((y) => !y.estado).length} total={filas.length} />}
                   <Menu clase="icono" etiqueta={`Más de ${c.nombre}`} boton={<ListTree size={18} />}>
                     {(cerrar) => (
                       <>
@@ -392,7 +394,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                     espera = y.numero + 1;
                   }
                   const cae = soltar?.fila === y.path && soltar.path !== y.path ? soltar.lado : null;
-                  return [...huecos, <FilaCancion key={y.path} f={y} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
+                  return [...huecos, <FilaCancion key={y.path} f={y} suelta={!c} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
                     estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} mirada={conHoja && y === enMira} con={acompanadas.get(almacen.movidas.get(y.path) ?? y.path) ?? NADIE} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
                 })}
               </ul>
@@ -401,9 +403,9 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
         })}
       </div>
       {conHoja && enMira && (
-        <aside className="mirar" aria-label={`Hoja de ${enMira.titulo}`} data-luz style={luzDe(cat, enMira.letra)} onPointerEnter={() => clearTimeout(espera.current)}>
+        <aside className="mirar" aria-label={`Hoja de ${enMira.titulo}`} onPointerEnter={() => clearTimeout(espera.current)}>
           <Hoja texto={enMira.texto} />
-          <footer><span className="tit">{enMira.titulo}<small>{enMira.categoria.nombre}{enMira.numero !== null && `, ${enMira.numero}`}</small></span><button type="button" className="principal" title="También con Intro, o con un clic en la canción" onClick={() => abrir(enMira.path)}><Pencil size={17} />Editar</button></footer>
+          <footer><LetraColor letra={enMira.letra} /><span className="tit">{enMira.titulo}<small>{enMira.categoria.nombre}{enMira.numero !== null && `, ${enMira.numero}`}</small></span><button type="button" className="principal" title="También con Intro, o con un clic en la canción" onClick={() => abrir(enMira.path)}><Pencil size={17} />Editar</button></footer>
         </aside>
       )}
       </div>

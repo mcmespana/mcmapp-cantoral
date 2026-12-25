@@ -1,0 +1,12 @@
+/** Las partes del editor: cómo se llaman, su dibujo y su color. */
+import { CalendarHeart, Inbox, Library, Plus, Settings, Tags } from 'lucide-react';
+
+export const SECCIONES = {
+  canciones: { nombre: 'Canciones', Icono: Library, color: '#c8175d' },
+  eventos: { nombre: 'Eventos', Icono: CalendarHeart, color: '#f78c1e' },
+  etiquetas: { nombre: 'Etiquetas', Icono: Tags, color: '#ffd21f' },
+  traer: { nombre: 'Añadir', Icono: Plus, color: '#45b649' },
+  buzon: { nombre: 'Buzón', Icono: Inbox, color: '#14aeb8' },
+  ajustes: { nombre: 'Ajustes', Icono: Settings, color: '#5b4bd6' },
+} as const;
+export type Seccion = keyof typeof SECCIONES;

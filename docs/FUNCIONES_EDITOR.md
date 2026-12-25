@@ -39,15 +39,16 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | Importar de doceacordes | Añadir, doceacordes. Si una canción está en varios sitios se comparan las versiones y se elige |
 | Ignorar una canción | «No la quiero»; se recuperan en Ajustes |
 
-## Navidad y repertorios
+## Eventos y repertorios
 
 | En el gestor | En el editor |
 | --- | --- |
-| Villancicos: tipos, traer del cantoral, número al final | Navidad |
-| Word de canciones nuevas y cantoral de 2008, con el papel al lado | Navidad. El de 2008 se lee con IA, de una en una o en lote |
-| Actualizar el Word desde Google Docs | Navidad, «Actualizar el Word» |
-| Packs: evento, edición, orden, tono, duración, veces cantada | Repertorios |
-| Desde una playlist, copiar otro, listado general, ensayo | Repertorios, «Repertorio nuevo» y sus datos |
+| Packs: evento, edición, orden, tono, duración, veces cantada | Eventos: cada uno con su color, sus años y sus repertorios |
+| Solo Navidad | Cualquier evento. Los que no son de Navidad ofrecen todo el cantoral |
+| Villancicos: tipos, traer del cantoral, número al final | Eventos, Villancicos Solidarios, pestaña Villancicos |
+| Word de canciones nuevas y cantoral de 2008, con el papel al lado | Añadir, Villancicos. El de 2008 se lee con IA, de una en una o en lote |
+| Actualizar el Word desde Google Docs | Añadir, Villancicos, «Actualizar el Word» |
+| Desde una playlist, copiar otro, listado general, ensayo | Dentro del evento, encima de sus repertorios |
 | WhatsApp, Markdown, lista, hoja y cancionero impresos | Repertorio, menú de compartir |
 
 ## Servidor
@@ -56,5 +57,12 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | --- | --- |
 | Subir y bajar de la nube | Publicar: enseña lo que cambia y lo sube todo junto |
 | Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
-| Usuarios (en un archivo del NAS) | Ajustes, Usuarios: contraseña, Google o enlace de invitación |
-| Generar songs.json | Ajustes |
+| Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google o enlace de invitación |
+| Generar songs.json | Ajustes, Publicar |
+
+## Lo que antes no había
+
+- Varios a la vez: se ve quién está y en qué canción, y lo de los dos se junta solo.
+- Colaboradores: proponen cambios, y quien edita los acepta o no en el Buzón.
+- Correo: lo que se manda a una cuenta de Gmail sale en el Buzón y se añade con un toque. Se pone en Ajustes, Correo.
+- Corregir con la grabación sonando al lado, más lenta y repitiendo un trozo.

@@ -3561,8 +3561,8 @@ def _fb_request(path: str, method: str = "GET", body=None):
     token = (os.environ.get("FIREBASE_TOKEN") or "").strip()
     if not base:
         raise RuntimeError(
-            "Falta FIREBASE_URL en el archivo .env de la raíz del repo. "
-            "Añade FIREBASE_URL y FIREBASE_TOKEN para consultar las peticiones."
+            "Al servidor le falta la dirección de Firebase (FIREBASE_URL), "
+            "y sin ella no llegan los avisos de las apps."
         )
     if token.startswith("AIza"):
         token = ""  # una API key no es un token válido para la Realtime Database
@@ -3873,6 +3873,10 @@ villancicos_api.register(app, sys.modules[__name__])
 # vez, publicar un lote de cambios e historial.
 import editor_api  # noqa: E402
 editor_api.register(app, sys.modules[__name__])
+
+# El correo del cantoral, que sale en el Buzón.
+import correo  # noqa: E402
+correo.register(app, app.extensions["solo_admin"])
 
 
 def _prewarm() -> None:

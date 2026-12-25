@@ -351,6 +351,7 @@ _ARTIST_RX = re.compile(
     r"^\s*(?:autor(?:a)?|letra y m[uú]sica|m[uú]sica|artista|grupo|int[eé]rprete)\s*:\s*(.+?)\s*$",
     re.IGNORECASE)
 _KEY_RX = re.compile(r"^\s*(?:tono|tonalidad|key)\s*:\s*(\S+)\s*$", re.IGNORECASE)
+_TITLE_RX = re.compile(r"^\s*(?:t[ií]tulo|title)\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _TITLE_NUM_RX = re.compile(r"^\s*\d{1,3}\s*[.\-–)]\s*")
 # «C/2», «C/O» al final del título: cejilla 2 / cejilla 0 (O de «cero»).
 _TITLE_CAPO_RX = re.compile(r"\s+C/\s*([0-9Oo])\s*$")
@@ -405,6 +406,10 @@ def _extract_meta(lines: List[str], notes: List[Note]) -> Tuple[Dict[str, object
         if m and not meta["key"]:
             meta["key"] = to_english(m.group(1))
             continue
+        m = _TITLE_RX.match(s)
+        if m and not meta["title"]:
+            meta["title"] = m.group(1)
+            continue
         kept.append(ln)
     body = kept
 
@@ -425,7 +430,7 @@ def _extract_meta(lines: List[str], notes: List[Note]) -> Tuple[Dict[str, object
         return alone or bool(_TITLE_NUM_RX.match(s))
 
     i = next_nonblank(0)
-    if title_candidate(i):
+    if not meta["title"] and title_candidate(i):
         j = next_nonblank(i + 1)
         if (title_candidate(j) and _TITLE_NUM_RX.match(body[j].strip())
                 and not _TITLE_NUM_RX.match(body[i].strip())):

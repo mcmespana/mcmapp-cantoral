@@ -1,7 +1,8 @@
 /** Añadir canciones: pegando, con una foto, con un enlace o de las fuentes que ya tenemos. */
 import { Camera, Check, FilePlus, Pencil, Sparkles, X } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, apuntar, pedir, recordar, useAlmacen } from '../almacen';
+import { type Entrega, recoger } from '../entrega';
 import { useFuentes } from '../fuentes';
 import { dato } from '../motor/cancion';
 import { etiquetas, sugerirTags } from '../motor/catalogo';
@@ -13,7 +14,9 @@ import { avisar, avisarFallo, enlace, ir, useAjuste, useAncho } from '../navegar
 import { type Donde, ElegirDonde, ListaCandidatas, meter } from './Importar';
 import { Hoja } from './Hoja';
 import { VerOriginal } from './Originales';
-import { cuantas, Pestanas, Vacio } from './piezas';
+import { Cabecera, cuantas, Pestanas, Vacio } from './piezas';
+
+const FuentesNavidad = lazy(() => import('./Villancicos').then((m) => ({ default: m.FuentesNavidad })));
 
 export const versionDoce = (d: DeDoce, mayor = false): Version => ({
   nombre: mayor ? 'doceacordes' : `doceacordes: ${d.titulo}`,
@@ -23,7 +26,7 @@ export const versionDoce = (d: DeDoce, mayor = false): Version => ({
 export function Traer({ lista }: { lista: string }) {
   const { fuentes, cotejo, fallo } = useFuentes();
   const { cat } = useAlmacen();
-  const parte = ['word', 'latex', 'doce'].includes(lista) ? lista : 'pegar';
+  const parte = ['word', 'latex', 'doce', 'navidad'].includes(lista) ? lista : 'pegar';
 
   const word = useMemo((): Candidata[] => {
     if (!fuentes || !cotejo) return [];
@@ -55,22 +58,23 @@ export function Traer({ lista }: { lista: string }) {
   }, [fuentes, cotejo, letraDoce]);
 
   const faltan = (cs: Candidata[]) => cs.filter((c) => c.situacion.como === 'falta').length;
-  const cuenta = (n: string, cs: Candidata[]) => (fuentes ? <>{n} <small>{faltan(cs)}</small></> : n);
+  const con = (n: string, k: number) => (fuentes ? <>{n} <small>{k}</small></> : n);
+  const cuenta = (n: string, cs: Candidata[]) => con(n, faltan(cs));
+  const navidad = cotejo ? [...cotejo.villancicos.values(), ...cotejo.c2008.values()].filter((s) => s.como === 'falta').length : 0;
   return (
     <div className="pagina">
-      <header className="barra">
-        <h1>Añadir</h1>
+      <Cabecera seccion="traer">
         <Pestanas nombre="De dónde" valor={parte} cambiar={(v) => ir('traer', v === 'pegar' ? '' : v)}
-          opciones={[['pegar', 'Pegar o foto'], ['word', cuenta('Word', word)], ['latex', cuenta('LaTeX', latex)], ['doce', cuenta('doceacordes', doce)]]} />
-      </header>
-      {parte === 'pegar' ? <Pegar letra={lista.startsWith('en-') ? lista.slice(3) : ''} />
+          opciones={[['pegar', 'Pegar o foto'], ['word', cuenta('Word', word)], ['latex', cuenta('LaTeX', latex)], ['navidad', con('Villancicos', navidad)], ['doce', cuenta('doceacordes', doce)]]} />
+      </Cabecera>
+      <Suspense>{parte === 'pegar' ? <Pegar letra={lista.startsWith('en-') ? lista.slice(3) : ''} />
         : fallo && !fuentes ? <Vacio titulo="No he podido abrir la lista"><p>{fallo}</p></Vacio>
           : !fuentes ? <p className="cargando">Leyendo el Word, LaTeX y doceacordes…</p>
             : parte === 'word' ? <ListaCandidatas key="word" todas={word} nombre="el Word" />
-              : parte === 'latex' ? <ListaCandidatas key="latex" todas={latex} nombre="LaTeX" />
+              : parte === 'navidad' ? <FuentesNavidad /> : parte === 'latex' ? <ListaCandidatas key="latex" todas={latex} nombre="LaTeX" />
                 : <ListaCandidatas key={`doce${letraDoce}`} todas={doce} nombre="doceacordes" siempre
                   alVer={(cs) => { if (almacen.modo === 'servidor' && !almacen.nube) void pedir('/api/doce/prefetch', { ids: cs.map((c) => c.id.slice(4)) }).catch(() => {}); }}
-                  extra={<select aria-label="A qué categoría van" className="pildora" value={letraDoce} onChange={(e) => setLetraDoce(e.target.value)}><option value="">Categoría al añadir</option>{cat.categorias.map((c) => <option key={c.letra} value={c.letra}>A {c.nombre}</option>)}</select>} />}
+                  extra={<select aria-label="A qué categoría van" className="pildora" value={letraDoce} onChange={(e) => setLetraDoce(e.target.value)}><option value="">Categoría al añadir</option>{cat.categorias.map((c) => <option key={c.letra} value={c.letra}>A {c.nombre}</option>)}</select>} />}</Suspense>
     </div>
   );
 }
@@ -97,6 +101,8 @@ interface Pegada {
   categoria: string;
   /** Al venir de una foto, un título que se sabe aunque no esté en el texto. */
   titulo: string;
+  /** De qué correo ha salido, si es de uno. */
+  correo?: Entrega['correo'];
 }
 const NADA: Pegada = { texto: '', fotos: [], dudas: [], categoria: '', titulo: '' };
 
@@ -133,6 +139,9 @@ function Pegar({ letra }: { letra: string }) {
   const [varias, setVarias] = useState<Pegada[]>(() => recordar<Pegada[]>('pegadas', [NADA]));
   const [i, setI] = useState(0);
   const p = varias[i] ?? NADA;
+  // Leer una foto tarda, y mientras se puede escribir o cambiar de canción.
+  const vivas = useRef({ varias, i });
+  vivas.current = { varias, i };
   const [formato, setFormato] = useState('');
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [leyendo, setLeyendo] = useState('');
@@ -147,7 +156,7 @@ function Pegar({ letra }: { letra: string }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const texto = useDeferredValue(p.texto);
 
-  const cambia = (x: Partial<Pegada>) => setVarias((vs) => vs.map((v, k) => (k === i ? { ...v, ...x } : v)));
+  const cambia = (x: Partial<Pegada>) => setVarias((vs) => vs.map((v, k) => (k === vivas.current.i ? { ...v, ...x } : v)));
   useEffect(() => { apuntar('pegadas', varias); }, [varias]);
   useEffect(() => {
     setCab({});
@@ -171,20 +180,20 @@ function Pegar({ letra }: { letra: string }) {
     return () => { vale = false; clearTimeout(t); };
   }, [texto, formato]);
 
-  const entran = (r: { songs: Leida[]; ignored?: string[]; uploads?: string[] }) => {
+  const entran = (r: { songs: Leida[]; ignored?: string[]; uploads?: string[] }, correo = p.correo) => {
     if (!r.songs.length) return avisar(`No he encontrado ninguna canción${r.ignored?.length ? `: ${r.ignored.join('; ')}` : ''}.`, undefined, true);
-    const nuevas = r.songs.map((s): Pegada => ({ texto: s.text, titulo: s.title, categoria: s.category ?? '', fotos: r.uploads ?? [], dudas: [...(s.doubts ?? []), ...[s.notes ?? []].flat()].filter(Boolean) }));
-    const quedan = varias.filter((v) => v.texto.trim() && !/^\s*https?:\/\/\S+\s*$/.test(v.texto));
+    const nuevas = r.songs.map((s): Pegada => ({ texto: s.text, titulo: s.title, categoria: s.category ?? '', fotos: r.uploads ?? [], dudas: [...(s.doubts ?? []), ...[s.notes ?? []].flat()].filter(Boolean), correo }));
+    const quedan = vivas.current.varias.filter((v) => v.texto.trim() && !/^\s*https?:\/\/\S+\s*$/.test(v.texto));
     setVarias([...quedan, ...nuevas]);
     setI(quedan.length);
     if (nuevas.length > 1) avisar(`He leído ${cuantas(nuevas.length)}.`);
   };
-  const conArchivos = async (fs: File[]) => {
+  const conArchivos = async (fs: File[], correo?: Pegada['correo']) => {
     const vale = fs.filter((f) => /^image\/|pdf$/.test(f.type) || /\.(pdf|heic|jpe?g|png|webp)$/i.test(f.name));
     const textos = fs.filter((f) => /\.(cho|chopro|chordpro|crd|pro|txt|tex)$/i.test(f.name));
     if (textos.length) {
-      const nuevas = await Promise.all(textos.map(async (f): Promise<Pegada> => ({ ...NADA, texto: await f.text() })));
-      const quedan = varias.filter((v) => v.texto.trim());
+      const nuevas = await Promise.all(textos.map(async (f): Promise<Pegada> => ({ ...NADA, texto: await f.text(), correo })));
+      const quedan = vivas.current.varias.filter((v) => v.texto.trim());
       setVarias([...quedan, ...nuevas]);
       setI(quedan.length);
     }
@@ -193,7 +202,7 @@ function Pegar({ letra }: { letra: string }) {
     if (vale.length > 6) return avisar('Como mucho, seis páginas de una vez.', undefined, true);
     setLeyendo(vale.length === 1 ? 'Leyendo la foto…' : `Leyendo ${vale.length} páginas…`);
     try {
-      entran(await leerFotos(vale));
+      entran(await leerFotos(vale), correo);
     } catch (e) {
       avisarFallo(e);
     } finally {
@@ -217,6 +226,26 @@ function Pegar({ letra }: { letra: string }) {
       setLeyendo('');
     }
   };
+  // Un correo del Buzón: su texto, y si trae fotos, archivos o un enlace, lo que digan.
+  const traido = useRef(false);
+  useEffect(() => {
+    if (traido.current) return;
+    traido.current = true;
+    const e = recoger();
+    if (!e) return;
+    const quedan = varias.filter((v) => v.texto.trim());
+    // Con un archivo que se puede leer, dos líneas de saludo no son la canción.
+    const deTexto = e.archivos.some((f) => f.type === 'text/plain');
+    const texto = e.archivos.length && (almacen.ia || deTexto) && e.texto.split('\n').length < 6 ? '' : e.texto;
+    vivas.current = { varias: [...quedan, { ...NADA, texto, correo: e.correo }], i: quedan.length };
+    setVarias(vivas.current.varias);
+    setI(quedan.length);
+    const url = /^\s*(https?:\/\/\S+)\s*$/.exec(texto)?.[1];
+    if (e.archivos.length) void conArchivos(e.archivos, e.correo);
+    else if (url) void conEnlace(url);
+    // Solo al llegar.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const escribe = (t: string) => {
     cambia({ texto: t });
     const url = /^\s*(https?:\/\/\S+)\s*$/.exec(t)?.[1];
@@ -266,6 +295,9 @@ function Pegar({ letra }: { letra: string }) {
     const paths = meter([{ ...d, texto: t, empuja: d.numero !== null, original: p.texto ? original : undefined }], abrir);
     if (!paths.length) return;
     const quedan = varias.filter((_, k) => k !== i);
+    // De un correo con varias canciones, cuando esté la última.
+    const c = p.correo;
+    if (c && !quedan.some((v) => v.correo?.id === c.id)) void pedir(`/api/correo/${c.uid}/hecho`, { id: c.id, hecho: true }).catch(() => {});
     // Al abrir la canción esta pantalla se va: que no vuelva lo ya añadido.
     apuntar('pegadas', quedan.length ? quedan : [NADA]);
     setVarias(quedan.length ? quedan : [NADA]);
