@@ -11,6 +11,8 @@ usa. El resto del código no sabe cuál de las dos hay:
     `editor_api.EnDisco`.
   - `Presencia`: quién está editando ahora.
 
+Lo que se está editando, sin publicar, está en `mesa.py`.
+
 El esquema está en `esquema/*.sql` y se pone solo la primera vez.
 """
 from __future__ import annotations
@@ -240,10 +242,10 @@ class Cantoral:
         return {"id": f[0], "quien": f[1], "mensaje": f[2]} if f else None
 
     def _apunta(self, c, quien: str, mensaje: str, origen: str, cambios: Dict[str, Optional[str]],
-                habia: Dict[str, Optional[str]]) -> int:
+                habia: Dict[str, Optional[str]], de: Optional[Dict[str, str]] = None) -> int:
         n = c.execute("insert into publicaciones (quien, mensaje, origen) values (%s, %s, %s) returning id",
                       (quien, mensaje, origen)).fetchone()[0]
-        de = _de_donde(cambios, habia)
+        de = _de_donde(cambios, habia) if de is None else de
         # Al estrenar, lo último del historial de git es ya lo que hay: no se apunta dos veces.
         ya = {} if habia else dict(c.execute("select distinct on (path) path, texto from versiones order by path, id desc").fetchall())
         with c.cursor() as k:
@@ -253,19 +255,6 @@ class Cantoral:
             k.executemany("insert into versiones (path, texto, de, publicacion) values (%s, %s, %s, %s)",
                           [(p, t, de.get(p), n) for p, t in cambios.items() if p not in ya or ya[p] != t])
         return n
-
-    def publicar(self, plan: Dict[str, dict], quien: str, mensaje: str) -> dict:
-        """Todo o nada. Devuelve {choques} o {foto, antes}."""
-        with tx(sola=True) as c:
-            antes = self._foto(c)
-            habia = self._hay(c, list(plan))
-            choques = [p for p, x in plan.items() if habia.get(p) not in (x.get("antes"), x.get("texto"))]
-            if choques:
-                return {"choques": choques}
-            cambios = {p: x.get("texto") for p, x in plan.items() if habia.get(p) != x.get("texto")}
-            if cambios:
-                self._apunta(c, quien, mensaje, "editor", cambios, habia)
-            return {"antes": antes, "foto": self._foto(c)}
 
     # ── Historial ──
 
@@ -339,10 +328,6 @@ class Cantoral:
                 "where a.path = any(%s) and p.origen = 'editor' order by p.id", (list(bajar),)).fetchall() if bajar else []
         return {"entran": len(entra), "chocan": sorted(choca), "bajar": bajar,
                 "de": [{"quien": q, "mensaje": m} for q, m in quien]}
-
-    def pendientes_de_github(self) -> int:
-        with tx() as c:
-            return c.execute("select count(*) from archivos where en_github is distinct from coalesce(md5(texto), '')").fetchone()[0]
 
     def meter_historia(self, commits: List[dict]) -> int:
         """El historial de git, de lo más viejo a lo más nuevo. Va antes que lo demás:

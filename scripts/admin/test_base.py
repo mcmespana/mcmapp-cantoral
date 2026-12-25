@@ -43,31 +43,15 @@ def limpia(monkeypatch):
         base._pozo = None
 
 
-def pon(k, plan, quien="Ana", mensaje="x"):
-    return k.publicar({p: {"antes": a, "texto": t} for p, (a, t) in plan.items()}, quien, mensaje)
+def pon(k, cambios, quien="Ana", mensaje="x"):
+    """Publica sin más. Lo de verdad pasa por `mesa.py` (ver `test_mesa.py`)."""
+    with base.tx(sola=True) as c:
+        k._apunta(c, quien, mensaje, "editor", cambios, k._hay(c, list(cambios)))
 
 
-def test_publicar_es_todo_o_nada():
-    k = base.Cantoral()
-    assert k.estado() == ("0", {})
-    r = pon(k, {A: (None, CHO), B: (None, "{title: B}")})
-    assert r["antes"] == "0" and k.estado() == (r["foto"], {A: CHO, B: "{title: B}"})
-    assert pon(k, {A: ("otra", "mía"), B: ("{title: B}", None)}) == {"choques": [A]}
-    assert k.estado()[1][B] == "{title: B}"
-    pon(k, {A: (CHO, None)})
-    assert A not in k.estado()[1]
-    pon(k, {A: (None, CHO)})  # y se puede volver a crear
-    assert k.estado()[1][A] == CHO
-
-
-def test_dos_a_la_vez_solo_gana_una():
-    k = base.Cantoral()
-    pon(k, {A: (None, CHO)})
-    out = []
-    hilos = [threading.Thread(target=lambda n=n: out.append(pon(k, {A: (CHO, CHO + str(n))}))) for n in range(8)]
-    [h.start() for h in hilos]
-    [h.join() for h in hilos]
-    assert sum("foto" in r for r in out) == 1 and sum("choques" in r for r in out) == 7
+def sin_subir():
+    with base.tx() as c:
+        return c.execute("select count(*) from archivos where en_github is distinct from coalesce(md5(texto), '')").fetchone()[0]
 
 
 def test_historial_sigue_a_la_que_se_mueve():
@@ -75,7 +59,7 @@ def test_historial_sigue_a_la_que_se_mueve():
     k.meter_historia([{"cuando": "2025-01-01T00:00:00Z", "quien": "x", "mensaje": "vieja", "versiones": [{"path": A, "texto": "v0"}]}])
     k.juntar_con_github({A: CHO})
     despues = "songs/B. Otra/07.hola.cho"
-    pon(k, {A: (CHO, None), despues: (None, CHO + "2")}, mensaje="movida")
+    pon(k, {A: None, despues: CHO + "2"}, mensaje="movida")
     vs = k.historial(despues)
     assert [(v["asunto"], v["en"]) for v in vs] == [("movida", despues), ("El cantoral que había", A), ("vieja", A)]
     assert k.version(A, vs[-1]["version"]) == "v0" and k.version(B, vs[-1]["version"]) is None and k.version(A, "x") is None
@@ -87,25 +71,25 @@ def test_el_puente_con_github():
     k = base.Cantoral()
     alli = {A: CHO, B: "{title: B}"}
     r = k.juntar_con_github(alli)
-    assert (r["entran"], r["bajar"], k.pendientes_de_github()) == (2, {}, 0)
+    assert (r["entran"], r["bajar"], sin_subir()) == (2, {}, 0)
 
     # Cambiado en el editor: sale, con su mensaje.
-    pon(k, {A: (CHO, CHO + "ana")}, "Ana", "Un acorde")
-    assert k.pendientes_de_github() == 1
+    pon(k, {A: CHO + "ana"}, "Ana", "Un acorde")
+    assert sin_subir() == 1
     r = k.juntar_con_github(alli)
     assert r["bajar"] == {A: CHO + "ana"} and r["de"] == [{"quien": "Ana", "mensaje": "Un acorde"}] and not r["chocan"]
     # Si no se llegó a subir, sigue pendiente; subido, ya no.
     assert k.juntar_con_github(alli)["bajar"]
     alli[A] = CHO + "ana"
     assert k.juntar_con_github(alli) == {"entran": 0, "chocan": [], "bajar": {}, "de": []}
-    assert k.pendientes_de_github() == 0
+    assert sin_subir() == 0
 
     # Cambiado y borrado allí: entra.
     alli = {A: CHO + "github"}
     assert k.juntar_con_github(alli)["entran"] == 2 and k.estado()[1] == alli
 
     # En los dos sitios: manda el editor y lo otro queda en el historial.
-    pon(k, {A: (CHO + "github", CHO + "editor")})
+    pon(k, {A: CHO + "editor"})
     r = k.juntar_con_github({A: CHO + "suyo"})
     assert r["chocan"] == [A] and r["bajar"] == {A: CHO + "editor"} and k.estado()[1][A] == CHO + "editor"
     assert CHO + "suyo" in [k.version(A, v["version"]) for v in k.historial(A)]
@@ -113,9 +97,9 @@ def test_el_puente_con_github():
 
     # Borrado aquí.
     k.juntar_con_github({A: CHO + "editor"})
-    pon(k, {A: (CHO + "editor", None)})
+    pon(k, {A: None})
     assert k.juntar_con_github({A: CHO + "editor"})["bajar"] == {A: None}
-    assert k.juntar_con_github({})["bajar"] == {} and k.pendientes_de_github() == 0
+    assert k.juntar_con_github({})["bajar"] == {} and sin_subir() == 0
 
 
 def test_estrenar_no_repite_la_ultima_del_historial():
@@ -151,11 +135,11 @@ def test_el_script_del_puente_sube_y_baja(monkeypatch, tmp_path):
 
     k = base.Cantoral()
     k.juntar_con_github({A: CHO, B: CHO})
-    pon(k, {A: (CHO, CHO + "del editor\n"), "songs/A. Entrada/03.nueva.cho": (None, CHO)}, "Ana", "Una nueva")
-    vueltas = []
+    pon(k, {A: CHO + "del editor\n", "songs/A. Entrada/03.nueva.cho": CHO}, "Ana", "Una nueva")
+    vueltas, envio = [], 0
 
     def pregunta(archivos):
-        r = k.juntar_con_github(archivos)
+        r = {**k.juntar_con_github(archivos), "hasta": envio}
         if not vueltas:
             (otro / B).write_text(CHO + "de otro\n", encoding="utf-8")
             git(otro, "commit", "-qam", "de otro")
@@ -173,10 +157,14 @@ def test_el_script_del_puente_sube_y_baja(monkeypatch, tmp_path):
     assert alli == k.estado()[1] and alli[B].endswith("de otro\n") and alli[A].endswith("del editor\n") and len(alli) == 3
     assert git(otro, "log", "--format=%s", "-2").split("\n")[:2] == ["Una nueva (Ana)", "de otro"]
     assert not any(r["chocan"] for r in vueltas)
-    assert k.pendientes_de_github() == 0 and salida.read_text() == "subido=si\n"
+    assert sin_subir() == 0 and salida.read_text() == "hasta=0\nsubir=si\n"
     salida.unlink()
     pe.main()  # sin nada que hacer, no hace nada
-    assert not salida.exists()
+    assert salida.read_text() == "hasta=0\nsubir=no\n"
+    salida.unlink()
+    envio = 7  # con uno que no llegó, se vuelve a subir a las apps
+    pe.main()
+    assert salida.read_text() == "hasta=7\nsubir=si\n"
 
 
 def test_presencia():
@@ -233,15 +221,23 @@ def test_en_la_nube_se_entra_se_siembra_y_se_publica(monkeypatch):
         assert leo.post("/api/acceso/entrar", json={"usuario": "leo", "clave": "otra clave larga"}).status_code == 200
         assert leo.get("/api/editor/estado").json["archivos"] == {A: CHO}
         assert leo.get("/api/acceso/usuarios").status_code == 403
-        assert leo.get("/api/editor/base").status_code == 403
+        assert "comparte" not in leo.get("/api/editor/estado").json
+        for ruta in ("guardar", "envios", "envios/reintentar", "github"):
+            assert leo.post(f"/api/editor/{ruta}", json={}).status_code == 403
         cambio = {"path": A, "antes": CHO, "despues": CHO + "leo\n"}
         pid = leo.post("/api/editor/propuestas", json={"mensaje": "mía", "cambios": [cambio]}).json["propuesta"]["id"]
 
-        r = c.post("/api/editor/publicar", headers=JEFE, json={"mensaje": "vale", "propuestas": [pid], "cambios": [
-            {"path": A, "antes": CHO, "texto": CHO + "leo\n"}]})
-        assert r.status_code == 200 and r.json["subido"], r.json
+        # Quien publica la acepta: queda con lo suyo, y al publicarlo se da por hecha.
+        e = c.get("/api/editor/estado", headers=JEFE).json
+        r = c.post("/api/editor/guardar", headers=JEFE, json={"foto": e["foto"], "rev": e["rev"], "pon": [cambio], "quita": [], "propuestas": [pid]})
+        assert r.status_code == 200, r.json
+        assert leo.get("/api/editor/estado").json["archivos"] == {A: CHO}  # lo de a medias no lo ve
+        assert c.post("/api/editor/publicar", headers=JEFE, json={"mensaje": "x", "cambios": []}).status_code == 409  # un editor de antes
+        r = c.post("/api/editor/publicar", headers=JEFE, json={"mensaje": "vale", "foto": e["foto"], "rev": r.json["rev"], "claves": [A]})
+        assert r.status_code == 200 and r.json["envio"]["estado"] == "espera", r.json
         assert leo.get("/api/editor/propuestas").json["propuestas"][0]["estado"] == "publicada"
-        assert c.get("/api/editor/base", headers=JEFE).json["pendientes"] == 1
+        envio = c.get("/api/editor/envios", headers=JEFE).json["envios"][0]
+        assert (envio["mensaje"], envio["quien"], envio["nota"][:17]) == ("vale (de Leo)", "jefe", "Falta la clave de") and sin_subir() == 1
 
 
 def test_un_main_a_medias_no_borra_el_cantoral(monkeypatch):
@@ -284,16 +280,12 @@ def test_sin_base_de_datos_lo_dice(monkeypatch):
         assert r.status_code == 503 and "base de datos" in r.json["error"]
 
 
-if __name__ == "__main__":
-    sys.exit(pytest.main([__file__, "-q"]))
-
-
 @pytest.mark.parametrize("codigo, cuerpo, sale", [
     (403, b'{"error": "En la prueba no.", "prueba": true}', 0),
     (403, b'{"error": "Ese carne no vale"}', "403"),
 ])
 def test_el_puente_no_da_error_mientras_no_hay_base(monkeypatch, codigo, cuerpo, sale):
-    """Sin base de datos, fallar cada cinco minutos llenaría el correo de avisos."""
+    """Sin base de datos, fallar con cada cambio de `main` llenaría el correo de avisos."""
     import io
     import urllib.error
     sys.path.insert(0, str(HERE.parent))
@@ -302,7 +294,13 @@ def test_el_puente_no_da_error_mientras_no_hay_base(monkeypatch, codigo, cuerpo,
     def no(req, timeout=0):
         raise urllib.error.HTTPError(req.full_url, codigo, "", {}, io.BytesIO(cuerpo))
     monkeypatch.setattr(pe, "carne", lambda: "x")
+    for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"):
+        monkeypatch.setenv(k, "x")
     monkeypatch.setattr(pe.urllib.request, "urlopen", no)
     with pytest.raises(SystemExit) as e:
         pe.pregunta({A: CHO})
     assert e.value.code == 0 if sale == 0 else sale in str(e.value.code)
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

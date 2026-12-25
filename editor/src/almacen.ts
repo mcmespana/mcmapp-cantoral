@@ -1,8 +1,17 @@
 /**
- * Todo el cantoral en memoria. `base` es lo que hay publicado y `actual` lo que
- * se ve: la diferencia son los cambios por publicar, que se quedan en este
- * navegador hasta entonces. Cualquier cosa que toque ficheros pasa por
- * `aplicar` y se puede deshacer, también las de muchas canciones a la vez.
+ * Todo el cantoral en memoria, en tres capas:
+ *
+ *   `publicado`  lo que tienen las apps
+ *   `base`       lo mismo con lo que hay guardado en el servidor sin publicar, de todos
+ *   `actual`     lo que se ve aquí
+ *
+ * Con base de datos (`comparte`) lo que va de `base` a `actual` se guarda solo a
+ * los pocos segundos, y publicar es pasar lo guardado a publicado. Sin ella (el
+ * NAS, la prueba, quien propone) `base` es lo publicado, y los cambios se quedan
+ * en este navegador hasta entonces.
+ *
+ * Cualquier cosa que toque ficheros pasa por `aplicar` y se puede deshacer,
+ * también las de muchas canciones a la vez.
  */
 import { useSyncExternalStore } from 'react';
 import { type Catalogo, leerCatalogo, type Lote, lote, slugDe } from './motor/catalogo';
@@ -40,15 +49,16 @@ export class ErrorServidor extends Error {
     super(mensaje);
   }
 }
-/** Llama al servidor. Los errores llegan con un texto que se puede enseñar. */
-export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string): Promise<T> {
+/** Llama al servidor. Los errores llegan con un texto que se puede enseñar. `tope`, en segundos. */
+export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string, tope?: number): Promise<T> {
   let r: Response;
   try {
+    const signal = tope ? AbortSignal.timeout(tope * 1000) : undefined;
     r = await fetch(ruta, cuerpo === undefined
-      ? { method: metodo ?? 'GET' }
+      ? { method: metodo ?? 'GET', signal }
       : cuerpo instanceof FormData
-        ? { method: metodo ?? 'POST', body: cuerpo }
-        : { method: metodo ?? 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+        ? { method: metodo ?? 'POST', body: cuerpo, signal }
+        : { method: metodo ?? 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal });
   } catch {
     throw new ErrorServidor('No llego al servidor. Mira la conexión y prueba otra vez.', 0, {});
   }
@@ -70,6 +80,28 @@ export interface Pendiente extends Cambio {
   tipo: 'nueva' | 'borrada' | 'cambiada' | 'movida';
   /** Otra persona ha cambiado lo mismo y hay que decidir. */
   choque: Choque | null;
+  /** Quién la ha tocado desde que se publicó, si se comparte. */
+  quienes: Quien[];
+}
+export interface Quien { id: string; nombre: string }
+
+/** Lo que hay guardado en el servidor de un archivo, sin publicar. */
+interface Borrador extends Cambio { quienes: Quien[] }
+/** Con qué se reconoce un borrador: la ruta publicada, o `+ruta` si es nueva (`mesa.py`). */
+export const claveDe = (c: Cambio) => (c.antes === null ? `+${c.path}` : c.de ?? c.path);
+const igualCambio = (a: Cambio, b: Cambio) => a.path === b.path && (a.de ?? null) === (b.de ?? null) && a.antes === b.antes && a.despues === b.despues;
+
+/** Lo que ha pasado en el servidor desde la versión que se le dice. */
+export interface Novedades {
+  foto: string;
+  rev: number;
+  /** Lo publicado que ha cambiado. Null: borrado. */
+  archivos?: Record<string, string | null>;
+  /** Los borradores que han cambiado; sin `antes`, es lo publicado; con `igual`, solo cambia de sitio. */
+  borradores?: { clave: string; path: string; de: string | null; antes?: string | null; texto?: string | null; igual?: boolean; quienes: Quien[] }[];
+  /** Las claves de todos los que hay. */
+  hay?: string[];
+  propuestas?: string[];
 }
 
 interface Guardado {
@@ -95,10 +127,46 @@ function aMedias(): Guardado {
 
 export interface Ultima { id: string | number; quien: string; mensaje: string }
 interface Publicado { aviso?: string; subido?: boolean; reinicia?: boolean; foto: string; archivos: Record<string, string> | null }
+/** Una publicación de camino a las apps. */
+export interface Envio { id: number; estado: 'espera' | 'lanzado' | 'github' | 'listo' | 'fallo' | 'parado' }
+export const COMO_VA: Record<Envio['estado'], string> = {
+  espera: 'Sin salir todavía', lanzado: 'De camino a GitHub', github: 'En GitHub, subiendo a las apps', listo: 'En las apps', fallo: 'No ha llegado a las apps', parado: 'Se ha quedado parado',
+};
+
+/** Dónde está ahora → dónde está en la capa de abajo. */
+type Movidas = Map<string, string>;
+/** Sigue cada archivo de `encima` por dos capas. Solo salen los que cambian de sitio. */
+function componer(actual: ReadonlyMap<string, string>, encima: Movidas, base: ReadonlyMap<string, string>, debajo: Movidas, fondo: ReadonlyMap<string, string>): Movidas {
+  const [idasE, idasD] = [new Set(encima.values()), new Set(debajo.values())];
+  const out: Movidas = new Map();
+  for (const path of actual.keys()) {
+    const medio = encima.get(path) ?? (base.has(path) && !idasE.has(path) ? path : undefined);
+    if (medio === undefined) continue;
+    const de = debajo.get(medio) ?? (fondo.has(medio) && !idasD.has(medio) ? medio : undefined);
+    if (de !== undefined && de !== path) out.set(path, de);
+  }
+  return out;
+}
+/** Lo que cambia de un cantoral a otro. */
+function cambiosEntre(antes: ReadonlyMap<string, string>, ahora: ReadonlyMap<string, string>, movidas: Movidas): Cambio[] {
+  const out: Cambio[] = [];
+  const origenes = new Set(movidas.values());
+  for (const [path, texto] of ahora) {
+    const de = movidas.get(path);
+    // Si la que estaba aquí se ha ido a otro sitio, esta es nueva aunque el archivo ya existiera.
+    const habia = !de && origenes.has(path) ? null : antes.get(de ?? path) ?? null;
+    if (de || habia !== texto) out.push({ path, de, antes: habia, despues: texto });
+  }
+  for (const [path, habia] of antes) {
+    if ((!ahora.has(path) || movidas.has(path)) && !origenes.has(path)) out.push({ path, antes: habia, despues: null });
+  }
+  return out;
+}
 /** Hay algo que decidir antes de publicar. */
 export class HayChoques extends Error {}
 
-class Almacen {
+export class Almacen {
+  publicado = new Map<string, string>();
   base = new Map<string, string>();
   actual = new Map<string, string>();
   modo: 'servidor' | 'prueba' = 'prueba';
@@ -112,17 +180,36 @@ class Almacen {
   publicando = false;
   /** Para no hacer caso a una respuesta más vieja que lo último que se sabe. */
   private vez = 0;
-  /** Dónde está ahora → dónde está publicada. */
-  movidas = new Map<string, string>();
+  /** Lo que se edita se guarda solo en el servidor y lo ven los demás. */
+  comparte = false;
+  /** Cómo va lo de guardar, cuando se comparte. */
+  guardado: 'si' | 'guardando' | 'no' = 'si';
+  /** Por qué no se ha podido guardar. */
+  porque = '';
+  /** Dónde está ahora → dónde está en `base`. */
+  movidas: Movidas = new Map();
+  /** Dónde está en `base` → dónde está publicada. */
+  private vivas: Movidas = new Map();
+  private borradores = new Map<string, Borrador>();
+  private rev = -1;
+  /** Mientras se guarda: a dónde volver si falla. */
+  private vuelo: { base: Map<string, string>; vivas: Movidas; movidas: Movidas } | null = null;
+  private fila: Promise<unknown> = Promise.resolve();
+  private relojGuardar: ReturnType<typeof setTimeout> | undefined;
+  /** Desde cuándo hay algo sin guardar. */
+  private espera = 0;
   choques = new Map<string, Choque>();
   /** Propuestas de colaboradores aceptadas que van con lo pendiente. */
   propuestas = new Set<string>();
+  /** Las que ya sabe el servidor. */
+  private propuestasAlli: string[] = [];
   private hechos: Paso[] = [];
   private deshechos: Paso[] = [];
   private oyentes = new Set<() => void>();
   private vuelta = 0;
   private catalogo: Catalogo | null = null;
   private pend: Pendiente[] | null = null;
+  private deDonde: Movidas | null = null;
   private reloj: ReturnType<typeof setTimeout> | undefined;
   /** El editor de la canción abierta se entera por aquí de lo que cambia fuera. */
   alMover: (mueve: [string, string][]) => void = () => {};
@@ -137,9 +224,21 @@ class Almacen {
     this.vuelta++;
     this.catalogo = null;
     this.pend = null;
+    this.deDonde = null;
+    if (this.comparte && this.guardado === 'si' && !this.vuelo && this.algoMio()) this.guardado = 'guardando';
     for (const f of this.oyentes) f();
     clearTimeout(this.reloj);
     this.reloj = setTimeout(this.persistir, 250);
+    this.guardarPronto();
+  }
+  private algoMio() {
+    if (this.movidas.size || this.actual.size !== this.base.size) return true;
+    for (const [p, t] of this.actual) if (this.base.get(p) !== t) return true;
+    return false;
+  }
+  private repinta() {
+    this.vuelta++;
+    for (const f of this.oyentes) f();
   }
 
   get cat(): Catalogo {
@@ -148,13 +247,36 @@ class Almacen {
   }
   leer = (path: string) => this.actual.get(path) ?? null;
 
+  /** De cada una que no está donde está publicada, dónde lo está. */
+  private get origenes(): Movidas {
+    this.deDonde ??= this.comparte ? componer(this.actual, this.movidas, this.base, this.vivas, this.publicado) : this.movidas;
+    return this.deDonde;
+  }
+  /** Dónde está publicada, o null si es nueva. */
+  origen(path: string): string | null {
+    const de = this.origenes.get(path);
+    if (de) return de;
+    return this.publicado.has(path) && ![...this.origenes.values()].includes(path) ? path : null;
+  }
+  /** Lo publicado de una, o null si es nueva. */
+  publicada(path: string): string | null {
+    const de = this.origen(path);
+    return de === null ? null : this.publicado.get(de) ?? null;
+  }
+
   /** Pone lo publicado y, encima, lo que había a medias en este navegador. */
   cargar(archivos: Record<string, string>): Replantado {
+    this.publicado = new Map(Object.entries(archivos));
+    return this.asentar(this.publicado);
+  }
+
+  /** Pone otra base debajo de lo mío. */
+  private asentar(base: Map<string, string>, vivas: Movidas = new Map()): Replantado {
     const g: Guardado = this.cargado ? this.aGuardar() : aMedias();
-    const base = new Map(Object.entries(archivos));
     const r = replantar(base, g.pend, new Map(g.choques), this.cargado ? this.base : undefined);
     const antes = this.actual;
     this.base = base;
+    this.vivas = vivas;
     this.actual = r.actual;
     this.movidas = r.movidas;
     this.choques = r.choques;
@@ -181,12 +303,19 @@ class Almacen {
     else this.actual.set(path, texto);
   }
 
+  /** Lo que solo está en este navegador. */
   private aGuardar(): Guardado {
-    const ps = this.pendientes();
+    // Lo que va de camino al servidor cuenta como sin guardar hasta que contesta.
+    const v = this.vuelo;
+    const base = v?.base ?? this.base;
+    const pend = cambiosEntre(base, this.actual, v ? componer(this.actual, this.movidas, this.base, v.movidas, base) : this.movidas);
     return {
-      pend: ps.map(({ path, de, antes, despues }) => ({ path, de, antes, despues })),
-      choques: ps.flatMap((p): [string, Choque][] => (p.choque ? [[p.path, p.choque]] : [])),
-      propuestas: ps.length ? [...this.propuestas] : [],
+      pend,
+      choques: pend.flatMap(({ path, despues }): [string, Choque][] => {
+        const c = despues === null ? null : this.sinDecidir(path, despues);
+        return c ? [[path, c]] : [];
+      }),
+      propuestas: pend.length || this.comparte ? [...this.propuestas] : [],
     };
   }
   persistir = () => {
@@ -197,8 +326,7 @@ class Almacen {
     const sinSitio = !guardar('trabajo', g.pend.length ? JSON.stringify(g) : null);
     if (sinSitio !== this.sinSitio) {
       this.sinSitio = sinSitio;
-      this.vuelta++;
-      for (const f of this.oyentes) f();
+      this.repinta();
     }
   };
 
@@ -311,47 +439,38 @@ class Almacen {
     this.alCambiar(path);
   }
 
+  /** Todo lo que hay sin publicar. Si se comparte, también lo de los demás. */
   pendientes(): Pendiente[] {
-    if (this.pend) return this.pend;
-    const out: Pendiente[] = [];
-    const origenes = new Set(this.movidas.values());
-    for (const [path, texto] of this.actual) {
-      const de = this.movidas.get(path);
-      // Si la que estaba aquí se ha ido a otro sitio, esta es nueva aunque el archivo ya existiera.
-      const publicada = !de && origenes.has(path) ? null : this.base.get(de ?? path) ?? null;
-      if (!de && publicada === texto) continue;
-      out.push({ path, de, tipo: de ? 'movida' : publicada === null ? 'nueva' : 'cambiada', antes: publicada, despues: texto, choque: this.sinDecidir(path, texto) });
-    }
-    for (const [path, antes] of this.base) {
-      if ((!this.actual.has(path) || this.movidas.has(path)) && !origenes.has(path)) out.push({ path, tipo: 'borrada', antes, despues: null, choque: null });
-    }
-    this.pend = out.sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }));
+    this.pend ??= cambiosEntre(this.publicado, this.actual, this.origenes).map((c): Pendiente => ({
+      ...c,
+      tipo: c.de ? 'movida' : c.antes === null ? 'nueva' : c.despues === null ? 'borrada' : 'cambiada',
+      choque: c.despues === null ? null : this.sinDecidir(c.path, c.despues),
+      quienes: this.borradores.get(claveDe(c))?.quienes ?? [],
+    })).sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }));
     return this.pend;
   }
 
-  /** Deja una como está publicada. Se puede deshacer. */
-  descartar(p: Pendiente): boolean {
-    const l = lote('Cambio descartado');
-    if (p.de) {
-      // Su sitio de antes puede ser ya de otra.
-      if (this.actual.has(p.de)) return false;
-      l.mueve.push([p.path, p.de]);
-      l.pon.set(p.path, null);
-      l.pon.set(p.de, p.antes);
-    } else {
-      if (p.tipo === 'borrada' && this.actual.has(p.path)) return false;
-      l.pon.set(p.path, p.antes);
+  /** Deja como están publicadas las que se pueda, y dice cuántas no. Se puede deshacer. */
+  descartar(ps: Pendiente[], titulo = 'Cambio descartado'): number {
+    const l = lote(titulo);
+    let van = ps;
+    // Su sitio de antes puede ser ya de otra que se queda.
+    for (;;) {
+      const libres = new Set(van.map((p) => p.path));
+      const caben = van.filter((p) => { const a = p.de ?? p.path; return !this.actual.has(a) || libres.has(a); });
+      if (caben.length === van.length) break;
+      van = caben;
     }
-    return this.aplicar(l);
+    for (const p of van) {
+      if (p.de) l.mueve.push([p.path, p.de]);
+      if (p.despues !== null) l.pon.set(p.path, null);
+    }
+    for (const p of van) if (p.antes !== null) l.pon.set(p.de ?? p.path, p.antes);
+    if (van.length) this.aplicar(l);
+    return ps.length - van.length;
   }
   descartarTodo() {
-    const l = lote('Todo como está publicado');
-    for (const p of this.pendientes()) {
-      if (p.de) l.mueve.push([p.path, p.de]);
-      if (!this.base.has(p.path)) l.pon.set(p.path, null);
-    }
-    for (const [path, t] of this.base) if (this.actual.get(path) !== t) l.pon.set(path, t);
-    this.aplicar(l);
+    this.descartar(this.pendientes(), 'Todo como está publicado');
     this.propuestas.clear();
   }
 
@@ -360,16 +479,16 @@ class Almacen {
    * cuántas canciones hay algo que decidir, o null si ya no cambia nada.
    */
   incorporar(id: string, titulo: string, cambios: Cambio[]): number | null {
-    const r = replantar(this.base, cambios);
-    const mia = new Map([...this.movidas].map(([a, de]) => [de, a]));
+    const r = replantar(this.publicado, cambios);
+    const mia = new Map([...this.origenes].map(([a, de]) => [de, a]));
     const l = lote(titulo);
     const choques: [string, Choque][] = [];
     const origenes = new Set(r.movidas.values());
-    for (const path of new Set([...r.actual.keys(), ...this.base.keys()])) {
+    for (const path of new Set([...r.actual.keys(), ...this.publicado.keys()])) {
       const texto = r.actual.get(path);
       const de = r.movidas.get(path) ?? path;
       const nueva = !r.movidas.has(path) && origenes.has(path);
-      const antes = nueva ? null : this.base.get(de) ?? null;
+      const antes = nueva ? null : this.publicado.get(de) ?? null;
       if (texto === undefined) {
         if (!origenes.has(path) && this.actual.has(mia.get(path) ?? path)) l.pon.set(mia.get(path) ?? path, null);
         continue;
@@ -398,18 +517,191 @@ class Almacen {
     this.avisa();
   }
 
-  async abrir(): Promise<Replantado | null> {
+  // ── Con el servidor ──
+
+  abrir(): Promise<Replantado | null> {
+    return this.enFila(() => this.leerTodo());
+  }
+  private async leerTodo(): Promise<Replantado | null> {
     const vez = ++this.vez;
-    const r = await pedir<{ modo: 'servidor' | 'prueba'; nube?: boolean; ia: boolean; foto: string; archivos: Record<string, string> }>('/api/editor/estado');
+    const r = await pedir<{ modo: 'servidor' | 'prueba'; nube?: boolean; ia: boolean; comparte?: boolean; foto: string; archivos: Record<string, string> }>('/api/editor/estado');
     if (vez !== this.vez) return null;
     this.modo = r.modo;
     this.nube = !!r.nube;
     this.ia = r.ia;
-    this.foto = r.foto;
-    return this.cargar(r.archivos);
+    this.comparte = !!r.comparte;
+    if (!this.comparte) {
+      this.foto = r.foto;
+      return this.cargar(r.archivos);
+    }
+    return this.recibir(r as unknown as Novedades, true);
   }
 
-  /** Si otra persona ha publicado mientras tanto, lo junta y vuelve a probar. */
+  /** Una detrás de otra, para que `foto` y `rev` sean siempre las de verdad. */
+  enFila<T>(f: () => Promise<T>): Promise<T> {
+    const r = this.fila.then(f);
+    this.fila = r.catch(() => {});
+    return r;
+  }
+  /** La versión de la que se parte, para que el servidor conteste solo lo nuevo. */
+  get desde() {
+    return { foto: this.foto, rev: this.rev };
+  }
+
+  /** Lo nuevo del servidor, con lo mío encima. Devuelve null si no había nada. `todo`: no es lo nuevo, es todo. */
+  recibir(n: Novedades, todo = false): Replantado | null {
+    if (!todo && n.foto === this.foto && n.rev === this.rev) return null;
+    // Lo de los demás que ya se veía no es una sorpresa cuando lo publican.
+    const conocido = this.cargado ? new Map([...this.publicado, ...this.base]) : null;
+    this.foto = n.foto;
+    this.rev = n.rev;
+    this.publicado = new Map(todo ? [] : this.publicado);
+    if (todo) this.borradores.clear();
+    for (const [path, t] of Object.entries(n.archivos ?? {})) {
+      if (t === null) this.publicado.delete(path);
+      else this.publicado.set(path, t);
+    }
+    for (const b of n.borradores ?? []) {
+      const antes = b.antes === undefined ? this.publicado.get(b.clave) ?? null : b.antes;
+      this.borradores.set(b.clave, { path: b.path, de: b.de ?? undefined, antes, despues: b.igual ? antes : b.texto ?? null, quienes: b.quienes });
+    }
+    if (n.hay) {
+      const hay = new Set(n.hay);
+      for (const k of this.borradores.keys()) if (!hay.has(k)) this.borradores.delete(k);
+    }
+    const bs = [...this.borradores.values()];
+    // Si alguno partía de otra cosa es que ha cambiado en GitHub: se busca dónde está, y manda el borrador.
+    const alDia = bs.every((b) => b.antes === null || this.publicado.get(b.de ?? b.path) === b.antes);
+    const viva = replantar(this.publicado, bs, undefined, conocido ?? (alDia ? this.publicado : undefined));
+    const r = this.asentar(viva.actual, viva.movidas);
+    if (n.propuestas) {
+      const quitadas = conocido ? this.propuestasAlli.filter((p) => !this.propuestas.has(p)) : [];
+      const mias = [...this.propuestas].filter((p) => !this.propuestasAlli.includes(p));
+      this.propuestas = new Set([...n.propuestas.filter((p) => !quitadas.includes(p)), ...mias]);
+      this.propuestasAlli = n.propuestas;
+    }
+    return r;
+  }
+
+  /** Lo que tiene que haber guardado y no hay. `decide`: queda algo que elegir y se deja fuera. */
+  private porGuardar(): { pon: Cambio[]; quita: string[]; decide: Set<string>; propuestas: boolean } | null {
+    const decide = new Set<string>();
+    const quiero = new Map<string, Cambio>();
+    for (const p of this.pendientes()) {
+      if (!p.choque) {
+        quiero.set(claveDe(p), p);
+        continue;
+      }
+      // Si además cambia de sitio, lo que venga detrás depende de ella.
+      if (this.movidas.has(p.path)) return null;
+      decide.add(p.path);
+    }
+    // De lo que hay que decidir, se queda lo que haya allí.
+    for (const path of decide) {
+      const k = claveDe({ path, antes: this.publicada(path), despues: null, de: this.origenes.get(path) });
+      const b = this.borradores.get(k);
+      if (b) quiero.set(k, b);
+    }
+    const pon = [...quiero].filter(([k, c]) => { const b = this.borradores.get(k); return !b || !igualCambio(b, c); }).map(([, { path, de, antes, despues }]) => ({ path, de, antes, despues }));
+    const quita = [...this.borradores.keys()].filter((k) => !quiero.has(k));
+    return { pon, quita, decide, propuestas: [...this.propuestas].sort().join() !== [...this.propuestasAlli].sort().join() };
+  }
+
+  private guardarPronto(en = 1200) {
+    if (!this.comparte || !this.cargado || this.vuelo) return;
+    clearTimeout(this.relojGuardar);
+    this.espera ||= Date.now();
+    this.relojGuardar = setTimeout(this.alReloj, Math.max(0, Math.min(en, this.espera + 5000 - Date.now())));
+  }
+  private marca(g: Almacen['guardado'], porque = '') {
+    if (this.guardado === g && this.porque === porque) return;
+    this.guardado = g;
+    this.porque = porque;
+    this.repinta();
+  }
+  /** Sin esperar: al irse de la página. */
+  guardarYa = () => this.guardarPronto(0);
+
+  private alReloj = () => void this.enFila(() => this.guardar()).catch(() => {});
+
+  /** Guarda en el servidor lo que falte. Si otra persona se ha adelantado, junta lo suyo y
+   * vuelve. Con `todo`, también lo que se escriba mientras tanto. */
+  private async guardar(todo = false): Promise<void> {
+    clearTimeout(this.relojGuardar);
+    this.espera = 0;
+    for (let intento = 0; intento < 6 && this.comparte && this.cargado; intento++) {
+      const g = this.porGuardar();
+      if (!g || (!g.pon.length && !g.quita.length && !g.propuestas)) {
+        return !g || g.decide.size ? this.marca('no', 'Otra persona ha cambiado lo mismo que tú. Elige con qué te quedas y se guarda.') : this.marca('si');
+      }
+      this.marca('guardando');
+      const propuestas = [...this.propuestas];
+      // Se da por guardado ya: lo que se escriba mientras tanto parte de aquí.
+      const base = new Map(this.actual);
+      for (const p of g.decide) {
+        const habia = this.base.get(p);
+        if (habia === undefined) base.delete(p);
+        else base.set(p, habia);
+      }
+      const atras = { base: this.base, vivas: this.vivas, movidas: this.movidas };
+      const vivas = new Map(this.origenes);
+      this.vuelo = atras;
+      this.base = base;
+      this.vivas = vivas;
+      this.movidas = new Map();
+      this.deDonde = null;
+      try {
+        const r = await pedir<{ rev: number; quienes: Record<string, Quien[]> }>('/api/editor/guardar', { ...this.desde, pon: g.pon, quita: g.quita, propuestas }, 'POST', 25);
+        this.vuelo = null;
+        this.rev = r.rev;
+        for (const k of g.quita) this.borradores.delete(k);
+        for (const c of g.pon) this.borradores.set(claveDe(c), { ...c, quienes: r.quienes[claveDe(c)] ?? [] });
+        this.propuestasAlli = propuestas;
+        this.guardado = this.algoMio() ? 'guardando' : 'si';
+        this.porque = '';
+        this.avisa();
+        if (!todo && !g.decide.size) return;
+      } catch (e) {
+        this.movidas = componer(this.actual, this.movidas, this.base, atras.movidas, atras.base);
+        this.base = atras.base;
+        this.vivas = atras.vivas;
+        this.vuelo = null;
+        this.deDonde = this.pend = null;
+        if (!(e instanceof ErrorServidor) || !e.datos.novedades) {
+          this.marca('no', (e as Error).message);
+          clearTimeout(this.relojGuardar);
+          this.relojGuardar = setTimeout(this.alReloj, 6000);
+          throw e;
+        }
+        const j = this.recibir(e.datos.novedades as Novedades);
+        if (j) this.alJuntar(j);
+      }
+    }
+  }
+  /** Ha llegado algo de otra persona al ir a guardar. */
+  alJuntar: (r: Replantado) => void = () => {};
+
+  /** Pasa a publicado lo elegido de lo que hay guardado, y lo manda a las apps. */
+  publicarGuardado(mensaje: string, claves: string[]): Promise<Envio | null> {
+    this.publicando = true;
+    return this.enFila(async () => {
+      for (let intento = 0; ; intento++) {
+        await this.guardar(true);
+        if (!this.porGuardar() || this.pendientes().some((p) => p.choque && claves.includes(claveDe(p)))) throw new HayChoques('Antes de publicar, elige con qué te quedas.');
+        try {
+          const r = await pedir<{ novedades: Novedades; envio: Envio | null }>('/api/editor/publicar', { ...this.desde, mensaje, claves });
+          this.recibir(r.novedades);
+          return r.envio;
+        } catch (e) {
+          if (!(e instanceof ErrorServidor) || !e.datos.novedades || intento >= 3) throw e;
+          const j = this.recibir(e.datos.novedades as Novedades);
+          if (j) this.alJuntar(j);
+        }
+      }
+    }).finally(() => { this.publicando = false; });
+  }
+
+  /** Sin compartir. Si otra persona ha publicado mientras tanto, lo junta y vuelve a probar. */
   async publicar(mensaje: string): Promise<Publicado> {
     this.publicando = true;
     this.vez++;
@@ -444,7 +736,7 @@ class Almacen {
       this.movidas = new Map([...this.movidas].filter(([a, de]) => movidas.get(a) !== de));
       this.choques = new Map();
       this.propuestas = new Set();
-      this.base = base;
+      this.base = this.publicado = base;
       this.foto = r.foto;
       if (r.archivos) this.cargar(r.archivos);
       else this.avisa();

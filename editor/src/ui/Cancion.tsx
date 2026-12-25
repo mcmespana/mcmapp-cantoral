@@ -1,14 +1,14 @@
 /** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
 import {
-  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Headphones, History, MoreHorizontal, Redo2, Sparkles, Trash2, Undo, Undo2,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Headphones, History, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
 import { tinteCategoria } from '../colores';
 import { mesa, useMesa } from '../estado';
 import { mostrar, type Notacion, transportarTono } from '../motor/acordes';
 import { dato, tienePartitura, transportarCancion } from '../motor/cancion';
-import { ESTADOS, moverACategoria, numerar } from '../motor/catalogo';
+import { type Catalogo, ESTADOS, moverACategoria, numerar } from '../motor/catalogo';
 import { leerPartituras, transportarPartituras } from '../motor/partituras';
 import { revisar } from '../motor/revisar';
 import { reservas } from '../fuentes';
@@ -32,6 +32,25 @@ type Vista = 'acordes' | 'texto' | 'hoja' | 'original';
 const NOMBRES: Record<Vista, string> = { acordes: 'Acordes', texto: 'ChordPro', hoja: 'Hoja', original: 'Original' };
 const ORDEN = Object.keys(NOMBRES) as Vista[];
 
+/** Las demás de la lista, al lado: en una pantalla grande se pasa de una a otra sin volver. */
+const Cola = memo(function Cola({ cat, cola, path }: { cat: Catalogo; cola: string[]; path: string }) {
+  const caja = useRef<HTMLElement>(null);
+  useEffect(() => { caja.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [path, cola]);
+  const varias = new Set(cola.map((p) => cat.porPath.get(p)?.letra)).size > 1;
+  return (
+    <nav className="las-de-al-lado" aria-label="Las de la lista" ref={caja}>
+      {cola.map((p) => {
+        const o = cat.porPath.get(p);
+        return o && (
+          <a key={p} href={enlace('cancion', p.replace(/^songs\//, ''))} aria-current={p === path ? 'page' : undefined} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrirCancion(p); }}>
+            {varias && <LetraColor letra={o.letra} />}<span className="num">{o.numero}</span><span className="tit">{o.titulo}</span>{o.estado && <i className={`punto-estado e-${o.estado}`} title={ESTADOS[o.estado]} />}
+          </a>
+        );
+      })}
+    </nav>
+  );
+});
+
 export function Cancion({ path }: { path: string }) {
   const { cat } = useAlmacen();
   const m = useMesa();
@@ -40,12 +59,13 @@ export function Cancion({ path }: { path: string }) {
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro] = useOscuro();
   const [junta, setJunta] = useAjuste('junta', false);
-  const [ficha, setFicha] = useAjuste('ficha', false);
+  const [ficha, setFicha] = useAjuste('ficha', ancho >= 2100);
+  const [conCola, setConCola] = useAjuste('cola', true);
   // Se queda puesto al pasar de una canción a otra: así se revisan seguidas.
   const [escucha, setEscucha] = useAjuste('escucha', false);
   const [oir] = useAjuste('oir-acordes', true);
   const [panel, setPanel] = useState<'' | 'avisos' | 'historial' | 'ia'>('');
-  const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : 3;
+  const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : ancho < 2100 ? 3 : 4;
 
   const f = cat.porPath.get(path);
   useEffect(() => { if (almacen.leer(path) !== null) mesa.abrir(path); }, [path]);
@@ -90,6 +110,7 @@ export function Cancion({ path }: { path: string }) {
   const tono = dato(texto, 'key');
   const flota = ancho < 1200;
   const ancha = ancho >= 1400;
+  const cabeCola = ancho >= 1700 && cola.length > 1;
   const alternar = (v: Vista) => setVistas(caben === 1 ? [...vistas.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : vistas) : [...visibles, v]);
   const transportar = async (n: number) => {
     if (!n) return;
@@ -123,6 +144,7 @@ export function Cancion({ path }: { path: string }) {
     <div className={junta ? 'editor junta' : 'editor'}>
       <header className="cabecera tinte" style={tinteCategoria(cat, f.letra)}>
         <button type="button" className="icono" aria-label="Volver a las canciones" onClick={() => ir('canciones')}><ArrowLeft size={20} /></button>
+        {cabeCola && <button type="button" className="icono" aria-pressed={conCola} aria-label="Ver las de la lista" title="Ver las de la lista" onClick={() => setConCola(!conCola)}><PanelLeft size={20} /></button>}
         <div className="titulo">
           <h1>{f.titulo}</h1>
           <Menu clase="sitio" ancho={370} etiqueta="Cambiar de sitio" boton={<><LetraColor letra={f.letra} />{f.categoria.nombre}{f.numero !== null && `, ${f.numero}`}<ChevronDown size={14} /></>}>
@@ -195,6 +217,7 @@ export function Cancion({ path }: { path: string }) {
       </header>
 
       <div className={escucha ? 'cuerpo con-escucha' : 'cuerpo'}>
+        {cabeCola && conCola && <Cola cat={cat} cola={cola} path={path} />}
         <div className="paneles">
           {visibles.map((v) => (
             <section key={v} className={`panel p-${v}`} aria-label={NOMBRES[v]}>

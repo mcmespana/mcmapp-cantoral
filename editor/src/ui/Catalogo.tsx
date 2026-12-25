@@ -64,8 +64,8 @@ function EnlaceRapido({ f, boton }: { f: Fila; boton: React.ReactNode }) {
   );
 }
 
-const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, mirada, con, mirar, marcar, abrir, coger }: {
-  f: Fila; suelta: boolean; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; mirada: boolean; con: Persona[];
+const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marcada, tocada, ordenable, linea, llevada, estrecho, caben, principio, mirada, con, mirar, marcar, abrir, coger }: {
+  f: Fila; suelta: boolean; tags: Map<string, Etiqueta>; notacion: Notacion; marcada: boolean; tocada: boolean; ordenable: boolean; linea: 'antes' | 'despues' | null; llevada: boolean; estrecho: boolean; caben: number; principio: boolean; mirada: boolean; con: Persona[];
   mirar: (p: string) => void; marcar: (p: string, rango: boolean) => void; abrir: (p: string) => void; coger: (e: React.PointerEvent, f: Fila) => void;
 }) {
   const sub = f.categoria.subs.find((s) => s.slug === f.sub);
@@ -78,7 +78,7 @@ const FilaCancion = memo(function FilaCancion({ f, suelta, tags, notacion, marca
       {suelta && <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
       <Numero valor={f.numero} etiqueta={`Número de ${f.titulo}`} poner={(k) => hacer(numerar(almacen.cat, f.path, k))} />
       <a className="abre" href={enlace('cancion', f.path.replace(/^songs\//, ''))} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); abrir(f.path); }}>
-        <span className="tit">{f.titulo}{f.autor && <small>{f.autor}</small>}</span>
+        <span className="tit"><span>{f.titulo}</span>{f.autor && <small>{f.autor}</small>}{principio && <small className="principio">{buscable(f).empieza}</small>}</span>
       </a>
       {!estrecho && (
         <span className="cosas">
@@ -395,7 +395,7 @@ export function Catalogo({ filtro: pedido }: { filtro: string }) {
                   }
                   const cae = soltar?.fila === y.path && soltar.path !== y.path ? soltar.lado : null;
                   return [...huecos, <FilaCancion key={y.path} f={y} suelta={!c} tags={tags} notacion={notacion} marcada={marcadas.has(y.path)} tocada={cambios.has(y.path)} ordenable={ordenable} linea={cae} llevada={soltar?.path === y.path}
-                    estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} mirada={conHoja && y === enMira} con={acompanadas.get(almacen.movidas.get(y.path) ?? y.path) ?? NADIE} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
+                    estrecho={estrecho} caben={!conHoja || ancho >= 1700 ? 3 : ancho < 1400 ? 0 : 1} principio={ancho >= 2100} mirada={conHoja && y === enMira} con={acompanadas.get(almacen.movidas.get(y.path) ?? y.path) ?? NADIE} mirar={mirar} marcar={marcar} abrir={abrir} coger={coger} />];
                 })}
               </ul>
             </section>

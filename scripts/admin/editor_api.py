@@ -13,10 +13,18 @@ El editor nuevo tiene todo el cantoral en el navegador y hace allí los cambios
   GET  /api/editor/historial  versiones de un archivo (`?path=`), o el texto de
                               una (`?path=&version=`)
   GET  /api/editor/playlist/<código>  una playlist compartida desde la app
-  POST /api/editor/latido     sigo aquí: devuelve quién más está y si hay algo nuevo
+  POST /api/editor/latido     sigo aquí: devuelve quién más está y lo que haya nuevo
   *    /api/editor/propuestas[/<id>]  lo que proponen los colaboradores
+
+Y solo con base de datos, donde lo que se edita se comparte al momento (`mesa.py`):
+
+  POST /api/editor/guardar    lo que alguien está cambiando, sin publicarlo
+  GET  /api/editor/envios     lo publicado y por dónde va hasta las apps
+  POST /api/editor/envios/reintentar
+  *    /api/editor/github     la clave para avisar a GitHub al publicar
   POST /api/editor/puente     lo llama GitHub (`scripts/puente_editor.py`) para
                               ponerse de acuerdo con la base de datos
+  POST /api/editor/puente/paso  y esto, para decir que ya está en las apps
 
 Publicar es todo o nada: si algún archivo ya no es como lo tenía el navegador,
 no se escribe ninguno y se devuelve cómo está todo ahora, para que lo junte.
@@ -45,6 +53,7 @@ from flask import Response, abort, g, jsonify, redirect, request
 import base
 import chordpro as cp
 import github
+import mesa as ms
 import packs as pk
 import villancicos_docx as vd
 
@@ -241,6 +250,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     repo: Path = srv.REPO_DIR
 
     cantoral = base.Cantoral() if base.hay() else EnDisco(srv)
+    mesa = ms.Mesa(cantoral) if base.hay() else None
     presencia = base.Presencia(str(repo))
 
     def soy() -> dict:
@@ -248,6 +258,10 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     def propone() -> bool:
         return soy().get("rol") == "colaborador"
+
+    def comparte() -> bool:
+        """¿Ve y toca lo que los demás tienen a medias? Quien propone parte de lo publicado."""
+        return mesa is not None and not propone() and not en_prueba()
 
     @app.before_request
     def puerta_de_sitio():
@@ -286,9 +300,13 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     @app.route("/api/editor/estado")
     def editor_estado():
         import ai_review
-        foto, archivos = cantoral.estado()
+        if comparte():
+            todo = {**mesa.novedades(), "comparte": True}
+        else:
+            foto, archivos = cantoral.estado()
+            todo = {"foto": foto, "archivos": archivos}
         return jsonify({"modo": "prueba" if en_prueba() else "servidor", "nube": en_la_nube(),
-                        "ia": ai_review.is_configured(), "foto": foto, "archivos": archivos})
+                        "ia": ai_review.is_configured(), **todo})
 
     # ─────────── Lo que se puede traer ─────────── #
 
@@ -345,8 +363,20 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     # ─────────── Publicar ─────────── #
 
-    def cambios_buenos(cambios, claves=("antes", "texto")) -> List[dict]:
-        """Los que manda el navegador, comprobados. Vale lo mismo publicar que proponer."""
+    def revisa(ruta: str, texto: str) -> None:
+        """Lo que no se puede publicar: un JSON roto o una canción sin título."""
+        nombre = ruta.rsplit("/", 1)[-1]
+        if ruta.endswith(".json"):
+            try:
+                json.loads(texto)
+            except ValueError as e:
+                abort(400, f"{nombre} no es un JSON válido: {e}")
+        elif not cp.parse_basic_meta(texto)["title"]:
+            abort(400, f"{nombre} no tiene título")
+
+    def cambios_buenos(cambios, claves=("antes", "texto"), a_medias=False) -> List[dict]:
+        """Los que manda el navegador, comprobados. Vale lo mismo publicar que proponer;
+        `a_medias`, solo guardar."""
         antes, despues = claves
         if not isinstance(cambios, list) or not cambios:
             abort(400, "No hay nada que publicar")
@@ -362,26 +392,76 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             p = valida_ruta(repo, c.get("path"))
             if len(texto or "") > MAX_TEXTO or len(c.get(antes) or "") > MAX_TEXTO:
                 abort(413, f"{p.name} es demasiado grande")
-            if texto is None:
-                continue
-            if p.suffix == ".json":
-                try:
-                    json.loads(texto)
-                except ValueError as e:
-                    abort(400, f"{p.name} no es un JSON válido: {e}")
-            elif not cp.parse_basic_meta(texto)["title"]:
-                abort(400, f"{p.name} no tiene título")
+            if texto is not None and not a_medias:
+                revisa(c["path"], texto)
         return cambios
+
+    def quien_soy() -> dict:
+        return {"id": soy().get("id") or "", "nombre": soy().get("nombre") or "Alguien"}
+
+    def ids(xs) -> List[str]:
+        return [str(x)[:400] for x in xs[:MAX_CAMBIOS * 2]] if isinstance(xs, list) else []
+
+    def tarde(r: dict):
+        return jsonify({"error": "Alguien ha cambiado algo mientras tanto.", "novedades": r["tarde"]}), 409
+
+    def rev_de(b: dict) -> int:
+        return b["rev"] if isinstance(b.get("rev"), int) else -1
+
+    @app.route("/api/editor/guardar", methods=["POST"])
+    def editor_guardar():
+        """Body: {foto, rev, pon: [{path, de, antes, despues}], quita: [clave], propuestas: [id]}.
+
+        Solo lo que cambia respecto a lo que ya hay guardado. Si no partía de lo
+        último, no se guarda nada y se le manda lo que le falta.
+        """
+        if not comparte():
+            abort(404, "Aquí los cambios se quedan en el navegador hasta publicarlos.")
+        b = request.get_json(silent=True) or {}
+        pon = cambios_buenos(b["pon"], ("antes", "despues"), a_medias=True) if b.get("pon") else []
+        for c in pon:
+            if c.get("de") is not None:
+                valida_ruta(repo, c["de"])
+        r = mesa.guardar(str(b.get("foto") or ""), rev_de(b), [
+            {"path": c["path"], "de": c.get("de"), "antes": c.get("antes"), "texto": c.get("despues")} for c in pon
+        ], ids(b.get("quita")), ids(b.get("propuestas")), quien_soy())
+        return tarde(r) if "tarde" in r else jsonify(r)
+
+    def publica_la_mesa(b: dict):
+        """Body: {mensaje, foto, rev, claves: [clave]}: qué borradores se publican."""
+        if "claves" not in b:
+            abort(409, "Hay una versión nueva del editor. Recarga la página: lo tuyo no se pierde.")
+        dicho = srv._one_line(b.get("mensaje")) or "Cambios del editor"
+
+        def cierra(propuestas: List[str], quedan) -> tuple:
+            hechas = [p for p in _propuestas.leer().get("lista", []) if p["id"] in propuestas and p["estado"] == "abierta"
+                      and not any(r in quedan for c in p["cambios"] for r in (c["path"], c.get("de")) if r)]
+            de = sorted({p["de"]["nombre"] for p in hechas})
+            return [p["id"] for p in hechas], dicho + (f" (de {', '.join(de)})" if de else "")
+        r = mesa.publicar(str(b.get("foto") or ""), rev_de(b), ids(b.get("claves")), srv._one_line(soy().get("nombre")), cierra, revisa)
+        if "tarde" in r:
+            return tarde(r)
+        if "choques" in r:
+            return jsonify({"error": f"Ha cambiado lo que hay publicado de {r['choques'][0].rsplit('/', 1)[-1]}. Prueba otra vez."}), 409
+        if "falta" in r:
+            return jsonify({"error": "Alguna va al sitio de otra que no has marcado. Publícalas juntas.", "falta": r["falta"]}), 400
+        if r["propuestas"]:
+            resuelve(r["propuestas"], "publicada")
+        if "archivos" in r["novedades"]:
+            mesa.avisado(github.avisar())
+        return jsonify({"ok": True, "novedades": r["novedades"], "envio": mesa.ultimo_envio()})
 
     @app.route("/api/editor/publicar", methods=["POST"])
     def editor_publicar():
-        """Body: {mensaje, foto, cambios: [{path, antes: texto|null, texto: texto|null}], propuestas: [id]}.
+        """Sin base de datos. Body: {mensaje, foto, cambios: [{path, antes: texto|null, texto: texto|null}], propuestas: [id]}.
 
         `antes` es lo que el navegador creía que había (null = no existía) y
         `texto` lo que tiene que quedar (null = borrarlo). `foto` es la versión
         de la que partía: si ya no es la última, se le manda todo lo de ahora.
         """
         body = request.get_json(silent=True) or {}
+        if mesa:
+            return publica_la_mesa(body)
         plan: Dict[str, dict] = {c["path"]: c for c in cambios_buenos(body.get("cambios"))}
         mensaje = srv._one_line(body.get("mensaje")) or "Cambios del editor"
         aceptadas = [str(i) for i in body.get("propuestas") or []] if isinstance(body.get("propuestas"), list) else []
@@ -397,9 +477,6 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         if de:
             resuelve(aceptadas, "publicada")
         nuevo = r.pop("antes") != body.get("foto") or bool(r.get("bajados"))
-        if base.hay():
-            r["subido"] = True
-            github.avisar()
         if nuevo:
             r["foto"], todo = cantoral.estado()
         return jsonify({"ok": True, **r, "archivos": todo if nuevo else None})
@@ -408,7 +485,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     @app.route("/api/editor/latido", methods=["POST"])
     def editor_latido():
-        """Body: {id, sitio, toca: [rutas]}. `id` es la pestaña; `toca`, lo que tiene sin publicar."""
+        """Body: {id, sitio, toca: [rutas], foto, rev}. `id` es la pestaña; `toca`, lo que tiene
+        sin publicar; `foto` y `rev`, lo último que conoce de lo que se comparte."""
         b = request.get_json(silent=True) or {}
         uno = str(b.get("id") or "")
         if not re.fullmatch(r"[a-z0-9]{8,32}", uno):
@@ -416,7 +494,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         toca = b.get("toca") if isinstance(b.get("toca"), list) else []
         datos = {"nombre": soy().get("nombre") or "", "usuario": soy().get("id") or "",
                  "sitio": str(b.get("sitio") or "")[:300], "toca": [str(x)[:300] for x in toca[:60]]}
-        return jsonify({"foto": cantoral.foto(), "gente": presencia.late(uno, datos), "ultima": cantoral.ultima(),
+        nuevo = {"novedades": mesa.novedades(str(b.get("foto") or ""), rev_de(b)), "envio": mesa.ultimo_envio()} if comparte() and "rev" in b else {}
+        return jsonify({**nuevo, "foto": cantoral.foto(), "gente": presencia.late(uno, datos), "ultima": cantoral.ultima(),
                         "propuestas": 0 if propone() or en_prueba() else sum(
                             1 for p in _propuestas.leer().get("lista", []) if p["estado"] == "abierta")})
 
@@ -482,22 +561,46 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     # ─────────── El puente con GitHub ─────────── #
 
-    @app.route("/api/editor/base")
-    def editor_base():
-        """Cómo va la base de datos, para Ajustes."""
-        if not base.hay():
-            return jsonify({"puesta": False})
-        return jsonify({"puesta": True, "pendientes": cantoral.pendientes_de_github(),
-                        "puente": base.Documento("puente", lambda: base.temporal("puente.json")).leer()})
+    @app.route("/api/editor/envios")
+    def editor_envios():
+        """Lo que se ha ido publicando y por dónde va. `avisa`: si GitHub se entera solo."""
+        if not comparte():
+            abort(404, "Aquí se publica directamente en GitHub.")
+        return jsonify({"envios": mesa.envios(), "avisa": bool(github.token())})
+
+    @app.route("/api/editor/envios/reintentar", methods=["POST"])
+    def reintentar_envios():
+        if not comparte():
+            abort(404, "Aquí se publica directamente en GitHub.")
+        mesa.avisado(github.avisar())
+        return jsonify({"envios": mesa.envios(), "avisa": bool(github.token())})
+
+    @app.route("/api/editor/github", methods=["PUT"])
+    def poner_github():
+        """Body: {token}. Se prueba poniendo en marcha el envío, que es para lo único que sirve."""
+        if mesa is None:
+            abort(404, "Aquí no hace falta.")
+        app.extensions["solo_admin"]()
+        nueva = str((request.get_json(silent=True) or {}).get("token") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_]{20,300}", nueva):
+            abort(400, "Eso no parece una clave de GitHub. Empieza por github_pat_.")
+        fallo = github.avisar(nueva)
+        if fallo:
+            abort(400, fallo)
+        github.guardar_token(nueva)
+        mesa.avisado("")
+        return jsonify({"avisa": True})
 
     @app.route("/api/editor/puente", methods=["POST"])
     def editor_puente():
-        """Body: {archivos: {ruta: texto}}: todo lo editable de `main`. Devuelve lo que hay que subir."""
+        """Body: {archivos: {ruta: texto}, sha, url}: todo lo editable de `main`, en qué commit y
+        desde qué ejecución. Devuelve lo que hay que subir y hasta qué envío llega."""
         if not base.hay():
             abort(404, "Aquí no hay base de datos.")
         if not github.es_nuestro(request.headers.get("Authorization") or ""):
             app.extensions["solo_admin"]()
-        alli = (request.get_json(silent=True) or {}).get("archivos")
+        b = request.get_json(silent=True) or {}
+        alli = b.get("archivos")
         if not isinstance(alli, dict) or not alli or not all(isinstance(t, str) for t in alli.values()):
             abort(400, "Faltan los archivos")
         for r in alli:
@@ -506,10 +609,31 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         hay = len(cantoral.estado()[1])
         if hay > 20 and len(alli) < hay * 0.7:
             abort(409, f"Llegan {len(alli)} archivos y aquí hay {hay}: no me lo creo.")
+        hasta = mesa.hasta()  # antes de mirar: lo que se publique mientras tanto va en la siguiente
         r = cantoral.juntar_con_github(alli)
-        with base.Documento("puente", lambda: base.temporal("puente.json")).cambiar() as d:
-            d.update(cuando=int(time.time()), entran=r["entran"], salen=len(r["bajar"]))
-        return jsonify(r)
+        if hasta and not r["bajar"]:
+            mesa.marcar(hasta, "github", sha_de(b), url_de(b))
+        return jsonify({**r, "hasta": hasta})
+
+    def sha_de(b: dict) -> str:
+        return b["sha"] if re.fullmatch(r"[0-9a-f]{40}", str(b.get("sha") or "")) else ""
+
+    def url_de(b: dict) -> str:
+        return b["url"] if str(b.get("url") or "").startswith(f"https://github.com/{github.REPO}/") else ""
+
+    @app.route("/api/editor/puente/paso", methods=["POST"])
+    def editor_puente_paso():
+        """Body: {estado: listo|fallo, hasta, url, nota}. Cómo ha acabado de subirlo a las apps."""
+        if mesa is None:
+            abort(404, "Aquí no hay base de datos.")
+        if not github.es_nuestro(request.headers.get("Authorization") or ""):
+            app.extensions["solo_admin"]()
+        b = request.get_json(silent=True) or {}
+        if b.get("estado") not in ("listo", "fallo") or not isinstance(b.get("hasta"), int):
+            abort(400, "¿Cómo ha ido?")
+        # Si ha fallado antes de saber hasta dónde llegaba, es lo que hubiera de camino.
+        mesa.marcar(b["hasta"] or mesa.hasta(), b["estado"], url=url_de(b), nota=str(b.get("nota") or "")[:300])
+        return jsonify({"ok": True})
 
     @app.route("/api/editor/historia", methods=["POST"])
     def editor_historia():

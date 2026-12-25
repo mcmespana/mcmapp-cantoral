@@ -39,8 +39,7 @@ class Mesa {
   }
   /** Lo publicado de esta canción, o null si es nueva. */
   get publicada() {
-    if (!this.path) return null;
-    return almacen.base.get(almacen.movidas.get(this.path) ?? this.path) ?? null;
+    return this.path ? almacen.publicada(this.path) : null;
   }
   get cambiada() {
     return this.path !== null && this.texto !== this.publicada;

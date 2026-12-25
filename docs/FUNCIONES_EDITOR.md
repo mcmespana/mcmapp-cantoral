@@ -55,7 +55,7 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 
 | En el gestor | En el editor |
 | --- | --- |
-| Subir y bajar de la nube | Publicar: enseña lo que cambia y lo sube todo junto |
+| Subir y bajar de la nube | Se guarda solo. Publicar enseña lo que cambia, deja elegir qué sale y avisa a GitHub; en Publicaciones se ve si ya está en las apps |
 | Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
 | Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google o enlace de invitación |
 | Generar songs.json | Ajustes, Publicar |

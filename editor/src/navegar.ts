@@ -1,7 +1,7 @@
 /** Dónde estamos, lo que se dice al pie, y los ajustes de este navegador. */
 import { useSyncExternalStore } from 'react';
 import { almacen, apuntar, recordar } from './almacen';
-import type { Lote } from './motor/catalogo';
+import { type Lote, slugDe } from './motor/catalogo';
 
 function senal() {
   const oyentes = new Set<() => void>();
@@ -51,6 +51,27 @@ export const seguirEnCola = (mueve: [string, string][]) => {
   const m = new Map(mueve);
   cola = cola.map((p) => m.get(p) ?? p);
 };
+/**
+ * `#/abrir/<categoría>/<fichero>`: así enlazan las apps, que pueden ir por detrás.
+ * Si ya no está ahí se busca por el nombre, sin el número.
+ */
+export function abrirDeFuera(resto: string) {
+  const [clave, fichero = ''] = resto.split('/');
+  const s = slugDe(fichero);
+  const { filas } = almacen.cat;
+  const f = filas.find((x) => x.categoria.clave === clave && x.archivo === fichero)
+    ?? filas.find((x) => x.categoria.clave === clave && x.slug === s) ?? filas.find((x) => x.slug === s);
+  if (f) return ir('cancion', f.path.replace(/^songs\//, ''), true);
+  ir('canciones', '', true);
+  avisar('Esa canción ya no está en el cantoral. Puede que le hayan cambiado el nombre: búscala aquí.', undefined, true);
+}
+/** Al entrar con Google se sale de la página: esto trae de vuelta a donde se iba. */
+export const recordarDestino = () => { if (location.hash.startsWith('#/')) sessionStorage.setItem('destino', location.hash); };
+export function volverAlDestino() {
+  const d = sessionStorage.getItem('destino');
+  sessionStorage.removeItem('destino');
+  if (d && !location.hash) history.replaceState(null, '', d);
+}
 export function abrirCancion(path: string, enCola?: string[]) {
   if (enCola) ponerCola(enCola);
   ir('cancion', path.replace(/^songs\//, ''));
