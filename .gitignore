@@ -4,6 +4,7 @@ acceso-firebase.json
 .claude/
 scripts/admin/.admin-settings.json
 scripts/admin/.usuarios.json*
+scripts/admin/.propuestas.json*
 scripts/admin/.uploads/
 scripts/cache_doceacordes/
 

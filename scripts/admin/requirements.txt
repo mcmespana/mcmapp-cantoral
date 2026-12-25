@@ -2,3 +2,6 @@ flask>=3.0
 pillow
 anthropic>=1.13
 pypdf>=4
+psycopg[binary]>=3.2
+psycopg_pool>=3.2
+pyjwt[crypto]>=2.8

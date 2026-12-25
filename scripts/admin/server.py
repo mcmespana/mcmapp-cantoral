@@ -68,6 +68,7 @@ import latex_import as lx  # noqa: E402
 import doceacordes_import as da  # noqa: E402
 import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directivas)
 import song_import as si  # noqa: E402  (canciones sueltas: texto pegado → .cho)
+import base  # noqa: E402  (la base de datos, si la hay)
 import ai_review  # noqa: E402  (segunda mirada con Claude: señala, no reescribe)
 import musicxml_import as mxi  # noqa: E402  (🎼 MusicXML de MuseScore, Finale… → ABC)
 import tonos_abc  # noqa: E402  (🎼 revisión de tono de las partituras)
@@ -3647,7 +3648,14 @@ def _flatten_fallitos(raw) -> Dict[str, dict]:
     return out
 
 
+_peticiones_doc = base.Documento("peticiones", lambda: PETICIONES_FILE)
+
+
 def _load_peticiones_file() -> dict:
+    guardado = _peticiones_doc.leer() if base.hay() else None
+    if guardado:
+        return {"updatedAt": None, "solicitudes": {}, "fallitos": {}, **guardado}
+    # Con base de datos, la primera vez parte de lo que hay en el repositorio.
     if PETICIONES_FILE.exists():
         try:
             data = json.loads(PETICIONES_FILE.read_text(encoding="utf-8"))
@@ -3660,6 +3668,11 @@ def _load_peticiones_file() -> dict:
 
 
 def _save_peticiones_file(data: dict) -> None:
+    if base.hay():
+        with _peticiones_doc.cambiar() as d:
+            d.clear()
+            d.update(data)
+        return
     PETICIONES_DIR.mkdir(parents=True, exist_ok=True)
     PETICIONES_FILE.write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -3785,6 +3798,8 @@ def api_peticiones_estado():
 def api_peticiones_commit():
     """Hace git add/commit/push SOLO de la carpeta peticiones/ (no toca otras
     ediciones .cho que tengas en curso)."""
+    if base.hay():  # ya están guardadas, y llevan nombres: no van a un repositorio público
+        return jsonify({"ok": True, "nothing": True})
     data = _load_peticiones_file()
     counts = _peticiones_summary(data)["counts"]
     message = (
