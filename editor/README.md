@@ -42,7 +42,7 @@ Con base de datos se puede tener el editor en varias pestañas: cada una guarda 
 | El color de cada categoría y de cada evento | `src/colores.ts` |
 | Quién más está, juntar lo de dos personas y las propuestas | `src/companeros.ts`, `src/motor/juntar.ts`, `src/propuestas.ts` |
 | El correo del Buzón | `src/ui/Correos.tsx`; en el servidor, `scripts/admin/correo.py` |
-| La portada de entrada | `src/ui/portada/` |
+| La portada de entrada: el sonido del xilófono en `sonido.ts` y cómo se mueve en `baile.ts` | `src/ui/portada/` |
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
 | Oír lo escrito con guitarra | Qué suena y cuándo, `src/motor/guitarra.ts`; el sonido, `src/ui/escucha/guitarra.ts` |
 | Poner una progresión clic a clic | `src/motor/fila.ts` y `src/ui/VistaAcordes.tsx` |
