@@ -4,6 +4,8 @@
     "choir": {
       "name": "Coro Consolación Castellón"
     },
+    "color": "#dc2b23",
+    "category": "navidad",
     "editions": {
       "2025": {
         "place": "Edificio Hucha"
