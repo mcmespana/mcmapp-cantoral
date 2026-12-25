@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests de docx_extra.py (Words sueltos de scripts/input/word/).
+"""Tests de docx_extra.py (Words sueltos de fuentes/word/).
 
 Usa el Word real «Letras con acordes guitarra.docx» del repo. Sin red.
   python scripts/test_docx_extra.py      (o con pytest)

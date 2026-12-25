@@ -1,0 +1,60 @@
+# Del gestor viejo al editor nuevo
+
+Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`editor/`). Todo lo que se hace en el nuevo se puede deshacer y no sale a las apps hasta pulsar Publicar.
+
+## Canciones
+
+| En el gestor | En el editor |
+| --- | --- |
+| Catálogo, filtros y búsqueda | Canciones: busca por título, autor o letra. Ctrl K salta a cualquiera desde cualquier sitio |
+| Cambiar número, categoría, etiquetas o estado de varias | Canciones: se eligen y salen las acciones. «Editar en fila» las pasa una tras otra |
+| Reordenar y huecos de numeración | Canciones: se arrastran, o se toca el número. «Quitar todos los huecos» |
+| Vídeos y audios desde la lista | Canciones, columna Enlaces: pegar y listo |
+| Peticiones de la gente y fallos | Buzón, con «Añadirla» y «Arreglarla» |
+| Etiquetas: nombre, dibujo, alias, fundir, borrar | Etiquetas |
+
+## Una canción
+
+| En el gestor | En el editor |
+| --- | --- |
+| Visual | Acordes: se escriben, se arrastran o se mueven con el teclado sobre la letra |
+| Copiar y pegar patrones de acordes | Se marca un verso y «Copiar acordes» y «Poner acordes», o «Acordes de arriba» |
+| Repetir o añadir el estribillo | «Repetir el estribillo», entre dos versos |
+| Estrofa, estribillo, puente, rótulos y arreglos | Al marcar versos |
+| Raw | Texto, con el ChordPro entero |
+| Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato |
+| Transportar y cejilla | Arriba en la canción, y en Datos |
+| Partituras ABC, tono y MusicXML | «Partitura» entre dos versos; se edita en su sitio |
+| Datos extra y Dónde sale | Datos |
+| Copias de seguridad | «Versiones anteriores», con lo que cambió; las copias del gestor, en Ajustes |
+| Corrección con IA | «Corregir con IA»: cada cambio se quita o se pone tocándolo |
+
+## Añadir
+
+| En el gestor | En el editor |
+| --- | --- |
+| Añadir canción: pegar, enlace, foto, PDF, en blanco | Añadir: se pega o se suelta lo que sea y él reconoce qué es |
+| Importar del cantoral (Word) y Words sueltos | Añadir, Word: las que faltan |
+| LaTeX | Añadir, LaTeX: las que faltan |
+| Importar de doceacordes | Añadir, doceacordes. Si una canción está en varios sitios se comparan las versiones y se elige |
+| Ignorar una canción | «No la quiero»; se recuperan en Ajustes |
+
+## Navidad y repertorios
+
+| En el gestor | En el editor |
+| --- | --- |
+| Villancicos: tipos, traer del cantoral, número al final | Navidad |
+| Word de canciones nuevas y cantoral de 2008, con el papel al lado | Navidad. El de 2008 se lee con IA, de una en una o en lote |
+| Actualizar el Word desde Google Docs | Navidad, «Actualizar el Word» |
+| Packs: evento, edición, orden, tono, duración, veces cantada | Repertorios |
+| Desde una playlist, copiar otro, listado general, ensayo | Repertorios, «Repertorio nuevo» y sus datos |
+| WhatsApp, Markdown, lista, hoja y cancionero impresos | Repertorio, menú de compartir |
+
+## Servidor
+
+| En el gestor | En el editor |
+| --- | --- |
+| Subir y bajar de la nube | Publicar: enseña lo que cambia y lo sube todo junto |
+| Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
+| Usuarios (en un archivo del NAS) | Ajustes, Usuarios: contraseña, Google o enlace de invitación |
+| Generar songs.json | Ajustes |

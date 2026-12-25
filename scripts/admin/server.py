@@ -63,7 +63,7 @@ PETICIONES_FILE = PETICIONES_DIR / "peticiones.json"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 import docx2chordpro as d2c  # noqa: E402
-import docx_extra as dx  # noqa: E402  (Words sueltos de scripts/input/word/)
+import docx_extra as dx  # noqa: E402  (Words sueltos de fuentes/word/)
 import latex_import as lx  # noqa: E402
 import doceacordes_import as da  # noqa: E402
 import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directivas)
@@ -114,24 +114,10 @@ _ADMIN_USERS = _load_admin_users()
 APP_API_PREFIX = "/api/app/"
 
 
-@app.before_request
-def _require_auth():
-    if not _ADMIN_USERS or request.path == "/api/health":
-        return None
-    if request.path.startswith(APP_API_PREFIX):
-        return None  # se autentican solas (_app_api_gate)
-    auth = request.authorization
-    valid = (
-        auth is not None
-        and auth.username in _ADMIN_USERS
-        and secrets.compare_digest(auth.password, _ADMIN_USERS[auth.username])
-    )
-    if not valid:
-        return Response(
-            "Autenticación requerida.", 401,
-            {"WWW-Authenticate": 'Basic realm="Cantoral Admin"'},
-        )
-    return None
+# Quién entra: contraseña, Google o la Basic auth de siempre (ver su docstring).
+# Va antes que nada: su puerta tiene que ser la primera en mirar cada petición.
+import acceso  # noqa: E402
+acceso.register(app, sys.modules[__name__])
 
 
 @app.errorhandler(HTTPException)
@@ -376,7 +362,7 @@ _docx_cache: Dict[str, object] = {"songs": None, "mtime": 0}
 
 def _docx_snapshot() -> str:
     """Huella (nombre + mtime + tamaño) del Word del cantoral y de los Words
-    sueltos de scripts/input/word/: si cambia cualquiera, se recarga."""
+    sueltos de fuentes/word/: si cambia cualquiera, se recarga."""
     parts = []
     for p in [d2c.find_docx(), *dx.list_extra_docx()]:
         st = p.stat()
@@ -388,7 +374,7 @@ def load_docx_songs(force: bool = False) -> List[dict]:
     """Lee y cachea las canciones del cantoral. Si algún Word cambia, recarga.
 
     Son las del Word grande del cantoral y, detrás, las de los Words sueltos de
-    `scripts/input/word/` (canciones del cantoral normal que llegan aparte). Las
+    `fuentes/word/` (canciones del cantoral normal que llegan aparte). Las
     sueltas no traen sección (`section_letter` None): la categoría se elige al
     importar. Las del Word grande van primero para que sus ids no cambien.
     """
@@ -1192,10 +1178,16 @@ def api_ai_status():
 
 @app.route("/api/ai/settings", methods=["POST"])
 def api_ai_settings():
-    """Body: {model?, effort?, auto?}. Se guarda en .admin-settings.json (fuera de git)."""
+    """Body: {model?, effort?, auto?, key?}. Se guarda en .admin-settings.json (fuera de git).
+
+    `key` es la clave de la API de Claude; vacía, se quita. Solo la cambia un
+    administrador y no se devuelve nunca.
+    """
     body = request.get_json(silent=True) or {}
+    if "key" in body:
+        app.extensions["solo_admin"]()
     try:
-        ai_review.save_settings({k: body[k] for k in ("model", "effort", "auto") if k in body})
+        ai_review.save_settings({k: body[k] for k in ("model", "effort", "auto", "key") if k in body})
     except ValueError as e:
         abort(400, str(e))
     return jsonify(ai_review.status())
@@ -1708,7 +1700,7 @@ def api_docx_import():
 
 @app.route("/api/latex/list")
 def api_latex_list():
-    """Lista todos los .tex de scripts/input/ y los enriquece con la coincidencia
+    """Lista todos los .tex de fuentes/latex/ y los enriquece con la coincidencia
     en el repo (si la hay) para poder elegir entre crear nueva o sobrescribir.
     """
     force = request.args.get("force") == "1"
@@ -1764,7 +1756,7 @@ def api_latex_preview():
 @app.route("/api/latex/import", methods=["POST"])
 def api_latex_import():
     """Importa los .tex elegidos. Cada item puede ser:
-      - { "id": "scripts/input/.../foo.tex", "mode": "new", "category_letter": "A", "slug": "..." }
+      - { "id": "fuentes/latex/.../foo.tex", "mode": "new", "category_letter": "A", "slug": "..." }
       - { "id": "...", "mode": "overwrite", "repo_path": "songs/A. .../03.foo.cho" }
     """
     body = request.get_json(silent=True) or {}
@@ -2868,12 +2860,14 @@ def api_git_pull():
         if before != after:
             diff = _run_git(["diff", "--name-only", before, after]).stdout
             files = [f for f in diff.split("\n") if f.strip()]
+        reloading = editor_api.recargar_si_cambia_el_codigo(files)
         return jsonify({
             "ok": True,
             "changed": before != after,
             "files": files,
             "count": len(files),
-            "needs_restart": _needs_restart(files),
+            "needs_restart": _needs_restart(files) and not reloading,
+            "reloading": reloading,
         })
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -3454,6 +3448,12 @@ def index():
     return send_from_directory(app.static_folder, "index.html")
 
 
+@app.route("/nuevo/")
+def nuevo():
+    """El editor nuevo (`editor/`), ya compilado con `npm run nas`."""
+    return send_from_directory(Path(app.static_folder) / "nuevo", "index.html")
+
+
 # ─────────── API: Backups ─────────── #
 
 def _list_backup_sessions() -> list:
@@ -3547,8 +3547,8 @@ def _load_env_once() -> None:
         pass
 
 
-def _fb_get_json(path: str):
-    """GET a Firebase RTDB vía REST usando solo la stdlib (urllib).
+def _fb_request(path: str, method: str = "GET", body=None):
+    """Llama a Firebase RTDB vía REST usando solo la stdlib (urllib).
 
     Autenticación, igual que los scripts de sync:
       - FIREBASE_TOKEN que empieza por 'Bearer ' → cabecera Authorization
@@ -3566,16 +3566,29 @@ def _fb_get_json(path: str):
     if token.startswith("AIza"):
         token = ""  # una API key no es un token válido para la Realtime Database
 
-    url = f"{base}/{path}.json"
+    # Las claves llevan títulos de canciones: espacios, acentos, paréntesis…
+    url = f"{base}/{urllib.parse.quote(path, safe='/')}.json"
     headers = {}
     if token.startswith("Bearer "):
         headers["Authorization"] = token
     elif token:
         url += "?auth=" + urllib.parse.quote(token, safe="")
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
 
-    req = urllib.request.Request(url, headers=headers)
+    req = urllib.request.Request(url, headers=headers, data=data, method=method)
     with urllib.request.urlopen(req, timeout=25) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _fb_get_json(path: str):
+    return _fb_request(path)
+
+
+def _fb_patch(path: str, body: dict):
+    return _fb_request(path, "PATCH", body)
 
 
 def _flatten_fallitos(raw) -> Dict[str, dict]:
@@ -3745,6 +3758,29 @@ def api_peticiones_refresh():
     return jsonify({"ok": True, **summary})
 
 
+@app.route("/api/peticiones/estado", methods=["POST"])
+def api_peticiones_estado():
+    """Marca una petición como hecha (o pendiente) en Firebase y en el histórico.
+
+    Body: {tipo: solicitudes|fallitos, id, hecho}. Solo toca su `status`.
+    """
+    body = request.get_json(silent=True) or {}
+    tipo, pid = body.get("tipo"), body.get("id")
+    data = _load_peticiones_file()
+    if tipo not in ("solicitudes", "fallitos") or not isinstance(pid, str) or pid not in data[tipo]:
+        abort(404, "Esa petición no está")
+    pendiente = ("pendiente", "hecho") if tipo == "solicitudes" else ("pending", "done")
+    status = pendiente[1 if body.get("hecho") else 0]
+    if data[tipo][pid].get("_inFirebase"):
+        try:
+            _fb_patch(f"songs/{tipo}/{pid}", {"status": status})
+        except (OSError, RuntimeError) as e:
+            abort(502, f"No he podido apuntarlo en Firebase: {e}")
+    data[tipo][pid]["status"] = status
+    _save_peticiones_file(data)
+    return jsonify({"ok": True, **_peticiones_summary(data)})
+
+
 @app.route("/api/peticiones/commit", methods=["POST"])
 def api_peticiones_commit():
     """Hace git add/commit/push SOLO de la carpeta peticiones/ (no toca otras
@@ -3817,6 +3853,11 @@ def api_health():
 # del Word de villancicos y packs. Va en su propio módulo (ver su docstring).
 import villancicos_api  # noqa: E402
 villancicos_api.register(app, sys.modules[__name__])
+
+# Editor nuevo (editor/ del repo, servido en /nuevo/): todo el cantoral de una
+# vez, publicar un lote de cambios e historial.
+import editor_api  # noqa: E402
+editor_api.register(app, sys.modules[__name__])
 
 
 def _prewarm() -> None:

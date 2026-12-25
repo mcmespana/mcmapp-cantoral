@@ -88,6 +88,7 @@
     <button class="nav-toggle" @click="navOpen = !navOpen" aria-label="Menú"
             :class="{ 'has-alert': gitNeedsAttention() }">☰</button>
     <div class="save-indicator" :class="saveIndicator.cls" x-text="saveIndicator.text"></div>
+    <a class="topbar-help" href="/nuevo/" title="El editor nuevo" style="width:auto;padding:0 12px;text-decoration:none;display:inline-flex;align-items:center">Editor nuevo</a>
     <button class="topbar-help" @click="showHelp = true" title="Ayuda y atajos">❓</button>
   </div>
 
@@ -509,7 +510,7 @@
     </p>
     <p class="muted">
       También salen las de los <strong>Words sueltos</strong> que se dejen en
-      <code>scripts/input/word/</code> (marcadas con <span class="badge-source">📄</span>).
+      <code>fuentes/word/</code> (marcadas con <span class="badge-source">📄</span>).
       Esos Words no traen secciones: elige la categoría en la columna «Sección» antes de importar.
     </p>
 
@@ -558,7 +559,7 @@
               <a href="#" @click.prevent="previewDocx(m.docx_id)" x-text="m.title"></a>
               <span x-show="m.artist" class="muted small" x-text="'· ' + m.artist"></span>
               <span x-show="m.source" class="badge-source"
-                    :title="'Viene del Word suelto scripts/input/word/' + m.source"
+                    :title="'Viene del Word suelto fuentes/word/' + m.source"
                     x-text="'📄 ' + (m.source || '').replace(/\.docx$/i, '')"></span>
               <template x-if="m.doce_available">
                 <span class="badge-doce-wrap">
@@ -674,10 +675,10 @@
   <section x-show="view === 'latex' && data" x-cloak>
     <h1>📐 Importar de LaTeX</h1>
     <p class="muted">
-      Archivos <code>.tex</code> en <code>scripts/input/&lt;categoría&gt;/</code>.
+      Archivos <code>.tex</code> en <code>fuentes/latex/&lt;categoría&gt;/</code>.
       Si el título <strong>coincide con una canción que ya está en la app</strong>, se ofrece
       <span class="badge-overwrite">↻ sobrescribir manteniendo número</span> en lugar de crear otra.
-      Tras importar, el <code>.tex</code> se mueve a <code>scripts/input/processed/</code>.
+      Tras importar, el <code>.tex</code> se mueve a <code>fuentes/latex/processed/</code>.
     </p>
     <p class="muted" style="font-size:11px">
       <strong>LaTeX tiene prioridad sobre el cantoral DOCX</strong> — si una canción está en ambos,
@@ -1976,10 +1977,10 @@
               x-text="vill.word ? vill.word.file + ' · ' + (vill.word.modified || '').replace('T', ' ') : ''"></span>
         <input type="url" x-model="vill.wordUrl" placeholder="Enlace del Google Doc" style="min-width:200px;flex:1" />
         <button @click="villWordRefresh()" :disabled="vill.wordBusy"
-                title="Baja la última versión del Google Doc (compartido «cualquiera con el enlace») y la guarda en scripts/villancicos/">⟳ Traer la última versión</button>
+                title="Baja la última versión del Google Doc (compartido «cualquiera con el enlace») y la guarda en fuentes/villancicos/">⟳ Traer la última versión</button>
       </div>
       <p class="muted" x-show="vill.word && !vill.word.available">
-        No encuentro el Word en <code>scripts/villancicos/</code>. Pega el enlace del Google Doc y pulsa
+        No encuentro el Word en <code>fuentes/villancicos/</code>. Pega el enlace del Google Doc y pulsa
         <strong>⟳ Traer la última versión</strong>.</p>
 
       <div class="vill-word">

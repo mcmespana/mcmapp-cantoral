@@ -170,7 +170,8 @@ def test_basic_auth_solo_en_el_admin():
     with sandbox(users={"ana": "secreto"}) as (client, _, _):
         # un endpoint del admin sigue pidiendo usuario y contraseña…
         r = client.get("/api/ai/status")
-        assert r.status_code == 401 and "Basic" in r.headers["WWW-Authenticate"]
+        # (sin WWW-Authenticate: el navegador sacaría su ventana en vez de la portada)
+        assert r.status_code == 401 and r.get_json()["entrar"] and "WWW-Authenticate" not in r.headers
         assert client.get("/api/ai/status", headers=bearer()).status_code == 401
         assert client.get("/api/ai/status", headers=BASIC).status_code == 200
         assert "Access-Control-Allow-Origin" not in client.get("/api/ai/status", headers=BASIC).headers

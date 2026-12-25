@@ -3,7 +3,7 @@
 """villancicos_docx.py — Word de los Villancicos Solidarios → ChordPro.
 
 Está hecho para UN documento: «Cantoral Villancicos Solidarios - Canciones
-Nuevas» (el Google Doc exportado a .docx, en scripts/villancicos/). Ese Word
+Nuevas» (el Google Doc exportado a .docx, en fuentes/villancicos/). Ese Word
 tiene su aquel, y por eso no vale el conversor del cantoral normal
 (docx2chordpro.py):
 
@@ -61,7 +61,7 @@ import docx2chordpro as d2c  # noqa: E402  (anclaje de acordes a sílaba/palabra
 import song_import as si  # noqa: E402  (reconocer acordes en cualquier notación)
 from arreglar_cho import arreglar  # noqa: E402
 
-VILLANCICOS_DIR = SCRIPT_DIR / "villancicos"
+VILLANCICOS_DIR = SCRIPT_DIR.parent / "fuentes" / "villancicos"
 DOCX_GLOB = "*Canciones*Nuevas*.docx"
 STAGING_DIR = SCRIPT_DIR / "staging_villancicos"
 FONTS_DIR = SCRIPT_DIR / "fonts"

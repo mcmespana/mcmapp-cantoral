@@ -21,6 +21,7 @@ categoría (↪) solo si se piden por número o página.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -44,10 +45,11 @@ def main(argv=None) -> int:
 
     server._load_env_once()          # ANTHROPIC_API_KEY del .env de la raíz
     server._ADMIN_USERS = {}         # en local, sin la contraseña del admin
+    server.acceso.ARCHIVO = Path(os.devnull + ".no")  # ni los usuarios de Ajustes
     client = server.app.test_client()
     index = client.get("/api/villancicos/pdf/index").get_json()
     if not index.get("available"):
-        print("❌ No encuentro el PDF del cantoral de 2008 en scripts/villancicos/.")
+        print("❌ No encuentro el PDF del cantoral de 2008 en fuentes/villancicos/.")
         return 1
 
     rows = [(pg["page"], s) for pg in index["pages"] for s in pg["songs"] if not s.get("repeat")]
@@ -73,7 +75,7 @@ def main(argv=None) -> int:
             chosen.append((page, s))
     missing = set(args.numeros) - {s.get("n") for _, s in rows}
     for n in sorted(missing):
-        print(f"  ⚠️ El nº {n} no está en el índice (scripts/villancicos/cantoral-2008.json).")
+        print(f"  ⚠️ El nº {n} no está en el índice (fuentes/villancicos/cantoral-2008.json).")
     if not chosen:
         print("No hay nada que leer.")
         return 0

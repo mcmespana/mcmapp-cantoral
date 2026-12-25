@@ -1,0 +1,40 @@
+{
+  "name": "cantoral-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "hoja": "node scripts/hoja.mjs",
+    "dev": "npm run hoja && vite",
+    "build": "npm run hoja && tsc --noEmit && vite build",
+    "nas": "tsc --noEmit && vite build --mode nas && node -e \"fs.rmSync('../scripts/admin/static/nuevo/mcm-sheet.js',{force:true})\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src scripts",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "abcjs": "^6.7.3",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

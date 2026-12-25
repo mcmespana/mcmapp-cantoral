@@ -30,7 +30,7 @@ Todo se hace desde el admin: **🎄 Villancicos** en el menú.
 
 ### 2.1 Word «Canciones nuevas» (las 19–66) → 📄 Importar del Word
 
-`scripts/villancicos/Cantoral Villancicos Solidarios - Canciones Nuevas.docx`
+`fuentes/villancicos/Cantoral Villancicos Solidarios - Canciones Nuevas.docx`
 (es el Google Doc exportado; **⟳ Traer la última versión** lo vuelve a bajar
 pegando su enlace). El importador es `scripts/villancicos_docx.py` y está hecho
 para las manías de ESE documento:
@@ -82,13 +82,13 @@ desde la terminal (a `scripts/staging_villancicos/`, fuera de git).
 
 ### 2.2 Cantoral de 2008 (solo PDF, las 1–18 y más) → 📕 Cantoral 2008
 
-`scripts/villancicos/Cantoral Villancicos Solidarios 2008 - Actualizado.pdf`:
+`fuentes/villancicos/Cantoral Villancicos Solidarios 2008 - Actualizado.pdf`:
 escaneado (28 páginas), con acordes a mano encima de algunas, corchetes en el
 margen y notación antigua. No hace falta hacer capturas:
 **🎄 Villancicos → 📄 Importar → 📕 Cantoral 2008**.
 
 - A la izquierda, las páginas con sus canciones (índice hecho a mano en
-  `scripts/villancicos/cantoral-2008.json`: título, el número del listado del
+  `fuentes/villancicos/cantoral-2008.json`: título, el número del listado del
   Edificio Hucha cuando se sabe y una subcategoría sugerida) y si ya están:
   ⏳ falta, ✅ importada, ↪ ya en el cantoral normal, 🔗 traída.
 - A la derecha, la página y, por canción, **✨ Leer con IA**: manda SOLO esa
@@ -344,7 +344,7 @@ El slug de un pack (`packs/<slug>.json`) es su **clave en Firebase** y MCM Panel
 nombra en `cantoralConfig.event.packs`: no se renombra sin avisar a MCM Panel.
 
 Ya están cargados los del **Edificio Hucha 2025** sacados de
-`scripts/villancicos/Listado canciones Edificio Hucha 2025.docx`: Repertorio
+`fuentes/villancicos/Listado canciones Edificio Hucha 2025.docx`: Repertorio
 (con tono, página del cantoral en papel e instrumentos), Mañana 1–2, Tarde 1–4 y
 cuatro packs antiguos (migrados a Villancicos Solidarios 2025, con su `order`:
 Mañana 1-2, Tarde 1-4, Pack antiguo 1-4 y, el último, Repertorio). Para el año

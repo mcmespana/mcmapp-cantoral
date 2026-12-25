@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd editor && npm ci",
+  "buildCommand": "cd editor && npm run build",
+  "outputDirectory": "editor/dist",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{editor/**,archivo/**,docs/**,deploy/**,lanzadores/**,scripts/admin/static/**,scripts/admin/fixtures_*/**,fuentes/cantoral/*.pdf}"
+    }
+  },
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
+}

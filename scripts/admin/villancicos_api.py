@@ -63,7 +63,7 @@ def _word_songs() -> list:
 
 
 def _index_2008() -> List[dict]:
-    """Las canciones del índice del cantoral de 2008 (scripts/villancicos/cantoral-2008.json)."""
+    """Las canciones del índice del cantoral de 2008 (fuentes/villancicos/cantoral-2008.json)."""
     import json
     try:
         data = json.loads((vd.VILLANCICOS_DIR / "cantoral-2008.json").read_text(encoding="utf-8"))
@@ -620,7 +620,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     # ─────────── El cantoral de 2008 (PDF escaneado) ─────────── #
     #
     # No se convierte solo: cada página se lee con Claude en ✨ Añadir canción.
-    # Aquí está el índice (scripts/villancicos/cantoral-2008.json, hecho a mano)
+    # Aquí está el índice (fuentes/villancicos/cantoral-2008.json, hecho a mano)
     # con el estado de cada canción, y cada página como un PDF suelto para
     # mandarla al lector sin las otras 27.
 

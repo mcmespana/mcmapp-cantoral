@@ -20,7 +20,7 @@ próximo.
 | Emparejar lo que lee la IA con lo pedido (título, o primer verso entre paréntesis) | `villancicos_api.pair_read_songs` / `title_score` | ✅ |
 | Saber si una canción del índice ya está en el repo: por su `{meta: fuente …}` con la página (aunque la IA cambiara el título) y si no por título, estricto | `villancicos_api.pair_page_songs` + `match_2008` | ✅ (el nombre es histórico) |
 | **El lote**: página a página, un reintento, estado por canción, crear y poner `{meta: fuente …}` | `villancicos_api.read_2008_batch(..., category_key, source, file_label)` | ✅ con parámetros |
-| Índice a mano del PDF (qué canciones hay en cada página) | `scripts/villancicos/cantoral-2008.json` | 📄 formato reutilizable, contenido del 2008 |
+| Índice a mano del PDF (qué canciones hay en cada página) | `fuentes/villancicos/cantoral-2008.json` | 📄 formato reutilizable, contenido del 2008 |
 | Rutas del admin `/api/villancicos/pdf/index`, `/page/<n>`, `/bulk` | `villancicos_api.register` | ❌ fijas al 2008 y a Navidad |
 | Pantalla 📕 con casillas, «✨ Leer las marcadas» y progreso | `static/villancicos.js` + `index.html` | ❌ dentro de 🎄 Villancicos |
 | Terminal | `scripts/admin/lote_2008.py` | ❌ plantilla para copiar |

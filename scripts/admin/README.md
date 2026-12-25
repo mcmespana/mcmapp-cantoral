@@ -1,12 +1,14 @@
 # Cantoral Admin
 
+> Aquí están el servidor y la interfaz de antes. La nueva es [`editor/`](../../editor/README.md), servida en `/nuevo/`; qué función está dónde: [`docs/FUNCIONES_EDITOR.md`](../../docs/FUNCIONES_EDITOR.md).
+
 Mini app local (Flask + Alpine.js, sin build step) para gestionar el cantoral
 de la **Familia Consolación**.
 
 ## Arrancarlo
 
-**Windows**: doble-click en `scripts/C. Admin Cantoral - WINDOWS.bat`
-**Mac/Linux**: doble-click en `scripts/C. Admin Cantoral - MAC.command`
+**Windows**: doble-click en `lanzadores/C. Admin Cantoral - WINDOWS.bat`
+**Mac/Linux**: doble-click en `lanzadores/C. Admin Cantoral - MAC.command`
 
 O a mano:
 ```bash
@@ -398,7 +400,7 @@ tres pestañas:
   Tests: `python scripts/admin/test_villancicos_api.py`.
 - **📄 Importar → 📕 Cantoral 2008** — el PDF escaneado página a página: la
   página al lado de sus canciones (índice a mano en
-  `scripts/villancicos/cantoral-2008.json`) y **✨ Leer con IA**, que manda solo
+  `fuentes/villancicos/cantoral-2008.json`) y **✨ Leer con IA**, que manda solo
   esa página a ✨ Añadir canción y elige la canción pedida. Al crearla queda con
   su página en `{meta: fuente …}` y su subcategoría. Necesita `pypdf` (en
   `requirements.txt`: hay que reconstruir la imagen de Docker).
@@ -462,11 +464,11 @@ Cada fila tiene además:
   muestra un aviso; la canción que elijas hereda la sección, la posición y el
   tono que tenía en el cantoral.
 
-#### Words sueltos (`scripts/input/word/`)
+#### Words sueltos (`fuentes/word/`)
 
 Cuando llegan canciones del cantoral normal en un Word aparte (p. ej.
 «Letras con acordes guitarra.docx»), basta con dejar el `.docx` en
-`scripts/input/word/`: sus canciones salen **en esta misma lista**, mezcladas con
+`fuentes/word/`: sus canciones salen **en esta misma lista**, mezcladas con
 las del Word grande, con la etiqueta 📄 y el nombre del Word (filtro «📄 De Words
 sueltos» en el desplegable de secciones). No es otra sección: al importarlas van
 a la categoría que elijas, como cualquier otra.
@@ -759,7 +761,7 @@ y manda sobre las variables de entorno. La **clave** no va ahí nunca:
 
 | variable de entorno | |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | la clave. Sin ella la IA sale desactivada. Ver [deploy/ugreen-nas](../../deploy/ugreen-nas/README.md#revisión-con-ia). |
+| `ANTHROPIC_API_KEY` | la clave. También se puede poner en Ajustes del editor nuevo. Sin ella la IA sale desactivada. Ver [deploy/ugreen-nas](../../deploy/ugreen-nas/README.md#revisión-con-ia). |
 | *(paquete `anthropic`)* | va en `requirements.txt`. Si hay clave pero falta el paquete (imagen de Docker sin reconstruir), ⚙️ Ajustes lo dice y la IA sale desactivada hasta reconstruir. |
 | `CANTORAL_AI_MODEL` / `CANTORAL_AI_EFFORT` | opcionales: valores por defecto si no se ha elegido nada en Ajustes. |
 
@@ -800,7 +802,7 @@ teclado no hay `Shift`/`Alt`, así que el arrastre táctil siempre ajusta a síl
 El editor de canciones de la app (solo para quien administra el cantoral) habla
 con este servidor por `/api/app/*`: guarda el `.cho`, hace commit y push en el
 momento, sin esperar al sync de `songs/ediciones`. Es lo único del admin que no
-va con usuario y contraseña.
+va con sesión (`acceso.py`).
 
 ### Quién entra
 
@@ -826,7 +828,7 @@ se guarda ni se escribe en ningún log).
 Todos los errores son JSON `{error: "…"}`. Solo estas rutas llevan **CORS**
 (`Access-Control-Allow-Origin: *`; la app también corre como web desde otro
 origen) y contestan al preflight `OPTIONS` con un 204 sin pedir token. El resto
-del admin sigue exactamente igual, con su Basic auth.
+del admin sigue exactamente igual, con su sesión.
 
 Esto se apoya en las reglas de la base de datos: cada usuario tiene que poder
 **leer** su `users/<uid>/isAdmin` con su token y **no** poder escribirlo.
@@ -900,6 +902,15 @@ pulsa **"✓ Revisada"** en el editor y se elimina la línea.
 Cada edición / borrado / reordenación deja una copia en
 `songs-backup-edits/<timestamp>/`. La carpeta crece — borra contenido antiguo
 de vez en cuando.
+
+## Quién entra (`acceso.py`)
+
+- **Del servidor**: los de `CANTORAL_ADMIN_USERS`, siempre administradores. Sin ellos ni otros usuarios, el servidor está abierto (uso local).
+- **De la web**: se crean en el editor nuevo, Ajustes → Usuarios. Van en `.usuarios.json` (fuera de git, contraseñas con scrypt). `CANTORAL_USUARIOS` cambia dónde.
+- **Roles**: `admin` lleva además usuarios, clave de la IA y Google; `editor`, todo lo demás.
+- **Invitaciones**: enlace de un solo uso, 7 días. Quien lo abre pone su contraseña o entra con Google.
+- **Google**: hace falta un cliente OAuth de tipo web, con la dirección de vuelta que enseña Ajustes. Solo entran correos dados de alta.
+- La sesión dura 60 días y se corta al quitar el acceso o cambiar la contraseña. Tests: `python -m pytest scripts/admin/test_acceso.py`.
 
 ## Rendimiento (por qué va rápido y qué no tocar)
 

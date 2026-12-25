@@ -1,0 +1,4 @@
+node_modules
+dist
+# La copia `npm run hoja` desde scripts/admin/static/
+public/mcm-sheet.js

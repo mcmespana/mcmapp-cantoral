@@ -293,13 +293,13 @@ def resolve_category_folder(base:Path,letter:str)->Path:
 def main():
     ok("Bienvenido al ♪ conversor mega-friendly ♪")
     base=Path(__file__).resolve().parent.parent/"songs"
-    input_dir = Path(__file__).resolve().parent / "input"
+    input_dir = base.parent / "fuentes" / "latex"
     processed_dir = input_dir / "processed"
     input_dir.mkdir(parents=True, exist_ok=True); processed_dir.mkdir(parents=True, exist_ok=True)
 
     print(c("\n¿Qué modo quieres usar?", MAG))
     print(c(" [1] Modo clásico (pegar acordes y letra)", CYAN))
-    print(c(" [2] Modo LaTeX (procesar de scripts/input/)", CYAN))
+    print(c(" [2] Modo LaTeX (procesar de fuentes/latex/)", CYAN))
     modo = input(c("Elige una opción (1 o 2): ", YELL)).strip()
     
     if modo == "2":

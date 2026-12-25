@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 SCRIPT_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = SCRIPT_DIR.parent
 REPO_DIR = SCRIPTS_DIR.parent
-INPUT_DIR = SCRIPTS_DIR / "input"
+INPUT_DIR = REPO_DIR / "fuentes" / "latex"
 PROCESSED_DIR = INPUT_DIR / "processed"
 
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -165,7 +165,7 @@ def render_latex_cho(parsed: dict) -> str:
 # ─────────── Escaneo de toda la carpeta /input ─────────── #
 
 def scan_latex_files(include_parsed: bool = False) -> List[dict]:
-    """Lista todos los .tex de scripts/input/* (excluye processed/)."""
+    """Lista todos los .tex de fuentes/latex/* (excluye processed/)."""
     out: List[dict] = []
     if not INPUT_DIR.exists():
         return out
@@ -209,14 +209,14 @@ def resolve_tex_path(rel_id: str) -> Path:
     try:
         p.relative_to(INPUT_DIR.resolve())
     except ValueError:
-        raise ValueError("Path fuera de scripts/input")
+        raise ValueError("Path fuera de fuentes/latex")
     if not p.exists():
         raise FileNotFoundError(rel_id)
     return p
 
 
 def move_to_processed(tex_path: Path) -> Path:
-    """Mueve el .tex a scripts/input/processed/ (manteniendo nombre)."""
+    """Mueve el .tex a fuentes/latex/processed/ (manteniendo nombre)."""
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     dest = PROCESSED_DIR / tex_path.name
     if dest.exists():
