@@ -190,3 +190,9 @@ def test_por_la_web_hasta_las_apps(monkeypatch):
         x = pide("GET", "envios").json["envios"][0]
         assert (x["estado"], x["sha"], x["url"], x["nota"]) == ("listo", "b" * 40, url, "")
         assert c.post("/api/editor/puente/paso", json={"estado": "listo", "hasta": 1}).status_code in (401, 403)
+
+        # Quien llama es el workflow, sin usuario: su carné tiene que valer en los dos pasos.
+        monkeypatch.setattr(github, "es_nuestro", lambda autorizacion: autorizacion == "Bearer carne")
+        workflow = {"Authorization": "Bearer carne"}
+        assert c.post("/api/editor/puente", json={"archivos": {A: CHO + "2"}}, headers=workflow).status_code == 200
+        assert c.post("/api/editor/puente/paso", json={"estado": "listo", "hasta": 1}, headers=workflow).status_code == 200
