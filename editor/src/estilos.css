@@ -465,3 +465,13 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .junta .verso { padding-bottom: 0; line-height: 1.15; font-size: 17px; } .junta .arriba { height: 22px; } .junta .blanco { height: 12px; }
 .boton-medios { min-height: 40px; padding: 0 2px; background: none; } .boton-medios .mas { opacity: 0; } @media (hover: hover) { .cancion:hover .mas, .boton-medios:focus-visible .mas { opacity: 1; } }
 .pildora[aria-pressed='true'], .pildora[aria-pressed='true']:hover { background: var(--ambar) !important; color: var(--sobre-ambar) !important; }
+
+/* Usuarios y claves */
+.campos-dialogo.una { grid-template-columns: minmax(0, 1fr); }
+.titulo-con { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 6px; } .titulo-con button.principal { min-height: 40px; }
+.debajo { display: block; color: var(--tenue); font-size: 14px; } .ajuste .debajo a { color: inherit; }
+.botones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; } .botones input { width: 200px; flex: 1 1 160px; }
+.usuario > :first-child { min-width: 0; overflow-wrap: anywhere; } .usuario.fuera > :first-child { opacity: .55; }
+.pasos { margin: 0; padding-left: 20px; display: grid; gap: 7px; } .copia { display: flex; align-items: center; gap: 6px; background: var(--alzada); border-radius: 9px; padding-left: 12px; margin-top: 4px; } .copia code { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
+.dice-bien { color: var(--bueno); } .dice-mal, .ajustes .aviso-malo { color: var(--malo); }
+@media (max-width: 760px) { .usuario { flex-wrap: nowrap; } form.ajuste .botones { width: 100%; } }

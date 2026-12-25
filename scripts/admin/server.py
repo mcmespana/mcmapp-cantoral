@@ -114,24 +114,10 @@ _ADMIN_USERS = _load_admin_users()
 APP_API_PREFIX = "/api/app/"
 
 
-@app.before_request
-def _require_auth():
-    if not _ADMIN_USERS or request.path == "/api/health":
-        return None
-    if request.path.startswith(APP_API_PREFIX):
-        return None  # se autentican solas (_app_api_gate)
-    auth = request.authorization
-    valid = (
-        auth is not None
-        and auth.username in _ADMIN_USERS
-        and secrets.compare_digest(auth.password, _ADMIN_USERS[auth.username])
-    )
-    if not valid:
-        return Response(
-            "Autenticación requerida.", 401,
-            {"WWW-Authenticate": 'Basic realm="Cantoral Admin"'},
-        )
-    return None
+# Quién entra: contraseña, Google o la Basic auth de siempre (ver su docstring).
+# Va antes que nada: su puerta tiene que ser la primera en mirar cada petición.
+import acceso  # noqa: E402
+acceso.register(app, sys.modules[__name__])
 
 
 @app.errorhandler(HTTPException)
@@ -1192,10 +1178,16 @@ def api_ai_status():
 
 @app.route("/api/ai/settings", methods=["POST"])
 def api_ai_settings():
-    """Body: {model?, effort?, auto?}. Se guarda en .admin-settings.json (fuera de git)."""
+    """Body: {model?, effort?, auto?, key?}. Se guarda en .admin-settings.json (fuera de git).
+
+    `key` es la clave de la API de Claude; vacía, se quita. Solo la cambia un
+    administrador y no se devuelve nunca.
+    """
     body = request.get_json(silent=True) or {}
+    if "key" in body:
+        app.extensions["solo_admin"]()
     try:
-        ai_review.save_settings({k: body[k] for k in ("model", "effort", "auto") if k in body})
+        ai_review.save_settings({k: body[k] for k in ("model", "effort", "auto", "key") if k in body})
     except ValueError as e:
         abort(400, str(e))
     return jsonify(ai_review.status())

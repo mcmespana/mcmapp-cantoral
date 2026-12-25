@@ -49,7 +49,7 @@ MAX_TEXTO = 400_000
 PRUEBA_LIBRES = {
     "/api/health", "/api/editor/estado", "/api/editor/fuentes",
     "/api/song/import/preview", "/api/song/fetch-url", "/api/doce/preview",
-    "/api/abc/musicxml", "/api/ai/status",
+    "/api/abc/musicxml", "/api/ai/status", "/api/acceso",
 }
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 

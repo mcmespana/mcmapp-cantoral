@@ -20,13 +20,14 @@ Configuración, de más a menos prioridad:
   1. ⚙️ Ajustes del admin (modelo, esfuerzo, automático) → .admin-settings.json
   2. Variables de entorno CANTORAL_AI_MODEL / CANTORAL_AI_EFFORT
   3. Por defecto: claude-opus-5-5, esfuerzo high, automático sí.
-La clave va SIEMPRE en la variable de entorno ANTHROPIC_API_KEY (nunca en el
-repo ni en los ajustes).
+La clave se pone en Ajustes (queda en .admin-settings.json, solo legible por el
+servidor) o en la variable de entorno ANTHROPIC_API_KEY. Nunca en el repo.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -41,8 +42,8 @@ DEFAULT_EFFORT = "high"
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 # Modelos que aceptan el reintento automático del servidor ante un rechazo de
 # los filtros de seguridad (fallbacks: "default"). Con otros no se manda.
-_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-fable-5",
-                    "claude-sonnet-5-5"}
+_FALLBACK_MODELS = {"claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2",
+                    "claude-fable-5-1", "claude-fable-5", "claude-sonnet-5-6", "claude-sonnet-5-5"}
 MAX_EDITS = 40
 
 DEDUCED_PREFIX = "{x_acordes_deducidos"
@@ -165,6 +166,14 @@ def save_settings(changes: Dict[str, object]) -> Dict[str, object]:
             data["ai_effort"] = e
         if "auto" in changes:
             data["ai_auto"] = bool(changes["auto"])
+        if "key" in changes:
+            k = str(changes["key"] or "").strip()
+            if k and not re.fullmatch(r"sk-ant-[\w-]{20,300}", k):
+                raise ValueError("Eso no es una clave de Claude: empiezan por sk-ant-")
+            data["ai_key"] = k  # "" = volver a la del servidor, si la hay
+            _models_cache.update(at=0.0, items=None)
+        SETTINGS_PATH.touch(mode=0o600)
+        SETTINGS_PATH.chmod(0o600)  # puede llevar la clave
         SETTINGS_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return data
 
@@ -185,8 +194,13 @@ def auto_enabled() -> bool:
     return True if v is None else bool(v)
 
 
+def api_key() -> str:
+    """La puesta en Ajustes o, si no, la del servidor."""
+    return str(load_settings().get("ai_key") or "").strip() or (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+
+
 def has_key() -> bool:
-    return bool((os.environ.get("ANTHROPIC_API_KEY") or "").strip())
+    return bool(api_key())
 
 
 def has_package() -> bool:
@@ -208,15 +222,22 @@ def is_configured() -> bool:
     return has_key() and has_package()
 
 
+def key_hint() -> Dict[str, str]:
+    """De dónde sale la clave y en qué acaba, para reconocerla sin enseñarla."""
+    k = api_key()
+    where = "settings" if load_settings().get("ai_key") else "server"
+    return {"where": where, "end": k[-4:]} if k else {"where": "", "end": ""}
+
+
 def status() -> Dict[str, object]:
     missing = "" if is_configured() else ("key" if not has_key() else "package")
     return {"enabled": is_configured(), "missing": missing, "model": model_name(), "effort": effort(),
-            "auto": auto_enabled(), "default_model": DEFAULT_MODEL, "efforts": EFFORTS}
+            "auto": auto_enabled(), "key": key_hint(), "default_model": DEFAULT_MODEL, "efforts": EFFORTS}
 
 
 def not_configured_message() -> str:
     if not has_key():
-        return "La IA no está configurada: falta ANTHROPIC_API_KEY en el servidor."
+        return "La IA no está configurada: falta la clave (Ajustes, o ANTHROPIC_API_KEY en el servidor)."
     return MISSING_PACKAGE
 
 
@@ -225,7 +246,7 @@ def _client():
         import anthropic  # aquí dentro: el admin funciona sin el paquete
     except ImportError as e:  # pragma: no cover
         raise ReviewError(MISSING_PACKAGE) from e
-    return anthropic.Anthropic()
+    return anthropic.Anthropic(api_key=api_key() or None)
 
 
 # ─────────── Modelos disponibles (Models API) ─────────── #
@@ -268,7 +289,7 @@ def list_models(client=None, force: bool = False) -> List[Dict[str, object]]:
                 "efforts": efforts,
             })
     except Exception as e:
-        raise ReviewError(f"No se ha podido pedir la lista de modelos: {getattr(e, 'message', None) or e}") from e
+        raise ReviewError(why_failed(e)) from e
     out.sort(key=lambda x: x["created_at"], reverse=True)
     _models_cache.update(at=now, items=out)
     return out
@@ -388,6 +409,27 @@ def _call(client, model: str, content, system: str = SYSTEM, schema: dict = SCHE
         raise
 
 
+def why_failed(e: Exception) -> str:
+    """El fallo de la API, dicho para quien lo tiene que arreglar."""
+    code = getattr(e, "status_code", None)
+    msg = str(getattr(e, "message", None) or e)
+    if code == 401:
+        return "La clave de Claude no vale. Se cambia en Ajustes."
+    if code == 402 or "credit balance" in msg:
+        return "La cuenta de Claude se ha quedado sin saldo."
+    if code == 403:
+        return "La clave de Claude no tiene permiso para esto. Prueba con otro modelo en Ajustes."
+    if code == 404:
+        return f"El modelo {model_name()} no está en esta cuenta. Elige otro en Ajustes."
+    if code == 413:
+        return "Es demasiado grande. Prueba con menos páginas."
+    if code == 429:
+        return "Se ha llegado al límite de uso de la cuenta. Prueba en un minuto."
+    if code is not None and code >= 500:
+        return "Claude está saturado ahora mismo. Prueba en un minuto."
+    return f"La API ha fallado: {msg}"
+
+
 def ask_json(content, *, system: str, schema: dict, what: str, client=None,
              stream: bool = False, max_tokens: int = 16000):
     """Una petición a Claude con salida JSON. Devuelve (datos, modelo).
@@ -401,16 +443,21 @@ def ask_json(content, *, system: str, schema: dict, what: str, client=None,
     model = model_name()
     try:
         resp = _call(client, model, content, system, schema, stream, max_tokens)
+        if getattr(resp, "stop_reason", None) == "schema_enforcement_failed":
+            # No ha dado con el formato: esa respuesta no vale, y repetir suele bastar.
+            resp = _call(client, model, content, system, schema, stream, max_tokens)
     except ReviewError:
         raise
-    except Exception as e:  # errores de red/API: se enseñan tal cual
-        raise ReviewError(f"La API ha fallado: {getattr(e, 'message', None) or e}") from e
+    except Exception as e:
+        raise ReviewError(why_failed(e)) from e
 
     if getattr(resp, "stop_reason", None) == "refusal":
         raise ReviewError(f"El modelo ha rechazado {what}. Prueba otra vez o hazlo a mano.")
     if getattr(resp, "stop_reason", None) == "max_tokens":
         raise ReviewError("La respuesta se ha cortado (demasiado larga).")
-    text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
+    if getattr(resp, "stop_reason", None) == "schema_enforcement_failed":
+        raise ReviewError(f"No ha salido bien {what}. Prueba otra vez.")
+    text = next((b.text for b in reversed(resp.content) if getattr(b, "type", "") == "text"), "")
     try:
         data = json.loads(text)
     except (TypeError, ValueError) as e:

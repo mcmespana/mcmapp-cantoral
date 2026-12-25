@@ -6,7 +6,9 @@ import { cargarFuentes, ignoradas, useFuentes } from '../fuentes';
 import type { Notacion } from '../motor/acordes';
 import { avisar, avisarFallo, enlace, useAjuste } from '../navegar';
 import { archivar } from './Importar';
+import { mandaAqui, useSesion } from '../sesion';
 import { cuantas, Pestanas } from './piezas';
+import { MiCuenta, Usuarios } from './Usuarios';
 
 interface Ia {
   enabled: boolean;
@@ -15,6 +17,8 @@ interface Ia {
   effort: string;
   auto: boolean;
   efforts: string[];
+  /** De dónde sale la clave y en qué acaba. */
+  key?: { where: '' | 'server' | 'settings'; end: string };
 }
 interface Copias {
   sessions: { id: string; files?: number; file_count?: number; size_bytes: number }[];
@@ -33,6 +37,7 @@ const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', hig
 
 export function Ajustes() {
   const { modo, cat } = useAlmacen();
+  const sesion = useSesion();
   useFuentes();
   const [notacion, setNotacion] = useAjuste<Notacion>('notacion', 'ES');
   const [oscuro, setOscuro] = useAjuste('oscuro', false);
@@ -49,12 +54,14 @@ export function Ajustes() {
     <div className="pagina">
       <header className="barra"><h1>Ajustes</h1></header>
       <div className="rollo con-margen ajustes">
+        <MiCuenta />
         <section>
           <h2>Cómo se ve</h2>
           <div className="ajuste"><span>Acordes</span><Pestanas nombre="Acordes" valor={notacion} cambiar={setNotacion} opciones={[['ES', 'Do Re Mi'], ['EN', 'C D E']]} /></div>
           <div className="ajuste"><span>Tema</span><Pestanas nombre="Tema" valor={oscuro ? 'o' : 'c'} cambiar={(v) => setOscuro(v === 'o')} opciones={[['c', 'Claro'], ['o', 'Oscuro']]} /></div>
         </section>
-        {servidor && <AjustesIa />}
+        {mandaAqui(sesion) && <Usuarios />}
+        <AjustesIa manda={mandaAqui(sesion)} prueba={sesion.prueba} />
         {servidor && <Repositorio />}
         <section>
           <h2>Copias</h2>
@@ -84,25 +91,58 @@ export function Ajustes() {
   );
 }
 
-function AjustesIa() {
+function AjustesIa({ manda, prueba }: { manda: boolean; prueba: boolean }) {
   const [ia, setIa] = useState<Ia | null>(null);
-  const [modelos, setModelos] = useState<{ id: string; name?: string; display_name?: string }[]>([]);
+  const [modelos, setModelos] = useState<{ id: string; name: string; structured: boolean; efforts: string[] }[]>([]);
+  const [clave, setClave] = useState('');
+  const [estado, setEstado] = useState<{ bien: boolean; texto: string } | null>(null);
+  const llega = (r: Ia) => {
+    setIa(r);
+    almacen.ia = r.enabled;
+  };
+  /** Pedir los modelos no gasta nada, y dice si la clave vale. */
+  const comprobar = (deVerdad: boolean) => pedir<{ models: typeof modelos }>(`/api/ai/models${deVerdad ? '?force=1' : ''}`).then((m) => {
+    setModelos(m.models.filter((x) => x.structured));
+    if (deVerdad) setEstado({ bien: true, texto: 'Funciona.' });
+  }, (e: Error) => setEstado({ bien: false, texto: e.message }));
   useEffect(() => {
     pedir<Ia>('/api/ai/status').then((r) => {
-      setIa(r);
-      if (r.enabled) pedir<{ models: typeof modelos }>('/api/ai/models').then((m) => setModelos(m.models), () => {});
+      llega(r);
+      if (r.enabled && !prueba) void comprobar(false);
     }, () => {});
   }, []);
-  const pon = (x: Partial<Pick<Ia, 'model' | 'effort' | 'auto'>>) => pedir<Ia>('/api/ai/settings', x).then(setIa, avisarFallo);
+  const pon = (x: Partial<Pick<Ia, 'model' | 'effort' | 'auto'>> & { key?: string }) => {
+    if (prueba) return Promise.resolve(avisar('En la prueba esto se ve, pero no se guarda.'));
+    return pedir<Ia>('/api/ai/settings', x).then((r) => {
+      llega(r);
+      if (x.key === undefined) return;
+      setClave('');
+      setEstado(null);
+      setModelos([]);
+      if (r.enabled) return comprobar(true);
+    }, avisarFallo);
+  };
   if (!ia) return null;
+  const esfuerzos = modelos.find((m) => m.id === ia.model)?.efforts;
   return (
     <section>
       <h2>Inteligencia artificial</h2>
-      {!ia.enabled ? <p>{ia.missing === 'key' ? 'Falta la clave de Claude en el servidor (ANTHROPIC_API_KEY). Con ella se leen fotos y PDF y se corrigen los acordes.' : 'Falta un paquete en el servidor: hay que rehacer la imagen del contenedor.'}</p> : (
+      <p>Lee canciones de una foto o de un PDF, y repasa acordes, estribillos y erratas. Siempre te enseña los cambios antes. Cada uso se paga en la cuenta de Claude de la clave.</p>
+      {ia.missing === 'package' && <p className="aviso-malo">La clave está, pero al servidor le falta un paquete: hay que rehacer la imagen del contenedor.</p>}
+      {manda && (
+        <form className="ajuste" onSubmit={(e) => { e.preventDefault(); void pon({ key: clave.trim() }); }}>
+          <label htmlFor="clave-ia">Clave de Claude<small className="debajo">{ia.key?.end ? `Puesta${ia.key.where === 'server' ? ' en el servidor' : ''}, acaba en ${ia.key.end}` : <>Se saca de la <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">consola de Claude</a>. Ponle allí un tope de gasto al mes.</>}</small></label>
+          <span className="botones"><input id="clave-ia" type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} placeholder={ia.key?.end ? 'Cambiarla' : 'sk-ant-…'} />
+            {clave.trim() ? <button type="submit" className="principal">Guardar</button> : ia.key?.where === 'settings' ? <button type="button" onClick={() => void pon({ key: '' })}>Quitar</button> : null}</span>
+        </form>
+      )}
+      {!manda && !ia.enabled && <p>Todavía no está puesta. La pone quien administra.</p>}
+      {(ia.enabled || prueba) && (
         <>
-          <label className="ajuste"><span>Modelo</span><select value={ia.model} onChange={(e) => pon({ model: e.target.value })}>{!modelos.some((m) => m.id === ia.model) && <option value={ia.model}>{ia.model}</option>}{modelos.map((m) => <option key={m.id} value={m.id}>{m.display_name ?? m.name ?? m.id}</option>)}</select></label>
-          <label className="ajuste"><span>Cuánto se lo piensa</span><select value={ia.effort} onChange={(e) => pon({ effort: e.target.value })}>{ia.efforts.map((x) => <option key={x} value={x}>{ESFUERZO[x] ?? x}</option>)}</select></label>
-          <label className="ajuste"><span>Corregir sola lo que pegues en Añadir</span><input type="checkbox" checked={ia.auto} onChange={(e) => pon({ auto: e.target.checked })} /></label>
+          <div className="ajuste"><label htmlFor="modelo-ia">Modelo</label><select id="modelo-ia" value={ia.model} onChange={(e) => void pon({ model: e.target.value })}>{!modelos.some((m) => m.id === ia.model) && <option value={ia.model}>{ia.model}</option>}{modelos.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+          <div className="ajuste"><label htmlFor="esfuerzo-ia">Cuánto se lo piensa<small className="debajo">Más a fondo acierta más, tarda más y cuesta más.</small></label><select id="esfuerzo-ia" value={ia.effort} onChange={(e) => void pon({ effort: e.target.value })}>{ia.efforts.filter((x) => !esfuerzos?.length || esfuerzos.includes(x) || x === ia.effort).map((x) => <option key={x} value={x}>{ESFUERZO[x] ?? x}</option>)}</select></div>
+          <label className="ajuste"><span>Corregir sola lo que pegues en Añadir</span><input type="checkbox" checked={ia.auto} onChange={(e) => void pon({ auto: e.target.checked })} /></label>
+          {!prueba && <div className="ajuste"><span role="status">{estado ? <span className={estado.bien ? 'dice-bien' : 'dice-mal'}>{estado.texto}</span> : 'Comprobar que la clave funciona, sin gastar'}</span><button type="button" onClick={() => { setEstado(null); void comprobar(true); }}>Comprobar</button></div>}
         </>
       )}
     </section>

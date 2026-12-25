@@ -124,6 +124,46 @@ def test_retry_without_extras_on_400():
     assert "effort" not in c.calls[1]["output_config"] and "fallbacks" not in c.calls[1]
 
 
+def test_schema_failure_retries_once():
+    c = FakeClient(stop_reason="schema_enforcement_failed")
+    try:
+        ai_review.correct("t", "[G]x", client=c)
+        raise AssertionError("debería fallar")
+    except ai_review.ReviewError as e:
+        assert "otra vez" in str(e)
+    assert len(c.calls) == 2
+
+
+def test_errors_say_what_to_do():
+    for code, word in ((401, "clave"), (402, "saldo"), (404, "modelo"), (429, "minuto"), (529, "minuto")):
+        err = Exception("x")
+        err.status_code = code
+        assert word in ai_review.why_failed(err), code
+
+
+def test_key_from_settings():
+    old = dict(os.environ)
+    try:
+        os.environ["ANTHROPIC_API_KEY"] = "sk-del-servidor-0001"
+        assert ai_review.key_hint() == {"where": "server", "end": "0001"}
+        clave = "sk-ant-" + "a" * 30 + "WXYZ"
+        ai_review.save_settings({"key": clave})
+        assert ai_review.api_key() == clave and clave not in json.dumps(ai_review.status())
+        assert ai_review.key_hint() == {"where": "settings", "end": "WXYZ"}
+        assert ai_review.SETTINGS_PATH.stat().st_mode & 0o077 == 0
+        try:
+            ai_review.save_settings({"key": "mi contraseña"})
+            raise AssertionError("debería fallar")
+        except ValueError:
+            pass
+        ai_review.save_settings({"key": ""})
+        assert ai_review.api_key() == "sk-del-servidor-0001"
+    finally:
+        os.environ.clear()
+        os.environ.update(old)
+        ai_review.SETTINGS_PATH.unlink(missing_ok=True)
+
+
 def test_settings_roundtrip_and_priority():
     old = dict(os.environ)
     try:

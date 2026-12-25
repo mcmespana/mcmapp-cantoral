@@ -4,6 +4,7 @@ import { almacen, recordar, useAlmacen } from './almacen';
 import { mesa } from './estado';
 import { cargarFuentes } from './fuentes';
 import { abrirCancion, avisar, avisarFallo, callar, deshacer, enlace, ir, ponerAjuste, rehacer, seguirEnCola, useAjuste, useAncho, useDicho, useRuta } from './navegar';
+import { mirarSesion, useSesion } from './sesion';
 import { Catalogo } from './ui/Catalogo';
 import { type Accion, Paleta } from './ui/Paleta';
 import { Menu, Opcion } from './ui/piezas';
@@ -16,6 +17,8 @@ const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: 
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
 const Ajustes = lazy(() => import('./ui/Ajustes').then((m) => ({ default: m.Ajustes })));
+
+const Portada = lazy(() => import('./ui/Portada').then((m) => ({ default: m.Portada })));
 
 const SITIOS = [
   ['canciones', 'Canciones', Library], ['traer', 'Añadir', Plus], ['navidad', 'Navidad', CalendarHeart],
@@ -34,6 +37,7 @@ almacen.alMover = (mueve) => {
 
 export function App() {
   const a = useAlmacen();
+  const sesion = useSesion();
   const { sitio, resto } = useRuta();
   const dicho = useDicho();
   const movil = useAncho() < 760;
@@ -52,7 +56,12 @@ export function App() {
       setTimeout(() => void cargarFuentes(), 400);
     }, (e: Error) => setFallo(e.message));
   };
-  useEffect(abrir, []);
+  const mirar = () => {
+    setFallo('');
+    mirarSesion().catch((e: Error) => setFallo(e.message));
+  };
+  useEffect(mirar, []);
+  useEffect(() => { if (sesion.estado === 'dentro') abrir(); }, [sesion.estado]);
   useEffect(() => {
     if (a.modo !== 'servidor' || !a.cargado) return;
     // Lo último de GitHub, por si alguien ha publicado desde otro sitio.
@@ -119,7 +128,9 @@ export function App() {
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion]);
 
-  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={abrir}>Probar otra vez</button></main>;
+  // Lo que hubiera a medias sigue guardado en este navegador, y al volver a entrar está igual.
+  if (sesion.estado === 'fuera') return <Suspense fallback={null}><Portada sesion={sesion} /></Suspense>;
+  if (fallo) return <main className="cargando"><p>{fallo}</p><button type="button" onClick={sesion.estado === 'dentro' ? abrir : mirar}>Probar otra vez</button></main>;
   if (!a.cargado) return <main className="cargando"><p>Abriendo el cantoral…</p></main>;
 
   const activo = DE[sitio] ?? sitio;

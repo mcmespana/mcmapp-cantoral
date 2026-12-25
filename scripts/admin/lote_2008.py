@@ -21,6 +21,7 @@ categoría (↪) solo si se piden por número o página.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -44,6 +45,7 @@ def main(argv=None) -> int:
 
     server._load_env_once()          # ANTHROPIC_API_KEY del .env de la raíz
     server._ADMIN_USERS = {}         # en local, sin la contraseña del admin
+    server.acceso.ARCHIVO = Path(os.devnull + ".no")  # ni los usuarios de Ajustes
     client = server.app.test_client()
     index = client.get("/api/villancicos/pdf/index").get_json()
     if not index.get("available"):

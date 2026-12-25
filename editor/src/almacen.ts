@@ -52,6 +52,7 @@ export async function pedir<T>(ruta: string, cuerpo?: unknown, metodo?: string):
     throw new ErrorServidor('No llego al servidor. Mira la conexión y prueba otra vez.', 0, {});
   }
   const j = await r.json().catch(() => null);
+  if (r.status === 401 && j?.entrar) window.dispatchEvent(new Event('sin-sesion'));
   if (!r.ok || !j) throw new ErrorServidor((j?.error as string) || `El servidor ha fallado (${r.status}).`, r.status, j ?? {});
   return j as T;
 }
