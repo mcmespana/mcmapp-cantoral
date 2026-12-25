@@ -7,11 +7,11 @@ import { aplicar } from './util';
 
 const e = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 
-/** «lam C/1»: el menor en minúscula, como lo escribe el coro. */
+/** «lam C/1»: el menor en minúscula y el mayor «Sol», como lo escribe el coro. */
 export function tonoEnPapel(tono: string, capo: number): string {
-  const t = mostrar(tono, 'ES');
-  const menor = /^[A-G][#b]?m(?!aj)/.test(tono);
-  return [menor ? t.charAt(0).toLowerCase() + t.slice(1) : t, capo > 0 ? `C/${capo}` : ''].filter(Boolean).join(' ');
+  // En el papel el mayor va «Sol», no «SOL» como en pantalla.
+  const t = mostrar(tono, 'ES').replace(/^[A-Z]+/, (n) => n[0] + n.slice(1).toLowerCase());
+  return [t, capo > 0 ? `C/${capo}` : ''].filter(Boolean).join(' ');
 }
 export const tonoDeTema = (b: Buscador, i: Tema) => {
   const f = b.fila(i);

@@ -19,7 +19,7 @@ describe('acordes escritos deprisa', () => {
   it('escrito con corchetes va y vuelve igual', () => {
     const l = ['{soc}', '[G]Ven [Am7/G]a [*palmas]can[raro]tar [Do]ya', '{eoc}'];
     for (const n of ['ES', 'EN'] as const) expect(deEscrito(aEscrito(l, n), l, n)).toBe(l.join('\n'));
-    expect(aEscrito(['[G]Ven [Em]a'], 'ES')).toBe('[Sol]Ven [Mim]a');
+    expect(aEscrito(['[G]Ven [Em]a'], 'ES')).toBe('[SOL]Ven [mim]a');
     expect(deEscrito('[sol]Ven [em]a [Re7]ti', ['[G]Ven'], 'ES')).toBe('[G]Ven [Em]a [D7]ti');
   });
 });
