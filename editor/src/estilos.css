@@ -437,7 +437,7 @@ summary::before { content: ''; width: 15px; height: 15px; flex: none; background
 /* Hoja */
 .hoja { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--hundido); }
 .barra-panel { display: flex; gap: 6px; padding: 8px; flex-wrap: wrap; }
-.hoja { container: hoja / inline-size; } @container hoja (max-width: 450px) { .barra-panel { flex-wrap: nowrap; } .barra-panel > select { flex: 1 1 0; } .barra-panel > button { width: 40px; padding: 0; justify-content: center; flex: none; } .barra-panel > button span { display: none; } }
+.hoja { container: hoja / inline-size; } @container hoja (max-width: 545px) { .barra-panel { flex-wrap: nowrap; } .barra-panel > select { flex: 1 1 0; } .barra-panel > button { width: 40px; padding: 0; justify-content: center; flex: none; } .barra-panel > button span { display: none; } }
 .barra-panel select { background-color: var(--carta); min-width: 0; }
 .hueco { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 20px; }
 .aparato { position: relative; margin: 0 auto; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--raya), var(--sombra); background: var(--fondo); }
@@ -582,6 +582,8 @@ summary::before { content: ''; width: 15px; height: 15px; flex: none; background
   .escucha > header { padding-block: 0; }
 }
 @media (min-width: 1400px) and (max-width: 1559px) { .cabecera button.con-texto[aria-haspopup] span { display: none; } }
+/* En un portátil, los botones de arriba solo con su dibujo: así las vistas caben ahí y no le quitan una línea a la letra */
+@media (min-width: 1240px) and (max-width: 1399px) { .cabecera :is(.con-texto, .estado) span { display: none; } .cabecera.tinte .titulo { min-width: 160px; } }
 @media (min-width: 760px) and (max-width: 1099px) {
   .escucha-dentro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .escucha-dentro > :is(.video, audio) { grid-column: 1; grid-row: 1 / span 5; } .escucha-dentro > :not(.video, audio) { grid-column: 2; }
 }
@@ -636,6 +638,7 @@ button, .boton { border-radius: 22px; padding-inline: 15px; } select, input, tex
 .mandos { border: 0; margin: 0 20px 20px; padding: 10px; border-radius: 24px; background: var(--carta); box-shadow: 0 0 0 1px var(--raya), var(--sombra-suave); }
 .paleta { gap: 7px; padding: 2px; } .paleta button { min-width: 60px; min-height: 50px; font-size: 17px; font-weight: 600; color: var(--texto); } .paleta button[aria-pressed='true'] { box-shadow: none; }
 @media (min-width: 760px) { .paleta { flex-wrap: wrap; max-height: 172px; overflow: hidden auto; } }
+@media (min-width: 760px) and (max-height: 820px) and (pointer: fine) { .mandos { padding: 7px 8px; gap: 3px; margin-bottom: 14px; } .mandos .icono { height: 36px; min-height: 0; } .paleta { gap: 5px; max-height: 132px; } .paleta button { min-width: 52px; min-height: 40px; font-size: 16px; } }
 .junta .verso { font-size: 19px; padding-bottom: 1px; } .junta .arriba { height: 25px; padding-bottom: 0; } .junta .pastilla { font-size: 15px; line-height: 21px; }
 .ficha, .escucha { border: 0; margin: 0 20px 20px 0; border-radius: 24px; background: var(--hundido); } .ficha :is(input, textarea, select), .escucha :is(.repetir:not(.puesto), .mas-fuentes button, .vistas) { background-color: var(--carta); }
 .texto { padding: 0 8px; }
@@ -714,6 +717,7 @@ button, .boton { border-radius: 22px; padding-inline: 15px; } select, input, tex
 .ajustes { padding: 14px 20px 60px 26px; max-width: none; } .ajustes > section { max-width: 760px; } .ajustes > section + section { margin-top: 34px; } .ajustes h2 { margin: 4px 0 8px; } .ajustes > section > h2, .ajustes .titulo-con h2 { font: 700 24px/1.2 var(--titulo); } .ajustes .campos-dialogo { margin-top: 14px; max-width: 520px; gap: 16px; }
 .campos-dialogo .botones { justify-content: flex-start; } .ajuste { min-height: 60px; padding-block: 8px; } .ajuste > .vistas { max-width: none; }
 
+@media (min-width: 1100px) and (max-width: 1239px) { .carril { gap: 2px; padding-inline: 14px; } .carril > :is(a, button):not(.icono, .marca-casa) { padding: 0 10px; gap: 6px; } .carril > .marca-casa { margin-right: 4px; } .carril > .icono { width: 40px; } .carril .guardado { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 1099px) { .barra .buscar { flex-basis: 150px; } .barra.tinte > button:not(.principal, [aria-haspopup]) > span { display: none; } }
 
 /* El correo del cantoral */

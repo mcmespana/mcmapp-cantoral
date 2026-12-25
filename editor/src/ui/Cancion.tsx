@@ -109,7 +109,7 @@ export function Cancion({ path }: { path: string }) {
   const graves = avisos.filter((a) => a.grave).length;
   const tono = dato(texto, 'key');
   const flota = ancho < 1200;
-  const ancha = ancho >= 1400;
+  const ancha = ancho >= 1240;
   const cabeCola = ancho >= 1700 && cola.length > 1;
   const alternar = (v: Vista) => setVistas(caben === 1 ? [...vistas.filter((y) => y !== v), v] : visibles.includes(v) ? (visibles.length > 1 ? visibles.filter((y) => y !== v) : vistas) : [...visibles, v]);
   const transportar = async (n: number) => {
