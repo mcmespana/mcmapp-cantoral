@@ -30,6 +30,7 @@ function Todos() {
   const { cat } = useAlmacen();
   const evs = useMemo(() => eventos(cat.archivos), [cat]);
   const eds = useMemo(() => ediciones(cat.archivos), [cat]);
+  const b = useMemo(() => new Buscador(cat), [cat]);
   const [dialogo, setDialogo] = useState<{ de?: string; edicion?: string } | null>(null);
   const sueltos = eds.filter((e) => !e.eventId);
   const ultima = (id: string) => Math.max(0, ...eds.filter((e) => e.eventId === id).map((e) => e.year ?? 0));
@@ -57,7 +58,7 @@ function Todos() {
                 {e ? (
                   <>
                     <a className="edicion" href={enlace('eventos', rutaEdicion(id, e.year))}><strong>{e.year}</strong><span>{[dia(datos?.date), datos?.place].filter(Boolean).join(', ') || cuantas(e.packs.length, 'repertorio', 'repertorios')}</span></a>
-                    {e.packs.length > 0 ? <div className="pildoras">{e.packs.map((p) => <a key={p.slug} className="pildora" href={enlace('repertorio', p.slug)}>{p.title}</a>)}</div> : <p className="nota">Sin repertorios todavía.</p>}
+                    {e.packs.length > 0 ? <div className="pildoras">{e.packs.map((p) => <a key={p.slug} className="pildora" href={enlace('repertorio', p.slug)}><span>{p.title}</span><small>{cuantas(nCanciones(p))}{nCanciones(p) > 0 && `, ${reloj(tiempos(b, p).total)}`}</small></a>)}</div> : <p className="nota">Sin repertorios todavía.</p>}
                   </>
                 ) : <p className="nota">Todavía no tiene ninguna edición.</p>}
                 <footer>
@@ -247,7 +248,7 @@ function Repertorios({ ed, eds, nav, playlist }: { ed: Edicion; eds: Edicion[]; 
                 <span className="tit">{p.title}<small>{cuantas(nCanciones(p))}{esEnsayo(p) && ', ensayo'}{!ed.eventId && p.event && `, ${p.event}`}{p.date && `, ${dia(p.date)}`}{p.start && ` a las ${p.start}`}{sin > 0 && `, ${sin} sin encontrar`}</small></span>
                 {canta.length > 1 && <span className="de-que-va">Empieza con {canta[0]} y acaba con {canta.at(-1)}</span>}
                 <span className="barra-tiempo" title={`Objetivo: ${p.targetMinutes} min`}><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
-                <span className="tiempo">{t.aprox && 'unos '}{reloj(t.total)}</span>
+                <span className="tiempo">{t.aprox && 'sobre '}{reloj(t.total)}</span>
               </a>
             </li>
           );

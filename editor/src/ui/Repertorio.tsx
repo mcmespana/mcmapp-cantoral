@@ -152,8 +152,8 @@ export function Repertorio({ slug }: { slug: string }) {
           <button type="button" className="sitio" onClick={() => setDatos(true)}>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}<Settings2 size={14} /></button>
         </div>
         <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
-          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Unos '}{reloj(t.total)}</strong>
-          <span>{t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
+          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Sobre '}{reloj(t.total)}</strong>
+          <span>{Math.abs(t.total - obj) < 60 ? 'justo lo previsto' : t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
           <span className="barra-tiempo"><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
         </div>
         <Menu boton={<><Printer size={18} /><span>Sacar</span></>} clase="con-texto" etiqueta="Imprimir o compartir" ancho={300}>
