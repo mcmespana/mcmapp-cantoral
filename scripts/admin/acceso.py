@@ -83,6 +83,11 @@ SIN_SESION = {"/api/acceso", "/api/acceso/entrar", "/api/acceso/salir", "/api/ac
               "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta",
               "/api/editor/puente", "/api/editor/puente/paso"}  # el puente mira él quién llama
 
+def _inicio() -> str:
+    """Dónde está el editor: en Vercel es la web entera; en el NAS, `/` sigue siendo el gestor viejo."""
+    return "/" if os.environ.get("VERCEL") else "/nuevo/"
+
+
 # Una huella cualquiera, para que un usuario que no existe tarde lo mismo.
 _HUELLA_FALSA = generate_password_hash(secrets.token_hex(16))
 
@@ -256,11 +261,13 @@ def _usuario_de(nombre: str) -> str:
 def _google() -> Optional[dict]:
     """Lo puesto en Ajustes o, si no, GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET."""
     c = _leer().get("google") or {}
+    # La dirección por la que se ha entrado: Google solo vuelve a las que tiene apuntadas.
+    aqui = f"{'https' if _https() else 'http'}://{request.host}"
     if c.get("id") and c.get("secreto") and c.get("url"):
-        return c
+        # En Vercel hay varias direcciones, y la cookie de la ida solo vale en la suya.
+        return {**c, "url": aqui} if os.environ.get("VERCEL") else c
     gid, secreto = ((os.environ.get(k) or "").strip() for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
-    # La dirección es la de esta petición: Google solo vuelve a las que tiene apuntadas.
-    return {"id": gid, "secreto": secreto, "url": f"{'https' if _https() else 'http'}://{request.host}"} if gid and secreto else None
+    return {"id": gid, "secreto": secreto, "url": aqui} if gid and secreto else None
 
 
 def _pide_google(datos: Dict[str, str]) -> dict:
@@ -311,7 +318,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
             return None
         if ruta.startswith("/api/"):
             return jsonify({"error": "Tienes que entrar.", "entrar": True}), 401
-        return redirect("/nuevo/?ir=/" if ruta == "/" else "/nuevo/")
+        return redirect(_inicio() + ("?ir=/" if ruta == "/" else ""))
 
     def admin() -> None:
         if not abierto() and not (g.yo and g.yo["rol"] == "admin"):
@@ -461,7 +468,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         verificador = secrets.token_urlsafe(48)
         e = {"estado": secrets.token_urlsafe(16), "nonce": secrets.token_urlsafe(16), "ver": verificador,
              "c": request.args.get("c") or "", "mio": _texto(request.args, "nombre", 60),
-             "enlaza": g.yo["id"] if request.args.get("enlaza") and g.yo else "", "ir": "/" if request.args.get("ir") == "/" else "/nuevo/"}
+             "enlaza": g.yo["id"] if request.args.get("enlaza") and g.yo else "", "ir": "/" if request.args.get("ir") == "/" else _inicio()}
         reto = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
         r = redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
             "client_id": c["id"], "redirect_uri": c["url"] + "/api/acceso/google/vuelta", "response_type": "code",
@@ -475,7 +482,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         c, e = _google(), _abre("google", request.cookies.get(COOKIE_GOOGLE), 600)
 
         def fuera(por: str):
-            r = redirect(f"/nuevo/?fallo={por}")
+            r = redirect(f"{_inicio()}?fallo={por}")
             r.delete_cookie(COOKIE_GOOGLE, path="/")
             return r
 
@@ -500,7 +507,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
                 return fuera("otra-cuenta")
             with _cambiar() as d:
                 d["usuarios"][g.yo["id"]]["correo"] = correo
-            r = redirect("/nuevo/?hecho=google")
+            r = redirect(f"{_inicio()}?hecho=google")
             r.delete_cookie(COOKIE_GOOGLE, path="/")
             return r
         if not uid and g.yo and g.yo["comun"]:

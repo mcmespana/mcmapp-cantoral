@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-EDITOR = os.environ.get("EDITOR_URL", "https://cantoral-editor.vercel.app").rstrip("/")
+EDITOR = os.environ.get("EDITOR_URL", "https://cantoraladmin.movimientoconsolacion.com").rstrip("/")
 PATRONES = ("songs/*/*.cho", "songs/indice.json", "songs/tags.json", "packs/*.json", "scripts/admin/import-ignored.json")
 VUELTAS = 4
 
