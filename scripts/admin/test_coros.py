@@ -190,6 +190,27 @@ def test_las_canciones_renumeradas_vuelven_a_su_sitio(k, fb, vieja):
     assert fb.pedidas == [("GET", "choirs"), ("GET", "playlistShares")]
 
 
+def test_lo_que_llega_tarde_de_un_movil_sin_cobertura(web, k, fb, vieja):
+    """Se queda en la cola de Firebase, y mientras el mismo móvil guarda aquí algo más nuevo."""
+    k.barrido()
+    nueva = {"lista": lista("02.nueva.cho", cuando=AHORA + 5000), "coro": CORO}
+    assert web.put("/api/listas/1234", json=nueva).status_code == 200
+    vieja.sube("1234", lista("01.tarde.cho", cuando=AHORA + 1000, name="Tarde"), CORO)
+    assert canciones(k.lista("1234")) == ["02.nueva.cho"]
+    assert k.uno(CORO)["playlists"]["1234"]["name"] == "Misa"
+    k.barrido()
+    assert canciones(fb.lee("playlistShares/1234")) == ["02.nueva.cho"]
+    iguales(fb)
+    # Lo de otro móvil entra siempre, aunque tenga el reloj atrasado.
+    vieja.sube("1234", lista("03.otro.cho", cuando=AHORA + 1000, ownerDeviceId="otro"), CORO)
+    assert canciones(k.lista("1234")) == ["03.otro.cho"]
+
+
+def test_un_codigo_sin_estrenar(web, vieja):
+    r = web.get("/api/listas/nuevo").json
+    assert cr.CODIGO_RX.match(r["codigo"]) and r["codigo"] != "1234"
+
+
 def test_no_se_pide_de_mas_si_no_ha_cambiado_nada(k, fb, vieja):
     k.barrido()
     k.todos()
@@ -341,7 +362,7 @@ def test_mover_de_codigo(web, fb, vieja):
     r = web.post("/api/listas/1234/mover", json={"a": "8888"})
     assert r.status_code == 200 and canciones(r.json["lista"]) == ["01.a.cho"]
     assert fb.lee("playlistShares/1234") is None and canciones(fb.lee("playlistShares/8888")) == ["01.a.cho"]
-    assert web.post("/api/listas/1234/mover", json={"a": "9999"}).status_code == 404
+    assert web.post("/api/listas/1234/mover", json={"a": "9999"}).status_code == 410
 
 
 def test_crear_un_coro(web, fb, vieja):

@@ -27,6 +27,7 @@ Para las apps, sin contraseña, con la misma confianza que las reglas de Firebas
   PUT    /api/coros/<id>                    {name, createdAt, createdBy}: crearlo
   PUT    /api/coros/<id>/listas/<código>    {entrada, apunte?: {clave, at, songs}}
   DELETE /api/coros/<id>/listas/<código>    fuera del coro; la playlist sigue
+  GET    /api/listas/nuevo                  {codigo}: uno libre
   GET    /api/listas/<código>               {lista, copia}
   PUT    /api/listas/<código>               {lista, coro?, apunte?}: con `coro`, también en su
                                             lista. Una llamada y no tres: en Vercel cada una cuenta
@@ -34,8 +35,9 @@ Para las apps, sin contraseña, con la misma confianza que las reglas de Firebas
   POST   /api/listas/<código>/mover         {a}
   GET    /api/coros/barrido                 repasa todo; lo llama Vercel una vez al día
 
-Los datos tienen la forma que tienen en Firebase. `copia` dice si sigue habiendo copia
-allí: cuando se apague (COROS_COPIA=no), las apps dejan de usarla de respaldo.
+Las apps solo se fían de un no (400, 409, 410 o 413) si trae su `error`; con cualquier otra
+cosa van a Firebase. Los datos tienen la forma que tienen allí. `copia` dice si sigue
+habiendo copia: cuando se apague (COROS_COPIA=no), las apps dejan de usarla de respaldo.
 
 Las del editor, en `/api/editor/coros`, están en `coros_editor.py`.
 """
@@ -147,6 +149,13 @@ def _cuando(datos: Optional[dict], si_no: float) -> float:
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return v
     return si_no
+
+
+def _llega_tarde(suyo: Optional[dict], nuestro: Optional[dict]) -> bool:
+    """Un móvil sin cobertura deja en cola lo que escribe en Firebase, y puede llegar
+    allí después de haber guardado aquí algo más nuevo. Del mismo aparato, el reloj vale."""
+    aparato = (suyo or {}).get("ownerDeviceId")
+    return bool(aparato and aparato == (nuestro or {}).get("ownerDeviceId") and _cuando(suyo, 0) < _cuando(nuestro, 0))
 
 
 def trocea(coro: str, nodo) -> Dict[str, dict]:
@@ -283,7 +292,7 @@ class Docs:
                     continue
                 if hay == f.huella or hay in f.subidas:
                     pass  # es lo nuestro: faltaba apuntarlo
-                elif not f.pendiente or (hay and _cuando(suyo, 0) > _cuando(f.datos, f.cambiado.timestamp() * 1000)):
+                elif not (f.pendiente or _llega_tarde(suyo, f.datos)) or (hay and _cuando(suyo, 0) > _cuando(f.datos, f.cambiado.timestamp() * 1000)):
                     self._version(c, ruta, suyo, "firebase", una_linea((suyo or {}).get("by"), 60),
                                   str((suyo or {}).get("ownerDeviceId") or "")[:80])
                     filas[ruta] = self._guarda(c, ruta, f, suyo, en_firebase=hay, nuestra=False)
@@ -568,7 +577,7 @@ class Coros:
 
     def _cabe(self, k: Cambio) -> None:
         if k.c.execute("select count(*) from coros_docs where huella <> ''").fetchone()[0] > MAX_VIVOS:
-            abort(429, "Hay demasiadas playlists guardadas.")
+            abort(409, "Hay demasiadas playlists guardadas.")
 
     def guardar_lista(self, codigo: str, lista: dict, origen: str = "app", quien: str = "",
                       en_coro: str = "", apunte: Optional[Tuple[str, dict]] = None) -> dict:
@@ -593,7 +602,7 @@ class Coros:
         def hacer(k: Cambio) -> dict:
             d = k.hay(ruta_lista(codigo))
             if d is None:
-                abort(404, "La playlist original ya no existe")
+                abort(410, "La playlist original ya no existe")
             if k.hay(ruta_lista(a)) is not None:
                 abort(409, "El nuevo código ya está en uso")
             d = {**d, "updatedAt": ahora_ms(), "expiresAt": ahora_ms() + SEIS_MESES}
@@ -763,6 +772,10 @@ def register(app: Flask, srv) -> Optional[Coros]:
     def desapuntar_lista(coro: str, codigo: str):
         coros.desapuntar(el_coro(coro), el_codigo(codigo))
         return bien()
+
+    @app.route("/api/listas/nuevo")
+    def codigo_nuevo():
+        return bien(codigo=coros.codigo_libre())
 
     @app.route("/api/listas/<codigo>")
     def ver_lista(codigo: str):
