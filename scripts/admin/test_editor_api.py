@@ -189,6 +189,10 @@ def test_un_colaborador_propone_y_no_publica():
         assert c.get("/api/editor/estado").status_code == 200
         assert publica(c, (A, CHO, CHO + "x\n")).status_code == 403
         assert c.post("/api/song/ai-correct", json={}).status_code == 403
+        # Los coros los mira, pero no los toca (aquí no hay base de datos, y por eso 404).
+        assert c.get("/api/editor/coros").status_code == 404 and c.get("/api/editor/coros/papelera").status_code == 404
+        for m in (c.post, c.put, c.delete):
+            assert m("/api/editor/coros/uno-dos", json={}).status_code == 403
         cambio = {"path": A, "de": A, "antes": CHO, "despues": CHO + "mejor\n"}
         assert c.post("/api/editor/propuestas", json={"cambios": [{**cambio, "path": ".env"}]}).status_code == 400
         uno = c.post("/api/editor/propuestas", json={"mensaje": "Un acorde", "cambios": [cambio]}).json["propuesta"]["id"]

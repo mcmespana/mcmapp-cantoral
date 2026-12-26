@@ -179,6 +179,14 @@ class Docs:
         return {f[0]: Fila(*f) for f in c.execute(
             f"select ruta, datos, huella, en_firebase, subidas, rev, cambiado from coros_docs where {donde}", con)}
 
+    def filas(self, a: Ambito) -> Dict[str, Fila]:
+        with base.tx() as c:
+            return self._filas(c, a)
+
+    def sin_copiar(self) -> int:
+        with base.tx() as c:
+            return c.execute("select count(*) from coros_docs where huella <> en_firebase").fetchone()[0]
+
     def _guarda(self, c, ruta: str, antes: Fila, datos: Optional[dict], *, en_firebase: Optional[str] = None,
                 nuestra: bool = True, cambia: bool = True) -> Fila:
         from psycopg.types.json import Jsonb
@@ -198,12 +206,12 @@ class Docs:
         from psycopg.types.json import Jsonb
         datos = nube.limpio(datos)
         j = None if datos is None else Jsonb(datos)
-        if origen == "app" and aparato and datos is not None:
-            # Las apps guardan solas a cada retoque: seguidos, son el mismo cambio.
+        if origen != "firebase" and aparato and datos is not None and not nota:
+            # Se guarda solo a cada retoque: los seguidos son el mismo cambio.
             if c.execute(
                     "update coros_versiones set datos = %s, cuando = now(), quien = %s where id = (select id from coros_versiones "
-                    "where ruta = %s order by id desc limit 1) and origen = 'app' and aparato = %s and datos is not null "
-                    "and cuando > now() - make_interval(secs => %s)", (j, quien, ruta, aparato, SEGUIDO)).rowcount:
+                    "where ruta = %s order by id desc limit 1) and origen = %s and aparato = %s and datos is not null and nota = '' "
+                    "and cuando > now() - make_interval(secs => %s)", (j, quien, ruta, origen, aparato, SEGUIDO)).rowcount:
                 return
         # Lo que viene de Firebase, con la hora a la que se cambió allí.
         suya = _cuando(datos, 0) / 1000 if origen == "firebase" else 0
@@ -364,8 +372,7 @@ class Docs:
     def _mira(self, a: Ambito) -> Tuple[Dict[str, Fila], Optional[Alli]]:
         """Lo de aquí con lo de allí ya metido. Sin Firebase, lo que haya aquí (y None)."""
         for _ in range(6):
-            with base.tx() as c:
-                filas = self._filas(c, a)
+            filas = self.filas(a)
             if not self._contesta():
                 return filas, None
             try:
@@ -414,8 +421,7 @@ class Docs:
         for a in [*(Ambito(coros=(x,)) for x in coros), *(Ambito(listas=(x,)) for x in listas)][:hasta]:
             if self._contesta():
                 self.al_dia(a, pendientes=False)
-        with base.tx() as c:
-            return c.execute("select count(*) from coros_docs where huella <> en_firebase").fetchone()[0]
+        return self.sin_copiar()
 
     def cambia(self, a: Ambito, hacer: Callable[["Cambio"], object], origen: str, quien: str = "", aparato: str = ""):
         """`hacer` cambia lo que quiera con lo último a la vista; se guarda todo o nada."""
@@ -500,6 +506,14 @@ class Coros:
         self.docs.al_dia(Ambito(listas="*"), pendientes=False)
         return self.docs.pendientes(200)
 
+    @staticmethod
+    def de_quien(codigo: str, tambien_borradas: bool = False) -> Tuple[str, ...]:
+        """Los coros que la tienen en su lista. Uno, casi siempre."""
+        with base.tx() as c:
+            return tuple(x for (x,) in c.execute(
+                "select split_part(ruta, '/', 2) from coros_docs where split_part(ruta, '/', 1) = 'choirs' and split_part(ruta, '/', 3) = 'playlists' "
+                "and split_part(ruta, '/', 4) = %s and (huella <> '' or %s) order by 1", (codigo, tambien_borradas)))
+
     # ── Guardar ──
 
     def _cabe(self, k: Cambio) -> None:
@@ -520,8 +534,7 @@ class Coros:
                     k.pon(ruta_coro(en_coro, "log", apunte[0]), apunte[1])
         self.docs.cambia(Ambito(listas=(codigo,), coros=(en_coro,) if en_coro else ()), hacer, origen,
                          quien or una_linea(lista.get("by"), 60), str(lista.get("ownerDeviceId") or "")[:80])
-        with base.tx() as c:
-            return self.docs._filas(c, Ambito(listas=(codigo,)))[ruta].datos
+        return self.docs.filas(Ambito(listas=(codigo,)))[ruta].datos
 
     def borrar_lista(self, codigo: str, origen: str = "app", quien: str = "") -> None:
         self.docs.cambia(Ambito(listas=(codigo,)), lambda k: k.pon(ruta_lista(codigo), None), origen, quien)
@@ -567,11 +580,12 @@ class Coros:
         self.docs.cambia(Ambito(coros=(coro,)), lambda k: k.pon(ruta_coro(coro, "playlists", codigo), None), origen, quien)
 
     def codigo_libre(self) -> str:
+        # Mejor uno sin estrenar: el historial de un código es de una sola playlist.
         with base.tx() as c:
-            cogidos = {k for (k,) in c.execute("select split_part(ruta, '/', 2) from coros_docs where ruta like 'playlistShares/%' and huella <> ''")}
-        for _ in range(40):
+            cogidos = {k for (k,) in c.execute("select split_part(ruta, '/', 2) from coros_docs where ruta like 'playlistShares/%'")}
+        for n in range(80):
             codigo = f"{random.randrange(10_000):04d}"
-            if codigo not in cogidos and self.lista(codigo) is None:
+            if (codigo not in cogidos or n > 60) and self.lista(codigo) is None:
                 return codigo
         abort(503, "No encuentro un código libre. Prueba otra vez.")
 

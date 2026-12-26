@@ -89,6 +89,10 @@ class Firebase:
         valor = limpio(valor)
         return self._pide(ruta, "DELETE" if valor is None else "PUT", valor, etag)[0] == 200
 
+    def quita(self, ruta: str) -> None:
+        """Fuera, haya lo que haya."""
+        self._pide(ruta, "DELETE")
+
     def junta(self, ruta: str, cambios: Dict[str, object]) -> None:
         """Varias cosas de dentro de `ruta`, de una vez y sin tocar lo demás."""
         self._pide(ruta, "PATCH", {k: limpio(v) for k, v in cambios.items()})
