@@ -1,0 +1,29 @@
+name: ¿Vale la llave de Firebase?
+
+# Con la base abierta, Firebase acepta cualquier FIREBASE_TOKEN, también uno
+# caducado. El día que se pongan las reglas solo valdrá uno de administrador:
+# esto lo comprueba antes, pidiendo algo que solo ve un administrador. Solo lee.
+on:
+  pull_request:
+    paths: ['.github/workflows/llave-firebase.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  llave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Pedir las reglas con la llave
+        env:
+          FIREBASE_URL: ${{ secrets.FIREBASE_URL }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' "${FIREBASE_URL%/}/.settings/rules.json?auth=${FIREBASE_TOKEN}")
+          if [ "$codigo" = 200 ]; then
+            echo "✓ FIREBASE_TOKEN es de administrador: con las reglas puestas se sigue publicando."
+          else
+            echo "::error::FIREBASE_TOKEN no es de administrador ($codigo). Con las reglas puestas no se podría publicar."
+            exit 1
+          fi
