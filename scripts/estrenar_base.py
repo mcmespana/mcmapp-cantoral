@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Llena una base de datos recién hecha con el historial y el cantoral de `main`.
 
-    EDITOR_CLAVE=usuario:contraseña python scripts/estrenar_base.py https://cantoral-editor.vercel.app
+    EDITOR_CLAVE=usuario:contraseña python scripts/estrenar_base.py https://cantoraladmin.movimientoconsolacion.com
 
 Se hace una vez, con un administrador del servidor (CANTORAL_ADMIN_USERS). El
 historial solo entra antes de la primera publicación; repetirlo no estropea

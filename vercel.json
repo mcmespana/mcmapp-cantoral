@@ -11,5 +11,6 @@
       "excludeFiles": "{editor/**,archivo/**,docs/**,deploy/**,lanzadores/**,scripts/admin/static/**,scripts/admin/fixtures_*/**,api/node_modules/**,fuentes/cantoral/*.pdf}"
     }
   },
+  "redirects": [{ "source": "/nuevo(/.*)?", "destination": "/", "permanent": false }],
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
 }

@@ -72,7 +72,7 @@ Si los dos han cambiado la misma canción, gana el editor y lo del repositorio q
 1. En Vercel, proyecto `cantoral-editor`, *Storage*, crear una base Neon y conectarla. Pone `DATABASE_URL`.
 2. En las variables del proyecto, `CANTORAL_ADMIN_USERS` (`puente:<contraseña larga>`, marcada como sensible) y `FIREBASE_URL`. Volver a desplegar.
 3. Llenarla con el cantoral y su historial:
-   `EDITOR_CLAVE=puente:<contraseña> python scripts/estrenar_base.py https://cantoral-editor.vercel.app`
+   `EDITOR_CLAVE=puente:<contraseña> python scripts/estrenar_base.py https://cantoraladmin.movimientoconsolacion.com`
    Necesita los paquetes de `scripts/admin/requirements.txt`.
 4. Entrar con ese usuario y dar de alta a las personas en Ajustes, Quién entra.
 5. Tener esta rama en `main`, para que corra el puente.
