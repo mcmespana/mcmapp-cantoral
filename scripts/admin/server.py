@@ -3958,6 +3958,10 @@ correo.register(app, app.extensions["solo_admin"])
 import grabaciones  # noqa: E402
 grabaciones.register(app, app.extensions["solo_admin"])
 
+# Los coros y sus playlists, para las apps.
+import coros  # noqa: E402
+coros.register(app, sys.modules[__name__])
+
 
 def _prewarm() -> None:
     """Prepara en segundo plano las cachés caras antes del primer request.
