@@ -41,6 +41,7 @@ Las del editor, en `/api/editor/coros`, están en `coros_editor.py`.
 """
 from __future__ import annotations
 
+import json
 import random
 import re
 import time
@@ -462,6 +463,41 @@ class Cambio:
         self.docs._version(self.c, ruta, datos, self.origen, self.quien, self.aparato, nota)
 
 
+# ─────────── Qué canción es ─────────── #
+
+def nombre_sin_numero(archivo: str) -> str:
+    """Espejo de `songSlug` de las apps (`utils/songRef.ts`)."""
+    return re.sub(r"\.cho$", "", re.sub(r"^\s*\d+\s*\.\s*", "", archivo), flags=re.I).strip().lower()
+
+
+class Donde:
+    """Dónde está hoy cada canción publicada."""
+
+    def __init__(self):
+        with base.tx() as c:
+            rutas = [p.split("/", 2) for (p,) in c.execute("select path from archivos where path like 'songs/%/%.cho' and texto is not null")]
+            indice = c.execute("select texto from archivos where path = 'songs/indice.json'").fetchone()
+        claves = {v.get("categoryTitle"): k for k, v in json.loads(indice[0] if indice and indice[0] else "{}").items()}
+        self.archivos = {archivo for _, _, archivo in rutas}
+        self.sitios: Dict[str, List[Tuple[str, str]]] = {}
+        for _, carpeta, archivo in rutas:
+            self.sitios.setdefault(nombre_sin_numero(archivo), []).append((archivo, claves.get(carpeta, "")))
+
+    def cancion(self, x):
+        """La misma, con su nombre de ahora. Si no se sabe cuál es, no se adivina."""
+        if not isinstance(x, dict) or not isinstance(x.get("filename"), str) or x["filename"] in self.archivos:
+            return x
+        en = "category" if "category" in x else "categoryHint"
+        hay = self.sitios.get(nombre_sin_numero(x["filename"]), [])
+        hay = [s for s in hay if s[1] and s[1] == x.get(en)] or hay
+        if len(hay) != 1:
+            return x
+        return {**x, "filename": hay[0][0], **({en: hay[0][1]} if x.get(en) and hay[0][1] else {})}
+
+    def al_dia(self, lista: dict) -> dict:
+        return {**lista, **{k: [self.cancion(x) for x in lista[k]] for k in ("songs", "items") if isinstance(lista.get(k), list)}}
+
+
 # ─────────── Coros y playlists ─────────── #
 
 class Coros:
@@ -503,8 +539,22 @@ class Coros:
     def barrido(self) -> int:
         """Lo repasa todo. La primera vez trae lo que hubiera en Firebase."""
         self.docs.al_dia(Ambito(coros="*"), pendientes=False)
-        self.docs.al_dia(Ambito(listas="*"), pendientes=False)
+        listas = self.docs.al_dia(Ambito(listas="*"), pendientes=False)
+        self.recoloca({r: f.datos for r, f in listas.items() if f.viva})
         return self.docs.pendientes(200)
+
+    def recoloca(self, listas: Dict[str, dict]) -> None:
+        """Pone el nombre de ahora a las canciones que han cambiado de número o de categoría.
+
+        Las apps nuevas ya las encuentran solas; las de antes las dejan fuera de la lista.
+        `updatedAt` no se toca: para quien la tenga abierta, la playlist es la misma.
+        """
+        donde = Donde()
+        for ruta in [r for r, datos in listas.items() if donde.al_dia(datos) != datos]:
+            def hacer(k: Cambio, ruta=ruta):
+                if k.hay(ruta):
+                    k.pon(ruta, donde.al_dia(k.hay(ruta)), "Canciones con su número de ahora")
+            self.docs.cambia(Ambito(listas=(ruta.split("/")[1],)), hacer, "editor")
 
     @staticmethod
     def de_quien(codigo: str, tambien_borradas: bool = False) -> Tuple[str, ...]:

@@ -53,6 +53,7 @@ Con base de datos se puede tener el editor en varias pestañas: cada una guarda 
 | Las secciones: nombre, dibujo y color | `src/secciones.ts` |
 | El color de cada categoría y de cada evento | `src/colores.ts` |
 | Quién más está, juntar lo de dos personas y las propuestas | `src/companeros.ts`, `src/motor/juntar.ts`, `src/propuestas.ts` |
+| Coros y sus playlists | `src/coros.ts` (lo que hay, la playlist abierta y su guardado), `src/motor/listas.ts` (leer y escribir como las apps), `src/ui/Coros.tsx` y `src/ui/Playlist.tsx`; en el servidor, `scripts/admin/coros_editor.py` |
 | El correo del Buzón | `src/ui/Correos.tsx`; en el servidor, `scripts/admin/correo.py` |
 | La portada de entrada: el sonido del xilófono en `sonido.ts` y cómo se mueve en `baile.ts` | `src/ui/portada/` |
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |

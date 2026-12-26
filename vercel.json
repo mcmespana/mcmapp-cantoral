@@ -11,5 +11,6 @@
       "excludeFiles": "{editor/**,archivo/**,docs/**,deploy/**,lanzadores/**,scripts/admin/static/**,scripts/admin/fixtures_*/**,api/node_modules/**,fuentes/cantoral/*.pdf}"
     }
   },
+  "crons": [{ "path": "/api/coros/barrido", "schedule": "30 3 * * *" }],
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }]
 }

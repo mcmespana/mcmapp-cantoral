@@ -166,6 +166,30 @@ def test_lo_que_cambia_una_app_vieja_se_ve_enseguida(k, fb, vieja):
     iguales(fb)
 
 
+def test_las_canciones_renumeradas_vuelven_a_su_sitio(k, fb, vieja):
+    with base.tx() as c:
+        pub = c.execute("insert into publicaciones (mensaje) values ('x') returning id").fetchone()[0]
+        for ruta in ("A. Entrada/02.Alma misionera.cho", "A. Entrada/03.Hallelujah.cho", "D. Aleluya/01.Hallelujah.cho", "B. Salmos/01.Movida.cho"):
+            c.execute("insert into archivos (path, texto, publicacion) values (%s, '{title: x}', %s)", (f"songs/{ruta}", pub))
+        c.execute("insert into archivos (path, texto, publicacion) values ('songs/indice.json', %s, %s)", (
+            '{"entrada": {"categoryTitle": "A. Entrada"}, "salmos": {"categoryTitle": "B. Salmos"}, "aleluya": {"categoryTitle": "D. Aleluya"}}', pub))
+    era = lista("07.Alma misionera.cho", "09.Hallelujah.cho", "no-esta.cho", "02.Alma misionera.cho", items=[
+        {"category": "aleluya", "filename": "05.Hallelujah.cho", "key": "G"}, {"type": "break", "title": "Pausa"},
+        {"category": "entrada", "filename": "08.movida.cho"}])
+    vieja.sube("1234", era, CORO)
+    assert k.barrido() == 0
+    hay = fb.lee("playlistShares/1234")
+    # «Hallelujah» sin categoría puede ser cualquiera de las dos: no se adivina.
+    assert canciones(hay) == ["02.Alma misionera.cho", "09.Hallelujah.cho", "no-esta.cho", "02.Alma misionera.cho"]
+    assert hay["items"] == [{"category": "aleluya", "filename": "01.Hallelujah.cho", "key": "G"}, {"type": "break", "title": "Pausa"},
+                            {"category": "salmos", "filename": "01.Movida.cho"}]
+    assert hay["updatedAt"] == era["updatedAt"]
+    iguales(fb)
+    fb.pedidas.clear()
+    k.barrido()
+    assert fb.pedidas == [("GET", "choirs"), ("GET", "playlistShares")]
+
+
 def test_no_se_pide_de_mas_si_no_ha_cambiado_nada(k, fb, vieja):
     k.barrido()
     k.todos()
