@@ -15,16 +15,21 @@ Es público, como el repositorio, y solo lleva lo publicado: nada a medias.
 Las apps preguntan mucho y Neon tiene unas horas al mes para estar despierta, así
 que casi nunca se llega a ella: contesta la red de Vercel y, si no, su caché, donde
 está el cantoral ya montado y cuál es la última versión. Al publicar se llama a
-`renueva()`.
+`renueva()`, que además borra el índice de la red (`api/purga.js`): por eso puede
+quedarse en ella una hora. Sin ese borrado habría que caducarlo cada pocos segundos,
+y cada vez arranca Python, que es lo que gasta el cupo de CPU de Vercel.
 """
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 import tempfile
 import threading
+import urllib.request
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 
 from flask import Flask, Response, abort, jsonify, request
 
@@ -37,6 +42,10 @@ RUTA = "/api/catalogo"
 FORMATO = 1  # si cambia lo que se monta, súbelo: lo guardado con el de antes no vale
 ULTIMA_DURA = 20 * 60  # segundos; por si alguna vez no se llega a renovar
 MONTADO_DURA = 7 * 24 * 3600
+PURGA_DURA = 24 * 3600  # cada cuánto se comprueba que la red se deja borrar
+# Lo que guarda la red de Vercel el índice, según se deje borrar al publicar o no.
+RED_LARGA = "max-age=3600, stale-if-error=86400"
+RED_CORTA = "max-age=60, stale-while-revalidate=600, stale-if-error=86400"
 
 
 def escribe(archivos: Dict[str, str], donde: Path) -> None:
@@ -97,6 +106,27 @@ def monta(archivos: Dict[str, str], foto: str, cuando: int) -> dict:
     }, "trozos": trozos}
 
 
+def clave_de_purga(url: str) -> str:
+    """La misma cuenta que en `api/purga.js`."""
+    return hmac.new(url.encode("utf-8"), b"purga del catalogo", hashlib.sha256).hexdigest()
+
+
+def borra_de_la_red() -> bool:
+    """Que la red de Vercel olvide el índice. Falso donde no la hay o si no contesta."""
+    sitio = (os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or "").strip()
+    if not sitio or os.environ.get("VERCEL_ENV") != "production" or not base.hay():
+        return False
+    peticion = urllib.request.Request(f"https://{sitio}/api/purga", data=b"", method="POST",
+                                      headers={"X-Purga": clave_de_purga(base.url())})
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(peticion, timeout=5) as r:
+                return r.status == 200
+        except Exception as e:  # noqa: BLE001 — caduca solo, un poco más tarde
+            print(f"   (red de Vercel sin borrar: {type(e).__name__} {getattr(e, 'code', '')})")
+    return False
+
+
 class Cache:
     """La caché de Vercel. Donde no la hay (el NAS, en local) no guarda nada: la
     de memoria que trae su librería no se enteraría de lo que publica otro proceso."""
@@ -128,8 +158,8 @@ class Cache:
 
 
 class Catalogo:
-    def __init__(self, cantoral, cache: Optional[Cache] = None):
-        self.cantoral, self.cache = cantoral, cache or Cache()
+    def __init__(self, cantoral, cache: Optional[Cache] = None, borra: Callable[[], bool] = borra_de_la_red):
+        self.cantoral, self.cache, self._borra = cantoral, cache or Cache(), borra
         self._montado: Optional[dict] = None
         self._hilo = threading.Lock()
 
@@ -144,6 +174,19 @@ class Catalogo:
         if isinstance(antes, str) and antes != foto:
             self.cache.pon("anterior", antes, ULTIMA_DURA)
         self.cache.pon("ultima", foto, ULTIMA_DURA)
+        self._purga()  # después: lo primero que se pida ya tiene que ser lo nuevo
+
+    def _purga(self) -> bool:
+        va = bool(self._borra())
+        self.cache.pon("purga", va, PURGA_DURA)
+        return va
+
+    def en_la_red(self) -> str:
+        """Cuánto guarda la red el índice: mucho solo si al publicar se puede borrar."""
+        va = self.cache.lee("purga")
+        if not isinstance(va, bool):
+            va = self._purga()
+        return RED_LARGA if va else RED_CORTA
 
     def _ultima(self) -> str:
         foto = self.cache.lee("ultima")
@@ -190,7 +233,8 @@ def register(app: Flask, cantoral) -> Catalogo:
         r = jsonify(catalogo.ahora()["indice"])
         r.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
         # `stale-if-error`: si esto falla, se sigue dando lo último que se dio.
-        r.headers["Vercel-CDN-Cache-Control"] = "max-age=20, stale-while-revalidate=40, stale-if-error=86400"
+        r.headers["Vercel-CDN-Cache-Control"] = catalogo.en_la_red()
+        r.headers["Vercel-Cache-Tag"] = "catalogo"
         return r
 
     @app.route(f"{RUTA}/<huella>.json")

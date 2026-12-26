@@ -33,7 +33,11 @@ Cada canción se guarda entera, en ChordPro, y eso es lo que manda. Se pensó (2
 - `GET /api/catalogo`: el índice (1 KB). La huella de cada categoría, de las etiquetas y de los repertorios.
 - `GET /api/catalogo/<huella>.json`: ese trozo. No cambia nunca, así que cada aparato lo baja una vez.
 
-Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/packs/data`, que salen de las mismas funciones. Contesta la red de Vercel y casi nunca se despierta a Neon: al publicar se llama a `renueva()`. **Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
+Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/packs/data`, que salen de las mismas funciones. Contesta la red de Vercel y casi nunca se despierta a Neon: al publicar se llama a `renueva()`.
+
+El índice se queda una hora en la red de Vercel y se borra de ella al publicar (`api/purga.js`, que solo puede ser Node). Así Python arranca unas pocas veces al día aunque pregunten miles de móviles: el cupo de CPU es de 4 horas al mes para **todos** los proyectos del equipo. Si el borrado no contesta, el índice vuelve a caducar cada minuto, solo hasta que vuelva a ir.
+
+**Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
 
 ## Lo que guardan las apps
 

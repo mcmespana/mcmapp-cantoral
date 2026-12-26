@@ -215,3 +215,4 @@ scripts/staging_villancicos/
 
 # Copias que deja el gestor viejo antes de editar: se quedan en el servidor, git ya guarda la historia
 songs-backup-edits/
+node_modules/
