@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from contextlib import contextmanager
 from datetime import date
 from typing import Callable, Dict, List, Optional
 
@@ -197,26 +198,34 @@ def register(app: Flask, coros: Optional[Coros], catalogo, solo_admin: Callable[
         catalogo.ajustes_nuevos(datos)
         return datos
 
-    def las_claves() -> Optional[List[dict]]:
-        """None: Firebase no contesta, o no deja."""
-        try:
-            nodo, _ = fb.lee(f"{CLAVES}/adminCodes")
-        except nube.SinNube as e:
-            print(f"   (contraseñas de MCM Cantoral: {e})")
-            return None
+    def lee_claves() -> List[dict]:
+        nodo, _ = fb.lee(f"{CLAVES}/adminCodes")
         return sorted(({"id": k, "nombre": una_linea(v.get("label"), 60) or k, "caduca": v.get("expiresAt"), "creada": v.get("createdAt"),
                         "quien": una_linea(v.get("createdBy"), 60)} for k, v in (nodo if isinstance(nodo, dict) else {}).items() if isinstance(v, dict)),
                       key=lambda c: c["nombre"].lower())
 
+    def las_claves() -> Optional[List[dict]]:
+        """None: Firebase no contesta, o no deja."""
+        try:
+            return lee_claves()
+        except nube.SinNube as e:
+            print(f"   (contraseñas de MCM Cantoral: {e})")
+            return None
+
+    @contextmanager
+    def hace_falta_firebase():
+        try:
+            yield
+        except nube.SinNube as e:
+            abort(502, "Firebase no da permiso para esto." if e.codigo in (401, 403) else "Firebase no contesta. Prueba otra vez en un momento.")
+
     def existentes() -> List[dict]:
-        claves = las_claves()
-        return abort(502, "Firebase no contesta. Prueba otra vez en un momento.") if claves is None else claves
+        with hace_falta_firebase():
+            return lee_claves()
 
     def guarda_claves(cambios: Dict[str, object]):
-        try:
+        with hace_falta_firebase():
             fb.junta(CLAVES, cambios)
-        except nube.SinNube as e:
-            abort(502, "Firebase no ha dejado guardarlo." if e.codigo else "Firebase no contesta. Prueba otra vez en un momento.")
         return jsonify({"ok": True, "claves": las_claves()})
 
     def clave_buena(x) -> str:

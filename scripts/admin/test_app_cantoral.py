@@ -224,6 +224,10 @@ def test_contrasenas(ed, fb):  # noqa: F811
     assert ed.delete(f"{R}/claves/nadie").status_code == 404
     fb.caido = True
     assert ed.post(f"{R}/claves", json={"nombre": "x", "clave": "abcd"}).status_code == 502
+    fb.caido = False
+    fb.cerradas = {f"{ac.CLAVES}/adminCodes"}
+    r = ed.post(f"{R}/claves", json={"nombre": "x", "clave": "abcd"})
+    assert r.status_code == 502 and "permiso" in r.get_json()["error"]
 
 
 @con_base
