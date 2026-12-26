@@ -105,6 +105,7 @@ interface Pegada {
   /** De qué correo ha salido, si es de uno. */
   correo?: Entrega['correo'];
 }
+const dudasDe = (s: Leida) => [...(s.doubts ?? []), ...[s.notes ?? []].flat()].filter(Boolean);
 const NADA: Pegada = { texto: '', fotos: [], dudas: [], categoria: '', titulo: '' };
 
 /** Fotos de móvil a un tamaño que se lea bien y suba rápido. */
@@ -126,10 +127,11 @@ export async function encoger(f: File): Promise<File> {
     return f; // El servidor sabe abrir más formatos.
   }
 }
-export async function leerFotos(archivos: File[], solo: string[] = []): Promise<{ songs: Leida[]; ignored?: string[]; uploads?: string[] }> {
+export async function leerFotos(archivos: File[], solo: string[] = [], fondo = false): Promise<{ songs: Leida[]; ignored?: string[]; uploads?: string[] }> {
   const fd = new FormData();
   for (const f of await Promise.all(archivos.map(encoger))) fd.append('files', f);
   for (const s of solo) fd.append('only', s);
+  if (fondo) fd.append('fondo', '1');
   return pedir('/api/song/read', fd);
 }
 
@@ -150,9 +152,12 @@ function Pegar({ letra }: { letra: string }) {
   const [cab, setCab] = useState<{ title?: string; artist?: string }>({});
   const [d, setD] = useState<Donde>({ letra: letra || recordar('letraNueva', ''), numero: null, sub: '', estado: 'revisar' });
   const [ver, setVer] = useState<'hoja' | 'texto' | 'original'>('hoja');
-  const [ia, setIa] = useState<{ base: string; r: RespuestaIa; fuera: ReadonlySet<number> } | null>(null);
+  const [ia, setIa] = useState<{ base: string; r: RespuestaIa; fuera: ReadonlySet<number>; fondo: boolean } | null>(null);
   const [pensando, setPensando] = useState(false);
   const [doce, setDoce] = useState<{ de: DeDoce; texto: string } | null>(null);
+  // Las fotos de cada lectura, por si hay que volver a leerlas. Al recargar se pierden.
+  const leidas = useRef(new Map<string, File[]>());
+  const [segunda, setSegunda] = useState<ReadonlySet<string>>(new Set());
   const archivo = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const texto = useDeferredValue(p.texto);
@@ -183,7 +188,7 @@ function Pegar({ letra }: { letra: string }) {
 
   const entran = (r: { songs: Leida[]; ignored?: string[]; uploads?: string[] }, correo = p.correo) => {
     if (!r.songs.length) return avisar(`No he encontrado ninguna canción${r.ignored?.length ? `: ${r.ignored.join('; ')}` : ''}.`, undefined, true);
-    const nuevas = r.songs.map((s): Pegada => ({ texto: s.text, titulo: s.title, categoria: s.category ?? '', fotos: r.uploads ?? [], dudas: [...(s.doubts ?? []), ...[s.notes ?? []].flat()].filter(Boolean), correo }));
+    const nuevas = r.songs.map((s): Pegada => ({ texto: s.text, titulo: s.title, categoria: s.category ?? '', fotos: r.uploads ?? [], dudas: dudasDe(s), correo }));
     const quedan = vivas.current.varias.filter((v) => v.texto.trim() && !/^\s*https?:\/\/\S+\s*$/.test(v.texto));
     setVarias([...quedan, ...nuevas]);
     setI(quedan.length);
@@ -203,7 +208,30 @@ function Pegar({ letra }: { letra: string }) {
     if (vale.length > 6) return avisar('Como mucho, seis páginas de una vez.', undefined, true);
     setLeyendo(vale.length === 1 ? 'Leyendo la foto…' : `Leyendo ${vale.length} páginas…`);
     try {
-      entran(await leerFotos(vale), correo);
+      const r = await leerFotos(vale);
+      if (r.uploads?.length) leidas.current.set(r.uploads.join(), vale);
+      entran(r, correo);
+    } catch (e) {
+      avisarFallo(e);
+    } finally {
+      setLeyendo('');
+    }
+  };
+  /** La misma foto con el mejor modelo, y cambia solo esta canción. */
+  const releer = async () => {
+    const fotos = leidas.current.get(p.fotos.join());
+    if (!fotos) return;
+    const antes = p;
+    const donde = i;
+    const pon = (x: Pegada) => setVarias((vs) => vs.map((v, k) => (k === donde && v.fotos.join() === antes.fotos.join() ? x : v)));
+    setLeyendo('Leyéndola a fondo…');
+    try {
+      const r = await leerFotos(fotos, [], true);
+      const s = r.songs.length === 1 ? r.songs[0] : r.songs.find((x) => claveTitulo(x.title) === claveTitulo(antes.titulo));
+      if (!s) return avisar('Esta vez no la he encontrado. Se queda como estaba.', undefined, true);
+      setSegunda((x) => new Set(x).add(antes.fotos.join() + s.title));
+      pon({ ...antes, texto: s.text, titulo: s.title, dudas: dudasDe(s) });
+      avisar('Leída otra vez.', { titulo: 'Volver a la de antes', hacer: () => pon(antes) });
     } catch (e) {
       avisarFallo(e);
     } finally {
@@ -268,12 +296,12 @@ function Pegar({ letra }: { letra: string }) {
   const sugeridas = useMemo(() => (titulo && d.letra ? sugerirTags(etiquetas(cat), titulo, d.letra, cho, 5) : []), [titulo, d.letra, cat, cho]);
   const [tags, setTags] = useState<ReadonlySet<string>>(new Set());
 
-  const corregir = () => {
+  const corregir = (fondo = false) => {
     if (!previa) return;
     const base = previa.cho;
     setPensando(true);
-    pedir<RespuestaIa>('/api/song/ai-correct', { cho: base, text: p.texto, notes: previa.notes.map((n) => n.msg), categories: true }).then((r) => {
-      setIa({ base, r, fuera: new Set() });
+    pedir<RespuestaIa>('/api/song/ai-correct', { cho: base, text: p.texto, notes: previa.notes.map((n) => n.msg), categories: true, fondo }).then((r) => {
+      setIa({ base, r, fuera: new Set(), fondo });
       setCab((c) => ({ title: c.title ?? r.meta.title, artist: c.artist ?? r.meta.artist }));
       const c = cat.categorias.find((x) => x.titulo === r.meta.category);
       if (c && !d.letra) setD((y) => ({ ...y, letra: c.letra }));
@@ -339,6 +367,7 @@ function Pegar({ letra }: { letra: string }) {
         <div className="fila-mandos">
           <button type="button" onClick={() => archivo.current?.click()} disabled={!!leyendo}><Camera size={18} />{leyendo || 'Foto o PDF'}</button>
           <input ref={archivo} type="file" hidden multiple accept="image/*,application/pdf,.cho,.chopro,.chordpro,.crd,.pro,.txt" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void conArchivos(fs); }} />
+          {leidas.current.has(p.fotos.join()) && !segunda.has(p.fotos.join() + p.titulo) && <button type="button" disabled={!!leyendo} title="Con el mejor modelo: tarda más y cuesta el doble" onClick={() => void releer()}><Sparkles size={17} />Leerla más a fondo</button>}
           {p.texto && <select aria-label="Cómo está escrita" value={formato} onChange={(e) => setFormato(e.target.value)}><option value="">Detectar el formato</option><option value="chords_above">Acordes encima</option><option value="chordpro">ChordPro</option><option value="lyrics">Solo letra</option></select>}
           {(p.texto || varias.length > 1) && <button type="button" onClick={() => { const q = varias.filter((_, k) => k !== i); const antes = varias; setVarias(q.length ? q : [NADA]); setI(0); avisar('Quitada.', { titulo: 'Deshacer', hacer: () => setVarias(antes) }); }}><X size={17} />Quitar</button>}
         </div>
@@ -363,7 +392,7 @@ function Pegar({ letra }: { letra: string }) {
         {cho.trim() && p.texto.trim() ? (
           <>
             <div className="barra-panel"><Pestanas nombre="Ver" valor={ver} cambiar={setVer} opciones={vistas} />
-              {almacen.ia && !doce && !ia && <button type="button" disabled={pensando || !previa} onClick={corregir}><Sparkles size={17} />{pensando ? 'Repasando…' : 'Corregir con IA'}</button>}</div>
+              {almacen.ia && !doce && !ia?.fondo && <button type="button" disabled={pensando || !previa} title={ia ? 'Con el mejor modelo: tarda más y cuesta el doble' : undefined} onClick={() => corregir(!!ia)}><Sparkles size={17} />{pensando ? 'Repasando…' : ia ? 'Repasar más a fondo' : 'Corregir con IA'}</button>}</div>
             <div className="candidata-ver">{ver === 'texto' ? <pre>{cho}</pre> : ver === 'original' ? <VerOriginal o={original} /> : <Hoja texto={cho} />}</div>
           </>
         ) : !estrecho && <div className="candidata-ver vacia"><p>{leyendo || 'Aquí la verás como sale en la app. Si solo pones el título, empieza en blanco.'}</p></div>}

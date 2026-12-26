@@ -1,4 +1,4 @@
-import { CalendarHeart, CaseSensitive, CloudUpload, Rocket, Download, Headphones, History, Inbox, MonitorDown, Moon, MoreHorizontal, Plus, Redo2, RefreshCw, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CaseSensitive, CloudUpload, Download, Headphones, History, Inbox, MonitorDown, Moon, MoreHorizontal, Plus, Redo2, RefreshCw, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, red, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
@@ -235,7 +235,7 @@ export function App() {
     ...(app.sePuede && !app.instalada ? [{ titulo: 'Instalar el editor como aplicación', icono: <MonitorDown size={18} />, mas: 'app icono escritorio pwa', hacer: pedirInstalar }] : []),
     ...(app.nueva ? [{ titulo: 'Actualizar el editor', icono: <RefreshCw size={18} />, mas: 'version nueva recargar', hacer: actualizar }] : []),
     { titulo: 'Publicar', icono: <CloudUpload size={18} />, mas: 'guardar subir commit cambios', hacer: () => setPublica(true) },
-    ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <Rocket size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
+    ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <SECCIONES.publicaciones.Icono size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
   ], [oscuro, notacion, a.comparte, app]);
@@ -299,7 +299,6 @@ export function App() {
     );
   };
   const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
-  const salud = envio && <span className="con-punto"><Rocket size={21} />{(vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span>;
   return con(
     <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
@@ -313,7 +312,7 @@ export function App() {
                 <>
                   {app.nueva && <Opcion icono={<RefreshCw size={18} />} nota="Hay una versión nueva" onClick={actualizar}>Actualizar</Opcion>}
                   <Opcion icono={<CloudUpload size={18} />} nota={sinRed ? 'Sin conexión' : undefined} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
-                  {a.comparte && <Opcion icono={<span className="de-seccion tinte" style={tinte(SECCIONES.publicaciones.color)}><Rocket size={18} /></span>} nota={envio ? COMO_VA[envio.estado] : undefined} onClick={() => { cerrar(); ir('publicaciones'); }}>Publicaciones</Opcion>}
+                  {a.comparte && <Opcion icono={<span className="de-seccion tinte" style={tinte(SECCIONES.publicaciones.color)}><SECCIONES.publicaciones.Icono size={18} /></span>} nota={envio ? COMO_VA[envio.estado] : undefined} onClick={() => { cerrar(); ir('publicaciones'); }}>Publicaciones</Opcion>}
                   {(['etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
                   {app.sePuede && !app.instalada && <Opcion icono={<MonitorDown size={18} />} onClick={() => { cerrar(); pedirInstalar(); }}>Instalar como aplicación</Opcion>}
                   <hr />
@@ -328,15 +327,15 @@ export function App() {
           <>
             <span className="hueco-flex" />
             {app.nueva && <button type="button" className="icono version-nueva" onClick={actualizar} aria-label="Actualizar el editor" title="Hay una versión nueva: actualizar"><RefreshCw size={21} /></button>}
-            {sinRed ? <span className="guardado sin-red" role="status" title="Lo que cambies se queda en este aparato y se guarda solo al volver la conexión">Sin conexión</span> : a.comparte && <span className={`guardado ${a.guardado}`} role="status" title={a.porque || undefined}>{a.guardado === 'si' ? 'Guardado' : a.guardado === 'no' ? 'Sin guardar' : 'Guardando…'}</span>}
             <Caras gente={gente} />
             <button type="button" className="icono" onClick={() => setPaleta(true)} aria-label="Buscar cualquier cosa" title="Buscar cualquier cosa (Ctrl+K)"><Search size={21} /></button>
-            <button type="button" className="icono" onClick={() => ponerOscuro(!oscuro)} aria-label={oscuro ? 'Tema claro' : 'Tema oscuro'} title={oscuro ? 'Tema claro' : 'Tema oscuro'}>{oscuro ? <Sun size={21} /> : <Moon size={21} />}</button>
-            {salud && a.comparte && <a className="icono tinte" style={tinte(SECCIONES.publicaciones.color)} href={enlace('publicaciones')} aria-label={`Publicaciones. ${COMO_VA[envio.estado]}`} title={`Publicaciones: ${COMO_VA[envio.estado]}`} aria-current={activo === 'publicaciones' ? 'page' : undefined}>{salud}</a>}
             <a className="icono tinte" style={tinte(SECCIONES.ajustes.color)} href={enlace('ajustes')} aria-label="Ajustes" title="Ajustes" aria-current={activo === 'ajustes' ? 'page' : undefined}><Settings size={21} /></a>
-            <button type="button" className={pendientes ? 'publica hay' : 'publica'} onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}>
-              <span className="con-punto"><CloudUpload size={21} />{pendientes > 0 && <b>{pendientes}</b>}</span><span>{hacerlo}</span>
-            </button>
+            {sinRed ? <span className="guardado sin-red" role="status" title="Lo que cambies se queda en este aparato y se guarda solo al volver la conexión">Sin conexión</span> : a.comparte && <span className={`guardado ${a.guardado}`} role="status" title={a.porque || undefined}>{a.guardado === 'si' ? 'Guardado' : a.guardado === 'no' ? 'Sin guardar' : 'Guardando…'}</span>}
+            {/* Publicar y por dónde va lo publicado, en una sola pieza. */}
+            <span className={pendientes ? 'publica hay' : 'publica'}>
+              <button type="button" onClick={() => setPublica(true)} title={`${nombreP} (Ctrl+S)`}><CloudUpload size={21} /><span>{hacerlo}</span>{pendientes > 0 && <b>{pendientes}</b>}</button>
+              {a.comparte && <a href={enlace('publicaciones')} aria-label={`Publicaciones${envio ? `. ${COMO_VA[envio.estado]}` : ''}`} title={`Publicaciones${envio ? `: ${COMO_VA[envio.estado]}` : ''}`} aria-current={activo === 'publicaciones' ? 'page' : undefined}><span className="con-punto"><SECCIONES.publicaciones.Icono size={20} />{envio && (vaMal || deCamino(envio)) && <i className={vaMal ? 'mal' : 'va'} />}</span></a>}
+            </span>
           </>
         )}
       </nav>

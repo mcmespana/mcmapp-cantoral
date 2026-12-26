@@ -3,7 +3,9 @@ import { Check, CloudUpload, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { almacen, COMO_VA, type Envio, pedir, useAlmacen } from '../almacen';
 import { ponerEnvio, useCompaneros } from '../companeros';
-import { avisar, avisarFallo, enlace, publicarSe } from '../navegar';
+import { cargarFuentes } from '../fuentes';
+import { avisar, avisarFallo, enlace, publicarSe, useAncho } from '../navegar';
+import { mandaAqui, useSesion } from '../sesion';
 import { Cabecera, cuantas, Vacio } from './piezas';
 
 const PASOS = ['Guardado', 'GitHub avisado', 'En GitHub', 'En las apps'];
@@ -61,6 +63,7 @@ function Una({ e, reintentar }: { e: Publicada; reintentar: () => void }) {
 export function Publicaciones() {
   const a = useAlmacen();
   const { envio } = useCompaneros();
+  const manda = mandaAqui(useSesion());
   const [d, setD] = useState<{ envios: Publicada[]; avisa: boolean } | null>(null);
   const [fallo, setFallo] = useState('');
   const mira = useCallback(() => { if (a.comparte) pedir<{ envios: Publicada[]; avisa: boolean }>('/api/editor/envios').then((r) => { setD(r); setFallo(''); }, (e: Error) => setFallo(e.message)); }, [a.comparte]);
@@ -75,21 +78,60 @@ export function Publicaciones() {
     }, avisarFallo);
   };
   const pendientes = a.pendientes().length;
+  const movil = useAncho() < 760; // Con sitio, el botón ya está arriba.
   return (
     <div className="pagina">
       <Cabecera seccion="publicaciones">
         <span className="hueco-flex" />
-        <button type="button" className={pendientes ? 'principal' : undefined} onClick={publicarSe}><CloudUpload size={18} />{pendientes ? `Publicar ${cuantas(pendientes, 'cambio', 'cambios')}` : 'Todo publicado'}</button>
+        {movil && <button type="button" className={pendientes ? 'principal' : undefined} onClick={publicarSe}><CloudUpload size={18} />{pendientes ? `Publicar ${cuantas(pendientes, 'cambio', 'cambios')}` : 'Todo publicado'}</button>}
       </Cabecera>
       <div className="rollo envios">
-        {!a.comparte ? <Vacio titulo="Aquí se publica directamente"><p>Lo que publicas sale en el momento, sin pasos por medio.</p></Vacio> : fallo ? <p className="dice-mal">{fallo}</p> : !d ? <p className="nota">Mirando…</p> : (
+        {!a.comparte && a.modo === 'servidor' && !a.nube ? <Repositorio /> : !a.comparte ? <Vacio titulo="Aquí se publica directamente"><p>Lo que publicas sale en el momento, sin pasos por medio.</p></Vacio> : fallo ? <p className="dice-mal">{fallo}</p> : !d ? <p className="nota">Mirando…</p> : (
           <>
-            {!d.avisa && <p className="aviso-malo">Falta la clave de GitHub: lo que publiques se guarda, pero no llega a las apps. <a href={enlace('ajustes', 'publicar')}>Ponerla en Ajustes</a></p>}
+            {!d.avisa && <p className="aviso-malo">Falta la clave de GitHub: lo que publiques se guarda, pero no llega a las apps. {manda ? <a href={enlace('ajustes', 'sistema/github')}>Ponerla</a> : 'La pone quien administra.'}</p>}
             {d.envios.length ? <ul>{d.envios.map((e) => <Una key={e.id} e={e} reintentar={reintentar} />)}</ul>
               : <Vacio titulo="Todavía no hay publicaciones"><p>Cuando pulses Publicar, aquí verás por dónde va hasta que esté en las apps.</p></Vacio>}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+interface Git {
+  ok: boolean;
+  branch?: string;
+  ahead?: number;
+  behind?: number;
+  changed_count?: number;
+  changed_files?: { path?: string; status?: string }[] | string[];
+}
+/** En el NAS se publica directamente: lo que hay que mirar es si va a la par con GitHub. */
+function Repositorio() {
+  const [g, setG] = useState<Git | null>(null);
+  const [va, setVa] = useState('');
+  const mira = () => pedir<Git>('/api/git/status?fetch=1').then(setG, () => {});
+  useEffect(() => { void mira(); }, []);
+  const traer = () => {
+    setVa('Trayendo…');
+    pedir<{ changed?: boolean; reloading?: boolean; error?: string }>('/api/git/pull', {}).then(async (r) => {
+      if (r.changed) {
+        await almacen.abrir();
+        await cargarFuentes(true);
+      }
+      avisar(r.reloading ? 'Hay una versión nueva del editor: recarga en unos segundos.' : r.changed ? 'Cantoral al día.' : 'Ya estaba al día.');
+      await mira();
+    }).catch(avisarFallo).finally(() => setVa(''));
+  };
+  const json = () => {
+    setVa('Generando…');
+    pedir<{ ok: boolean; stderr?: string }>('/api/build-json', {}).then((r) => (r.ok ? avisar('songs.json generado.') : avisar(r.stderr?.trim().split('\n').at(-1) || 'No se ha podido generar.', undefined, true)), avisarFallo).finally(() => setVa(''));
+  };
+  return (
+    <section className="ajustes">
+            <div className="ajuste"><span>{!g ? 'Mirando…' : !g.ok ? 'No he podido mirar GitHub.' : [g.behind ? `Le faltan ${cuantas(g.behind, 'cambio', 'cambios')} de GitHub` : g.ahead ? `${cuantas(g.ahead, 'cambio', 'cambios')} sin subir` : 'Al día con GitHub', g.changed_count ? `${cuantas(g.changed_count, 'archivo', 'archivos')} a medias en el servidor` : ''].filter(Boolean).join(', ')}{g?.branch && g.branch !== 'main' && <small> (rama {g.branch})</small>}</span><button type="button" disabled={!!va} onClick={traer}><RefreshCw size={17} />{va || 'Traer lo último'}</button></div>
+      <div className="ajuste"><span>El archivo de las apps se genera solo al publicar. Aquí, a mano.</span><button type="button" disabled={!!va} onClick={json}>Generar songs.json</button></div>
+      <div className="ajuste"><span>El gestor de antes</span><a className="boton" href="/">Abrirlo</a></div>
+    </section>
   );
 }

@@ -1209,9 +1209,10 @@ def api_ai_models():
 def api_song_ai_correct():
     """Claude corrige el .cho: devuelve cambios línea a línea (no toca archivos).
 
-    Body: {cho, text?, notes?, categories?: bool}
+    Body: {cho, text?, notes?, categories?: bool, fondo?: bool}
       - text: el original pegado (si lo hay; en el editor puede no haberlo).
       - categories: true para que proponga también la categoría.
+      - fondo: true para repasarla con el mejor modelo.
     """
     if not ai_review.is_configured():
         abort(503, ai_review.not_configured_message())
@@ -1223,7 +1224,7 @@ def api_song_ai_correct():
     notes = [str(n) for n in (body.get("notes") or [])][:40]
     cats = [c["title"] for c in list_categories()] if body.get("categories") else None
     try:
-        return jsonify(ai_review.correct(text, cho, notes, cats))
+        return jsonify(ai_review.correct(text, cho, notes, cats, thorough=bool(body.get("fondo"))))
     except ai_review.ReviewError as e:
         abort(502, str(e))
 
@@ -1246,7 +1247,8 @@ def _read_uploaded_songs() -> dict:
         payload = [sr.prepare_upload(f.read(), f.mimetype or "", f.filename or "") for f in files]
         # `only`: de una página con varias, las que hacen falta (🎄 cantoral de 2008).
         return sr.read_files(payload, categories=_category_titles(),
-                             only=request.form.getlist("only") or None)
+                             only=request.form.getlist("only") or None,
+                             thorough=request.form.get("fondo") == "1")
     except sr.ReadError as e:
         abort(400, str(e))
     except ai_review.ReviewError as e:

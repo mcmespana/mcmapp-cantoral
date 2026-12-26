@@ -31,7 +31,7 @@ Un colaborador no comparte mesa: lo suyo se queda en su navegador hasta que lo p
 
 ## Publicar
 
-Publicar pasa lo elegido a `archivos` en una sola transacción, apunta el envío y avisa a GitHub en ese momento. Necesita una clave de GitHub, que se pega en Ajustes, Publicar (o la variable `CANTORAL_GITHUB_TOKEN`): *fine-grained*, solo para este repositorio y solo con permiso de *Actions* para escribir. Sin ella lo publicado queda guardado y sale cuando se ponga, o con el siguiente cambio en `main`.
+Publicar pasa lo elegido a `archivos` en una sola transacción, apunta el envío y avisa a GitHub en ese momento. Necesita una clave de GitHub, que se pega en Ajustes, Configuración del sistema (o la variable `CANTORAL_GITHUB_TOKEN`): *fine-grained*, solo para este repositorio y solo con permiso de *Actions* para escribir. Sin ella lo publicado queda guardado y sale cuando se ponga, o con el siguiente cambio en `main`.
 
 Publicaciones enseña cada envío y deja reintentarlo. Si GitHub no dice nada en diez minutos, sale como parado.
 
