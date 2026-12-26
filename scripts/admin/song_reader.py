@@ -453,9 +453,9 @@ def postprocess(data: dict) -> Dict[str, object]:
 
 # ─────────────────────────── Peticiones ─────────────────────────── #
 
-def _ask(content: list, client=None) -> Dict[str, object]:
+def _ask(content: list, client=None, thorough: bool = False) -> Dict[str, object]:
     data, model = ai_review.ask_json(content, system=SYSTEM, schema=SCHEMA, what="la lectura",
-                                     client=client, stream=True, max_tokens=32000)
+                                     client=client, stream=True, max_tokens=32000, thorough=thorough)
     res = postprocess(data)
     res["model"] = model
     return res
@@ -485,11 +485,12 @@ def only_hint(only: Optional[List[str]]) -> str:
 
 
 def read_files(files: List[Tuple[bytes, str]], categories: Optional[List[str]] = None,
-               client=None, save: bool = True, only: Optional[List[str]] = None) -> Dict[str, object]:
+               client=None, save: bool = True, only: Optional[List[str]] = None,
+               thorough: bool = False) -> Dict[str, object]:
     """Fotos / PDF (ya preparados con prepare_upload) → canciones leídas.
 
     `only`: los títulos de las canciones que hacen falta, si en la página hay
-    más (ver only_hint). Devuelve {songs: [{title, text, capo, category,
+    más (ver only_hint). `thorough`: con el mejor modelo. Devuelve {songs: [{title, text, capo, category,
     doubts, notes}], ignored, uploads: [ids], model}.
     """
     if not files:
@@ -508,7 +509,7 @@ def read_files(files: List[Tuple[bytes, str]], categories: Optional[List[str]] =
     hint = only_hint(only)
     parts.append(hint or "Transcribe la canción.")
     content.append({"type": "text", "text": "\n\n".join(parts)})
-    res = _ask(content, client)
+    res = _ask(content, client, thorough)
     # La misma foto dos veces es el mismo archivo: un id solo una vez.
     res["uploads"] = list(dict.fromkeys(save_upload(d, mt) for d, mt in files)) if save else []
     return res

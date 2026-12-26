@@ -58,9 +58,9 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | En el gestor | En el editor |
 | --- | --- |
 | Subir y bajar de la nube | Se guarda solo. Publicar enseña lo que cambia, deja elegir qué sale y avisa a GitHub; en Publicaciones se ve si ya está en las apps |
-| Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave |
+| Ajustes de la IA | Ajustes, Inteligencia artificial. Ahora también la clave, y por defecto el último Sonnet que haya. «Más a fondo», al corregir y al leer una foto, lo repite con el último Opus |
 | Usuarios (en un archivo del NAS) | Ajustes, Quién entra: contraseña, Google, enlace de invitación o el usuario para repartir |
-| Generar songs.json | Ajustes, Publicar |
+| Generar songs.json | Publicaciones (en el NAS) |
 
 ## Lo que antes no había
 
@@ -70,7 +70,7 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 - Todo tiene su dirección: cada canción, búsqueda, filtro, repertorio o candidata. Vale para volver con atrás y adelante, tener varias pestañas y mandársela a otro editor («Copiar el enlace», en Más). Si aún no ha entrado, al entrar llega ahí.
 - Un usuario para repartir: quien entra con él propone cambios, y el editor le ofrece crearse el suyo con un nombre corto y una contraseña, o con Google. Se pone en Ajustes, Quién entra.
 - Colaboradores: proponen cambios, y quien edita los acepta o no en el Buzón.
-- Correo: lo que se manda a una cuenta de Gmail sale en el Buzón y se añade con un toque. Se pone en Ajustes, Correo.
+- Correo: lo que se manda a la dirección del cantoral sale en el Buzón y se añade con un toque. Se pone en Ajustes, Configuración del sistema.
 - Corregir con la grabación sonando al lado, más lenta y repitiendo un trozo.
 - Acordes en fila: con una sílaba elegida se escribe la progresión entera (`Sol Re Mim Do`) y cada clic pone el siguiente. Las teclas 1 a 9 cambian cuál toca y Esc la suelta.
 - Editar sin abrir el ChordPro. Doble clic en la letra la escribe: Mayús+Intro parte el verso, Retroceso al principio lo junta con el de arriba, y se pueden pegar varias líneas. Con versos marcados (se arrastra por el margen; doble clic, la estrofa entera; clic en «Estribillo», esa sección): Ctrl+C, X y V, subir y bajar bloques enteros, «Escribir» para tenerlos como texto con los acordes entre corchetes, y en «Acordes», «Recolocarlos todos» o correrlos una sílaba.
