@@ -1,0 +1,11 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+import { recordarDestino } from '../../navegar';
+import { usePortada } from './usePortada';
+export function Formulario({ sesion }) {
+    const e = usePortada(sesion);
+    const [ver, setVer] = useState(false);
+    const { invitado } = e;
+    return (_jsxs("form", { className: "pf", onSubmit: e.manda, "data-va": e.va, children: [_jsx("h1", { children: invitado ? `Hola, ${invitado.nombre}` : 'Editor del cantoral' }), invitado ? _jsx("input", { type: "text", name: "username", autoComplete: "username", value: e.usuario, readOnly: true, hidden: true }) : (_jsxs("label", { children: [_jsx("span", { children: "Usuario o correo" }), _jsx("input", { ref: e.quien, type: "text", name: "username", value: e.usuario, onChange: (x) => e.setUsuario(x.target.value), autoComplete: "username", autoCapitalize: "none", autoCorrect: "off", spellCheck: false, enterKeyHint: "next" })] })), _jsxs("div", { className: "pf-clave", children: [_jsxs("label", { children: [_jsx("span", { children: invitado ? 'Elige una contraseña' : 'Contraseña' }), _jsx("input", { ref: e.con, type: ver ? 'text' : 'password', name: "password", "aria-describedby": "pf-dicho", value: e.clave, onChange: (x) => e.escribe(x.target.value), autoComplete: invitado ? 'new-password' : 'current-password', autoCapitalize: "none", spellCheck: false, enterKeyHint: "go" })] }), _jsx("button", { type: "button", "aria-label": "Ver la contrase\u00F1a", "aria-pressed": ver, onClick: () => { setVer(!ver); e.con.current?.focus(); }, children: ver ? _jsx(EyeOff, { size: 20 }) : _jsx(Eye, { size: 20 }) })] }), _jsx("p", { id: "pf-dicho", role: "alert", children: e.dicho }), _jsx("button", { type: "submit", className: "pf-entra", "aria-busy": e.va === 'mirando', children: e.va === 'mirando' ? 'Entrando…' : 'Entrar' }), sesion.google && _jsx("a", { href: e.google, onClick: recordarDestino, children: "Entrar con Google" }), invitado && !e.dicho && _jsxs("p", { className: "pf-nota", children: ["Ocho letras o m\u00E1s. Tu usuario es ", invitado.usuario, "."] }), sesion.prueba && _jsx("p", { className: "pf-nota", children: "Es una prueba: entra con lo que quieras, o sin nada." })] }));
+}

@@ -27,6 +27,11 @@ const NOMBRES: Record<Cual, [string, string]> = {
   youtube: ['YouTube', 'Busca las grabaciones que faltan.'],
   correo: ['Correo del buzón', 'Lo que le manden sale en el Buzón.'],
 };
+interface DelCorreo {
+  correo: string;
+  /** La dirección de Resend a la que se reenvía. */
+  reenvio: string;
+}
 const enPrueba = () => avisar('En la prueba esto se ve, pero no se guarda.');
 
 /** Una fila: qué es, si está puesta, y el botón que abre su ventana. */
@@ -49,12 +54,12 @@ export function Sistema({ abierta }: { abierta: string }) {
   const g = useGrabaciones();
   const [ia, setIa] = useState<Ia | null>(null);
   const [github, setGithub] = useState<boolean>();
-  const [correo, setCorreo] = useState<string>();
+  const [correo, setCorreo] = useState<DelCorreo>();
   const mira = useCallback(() => {
     pedir<Ia>('/api/ai/status').then(setIa, avisarFallo);
     if (comparte) pedir<{ avisa: boolean }>('/api/editor/envios').then((r) => setGithub(r.avisa), avisarFallo);
-    if (prueba) setCorreo('');
-    else pedir<{ correo: string }>('/api/correo/ajustes').then((r) => setCorreo(r.correo), avisarFallo);
+    if (prueba) setCorreo({ correo: '', reenvio: '' });
+    else pedir<DelCorreo>('/api/correo/ajustes').then(setCorreo, avisarFallo);
   }, [comparte, prueba]);
   useEffect(mira, [mira]);
   const cerrar = () => ir('ajustes', 'sistema', true);
@@ -64,7 +69,7 @@ export function Sistema({ abierta }: { abierta: string }) {
     google: google ? 'Puesto' : '',
     github: github === undefined ? undefined : github ? 'Puesta' : '',
     youtube: g.cargado ? (g.clave ? 'Puesta' : '') : undefined,
-    correo,
+    correo: correo?.correo,
   };
   const hay = CUALES.filter((k) => k !== 'github' || comparte);
   return (
@@ -76,7 +81,7 @@ export function Sistema({ abierta }: { abierta: string }) {
       {abierta === 'google' && <Google puesto={google} cerrar={cerrar} />}
       {abierta === 'github' && comparte && <GitHub puesta={!!github} cerrar={cerrar} hecho={hecho} />}
       {abierta === 'youtube' && g.cargado && <Youtube puesta={g.clave} prueba={prueba} cerrar={cerrar} />}
-      {abierta === 'correo' && correo !== undefined && <Correo puesto={correo} prueba={prueba} cerrar={cerrar} hecho={hecho} />}
+      {abierta === 'correo' && correo !== undefined && <Correo puesto={correo} prueba={prueba} cerrar={cerrar} hecho={mira} />}
     </section>
   );
 }
@@ -200,28 +205,47 @@ function Youtube({ puesta, prueba, cerrar }: { puesta: boolean; prueba: boolean;
   );
 }
 
-/** La cuenta que se lee en el Buzón: una de la casa, con contraseña de aplicación. */
-function Correo({ puesto, prueba, cerrar, hecho }: { puesto: string; prueba: boolean; cerrar: () => void; hecho: () => void }) {
-  const [correo, setCorreo] = useState(puesto);
+/** Lo que llega al correo de la casa se reenvía a Resend, y de ahí al Buzón. Primero la clave; luego, la redirección. */
+function Correo({ puesto, prueba, cerrar, hecho }: { puesto: DelCorreo; prueba: boolean; cerrar: () => void; hecho: () => void }) {
+  const [correo, setCorreo] = useState(puesto.correo || 'cantoral@movimientoconsolacion.com');
+  const [reenvio, setReenvio] = useState(puesto.reenvio);
   const [clave, setClave] = useState('');
   const [va, setVa] = useState(false);
-  const pon = (x: { correo: string; clave?: string }) => {
+  const [cambia, setCambia] = useState(!puesto.correo);
+  const pon = (x: { correo: string; reenvio?: string; clave?: string }) => {
     if (prueba) return enPrueba();
     setVa(true);
-    pedir<{ correo: string }>('/api/correo/ajustes', x).then((r) => {
-      avisar(r.correo ? 'Funciona. Lo que llegue sale en el Buzón.' : 'Ya no se lee ese correo.', r.correo ? { titulo: 'Ver el Buzón', hacer: () => ir('buzon', 'correo') } : undefined);
+    pedir<DelCorreo>('/api/correo/ajustes', x).then((r) => {
+      avisar(r.correo ? 'Funciona. Falta la redirección.' : 'Ya no se lee ese correo.');
       hecho();
+      if (r.correo) setCambia(false);
+      else cerrar();
     }, avisarFallo).finally(() => setVa(false));
   };
+  if (!cambia) {
+    return (
+      <Dialogo titulo="Correo del buzón" cerrar={cerrar} ancho={540} pie={<><button type="button" onClick={() => setCambia(true)}>Cambiar la clave</button><button type="button" className="principal" onClick={() => ir('buzon', 'correo')}>Ver el Buzón</button></>}>
+        <div className="campos-dialogo una">
+          <p>Resend ya está. Queda reenviar <strong>{puesto.correo}</strong>, si no lo has hecho:</p>
+          <ol className="pasos">
+            <li>Entra en esa cuenta y abre <Fuera a="https://mail.google.com/mail/#settings/fwdandpop">su redirección en Gmail</Fuera>. Añade esta dirección: <span className="copia"><code>{puesto.reenvio}</code><button type="button" className="icono" aria-label="Copiar la dirección" onClick={() => void copiar(puesto.reenvio)}><Copy size={17} /></button></span></li>
+            <li>En un minuto sale en el Buzón un correo de Google. Pulsa «Confirmar la redirección».</li>
+            <li>Vuelve a Gmail, recarga, marca «Reenviar una copia» y guarda.</li>
+          </ol>
+        </div>
+      </Dialogo>
+    );
+  }
   return (
-    <Ventana titulo="Correo del buzón" cerrar={cerrar} va={va} vale={!!correo.trim() && clave.replace(/\s/g, '').length === 16} guardar={() => pon({ correo: correo.trim(), clave })} quitar={puesto ? () => pon({ correo: '' }) : undefined}
+    <Ventana titulo="Correo del buzón" cerrar={cerrar} va={va} vale={!!correo.trim() && !!reenvio.trim() && (!!puesto.correo || !!clave.trim())} guardar={() => pon({ correo: correo.trim(), reenvio: reenvio.trim(), clave: clave.trim() })} quitar={puesto.correo ? () => pon({ correo: '' }) : undefined}
       pasos={<>
-        <li>En la <Fuera a="https://admin.google.com/ac/users">consola de Google</Fuera>, crea la cuenta si no está. Que sea un usuario, no un alias ni un grupo.</li>
-        <li>Entra con ella y activa la <Fuera a="https://myaccount.google.com/signinoptions/twosv">verificación en dos pasos</Fuera>.</li>
-        <li>Crea una <Fuera a="https://myaccount.google.com/apppasswords">contraseña de aplicación</Fuera> y pégala aquí.</li>
+        <li>En <Fuera a="https://resend.com/api-keys">Resend</Fuera>, crea una clave con «Full access».</li>
+        <li>En <Fuera a="https://resend.com/emails/receiving">Emails, Receiving</Fuera>, abre los tres puntos y copia «Receiving address».</li>
+        <li>Pega aquí las dos cosas.</li>
       </>}>
-      <label><span>Correo</span><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="off" placeholder="nombre@movimientoconsolacion.com" /></label>
-      <label><span>Contraseña de aplicación, 16 letras</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" /></label>
+      <label><span>Clave de Resend</span><input data-foco type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" placeholder={puesto.correo ? 'La que ya está puesta' : 're_…'} /></label>
+      <label><span>Dirección de Resend</span><input value={reenvio} onChange={(e) => setReenvio(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="….resend.app" /></label>
+      <label><span>Correo al que escribe la gente</span><input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="off" /></label>
     </Ventana>
   );
 }

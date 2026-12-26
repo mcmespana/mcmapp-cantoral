@@ -19,10 +19,10 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | `versiones`, `publicaciones` | Todo lo que ha habido, quién y cuándo |
 | `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
 | `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
-| `documentos` | Usuarios, ajustes de la IA, correo, avisos, propuestas, grabaciones encontradas, el último Word de villancicos y lo que va leyendo la IA del cantoral de 2008 |
+| `documentos` | Usuarios, ajustes de la IA, correo (la clave y los textos de lo recibido), avisos, propuestas, grabaciones encontradas, el último Word de villancicos y lo que va leyendo la IA del cantoral de 2008 |
 | `presencia` | Quién está dentro y en qué canción |
 
-La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub, la de YouTube y la contraseña del correo están en `documentos`: quien tenga la conexión a la base las puede leer.
+La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub, la de YouTube y la de Resend están en `documentos`: quien tenga la conexión a la base las puede leer.
 
 Cada canción se guarda entera, en ChordPro, y eso es lo que manda. Se pensó (26/12/2026) en repartirla en columnas y se descartó: el editor, las apps, el NAS y GitHub hablan el mismo formato, y habría que traducir en cada paso sin ganar nada.
 
@@ -33,7 +33,11 @@ Cada canción se guarda entera, en ChordPro, y eso es lo que manda. Se pensó (2
 - `GET /api/catalogo`: el índice (1 KB). La huella de cada categoría, de las etiquetas y de los repertorios.
 - `GET /api/catalogo/<huella>.json`: ese trozo. No cambia nunca, así que cada aparato lo baja una vez.
 
-Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/packs/data`, que salen de las mismas funciones. Contesta la red de Vercel y casi nunca se despierta a Neon: al publicar se llama a `renueva()`. **Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
+Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/packs/data`, que salen de las mismas funciones. Contesta la red de Vercel y casi nunca se despierta a Neon: al publicar se llama a `renueva()`.
+
+El índice se queda una hora en la red de Vercel y se borra de ella al publicar (`api/purga.js`, que solo puede ser Node). Así Python arranca unas pocas veces al día aunque pregunten miles de móviles: el cupo de CPU es de 4 horas al mes para **todos** los proyectos del equipo. Si el borrado no contesta, el índice vuelve a caducar cada minuto, solo hasta que vuelva a ir.
+
+**Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
 
 ## Lo que guardan las apps
 
