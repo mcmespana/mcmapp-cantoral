@@ -36,3 +36,40 @@
   .de-bloque > .corte { display: none; }
   .de-bloque > button:not(.icono) { padding-inline: 10px; }
 }
+
+/* Arreglos y comentarios. Al pasar el ratón salen entre los dos versos, que es donde caen; no tapan ningún acorde. */
+.al-pasar { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .al-pasar { position: absolute; right: 0; top: -13px; z-index: 3; display: flex; gap: 1px; padding: 2px; border-radius: 14px; background: var(--carta); box-shadow: 0 0 0 1px var(--raya), var(--sombra-suave); opacity: 0; pointer-events: none; transition: opacity .12s; }
+  .fila:hover > .al-pasar { opacity: 1; pointer-events: auto; transition-delay: .12s; }
+  .al-pasar button { min-height: 22px; padding: 0 9px 0 6px; gap: 3px; border-radius: 12px; font-size: 13px; color: var(--texto2); }
+  .al-pasar button:hover:not(:disabled) { background: var(--acento-suave); color: var(--acento-hondo); }
+}
+.nota-puesta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.nota-puesta .quita-nota { width: 30px; height: 30px; min-height: 0; color: var(--tenue); }
+@media (hover: hover) and (pointer: fine) { .letra:not(.anotando) .fila:not(:hover) .quita-nota:not(:focus-visible) { opacity: 0; } }
+@media (hover: none) { .letra:not(.anotando) .quita-nota { display: none; } .nota-puesta .quita-nota { width: 44px; height: 44px; } }
+
+.fila > .campo-nota.campo-nota { flex: 1; min-width: 0; padding-block: 6px 10px; }
+.campo-nota input { min-height: 40px; font-size: 16px; background: var(--carta); border-color: var(--acento); }
+.campo-nota.de-comentario input { font-weight: 600; }
+.campo-nota .pildoras { margin-top: 7px; align-items: center; }
+.campo-nota .pildora { min-height: 32px; }
+.campo-nota .usada, .de-sello .pildora:not([aria-pressed='true']) { background: var(--acento-suave); color: var(--acento-hondo); }
+@media (pointer: coarse) { .campo-nota .pildora { min-height: 44px; } }
+
+/* Anotando seguido: se ve dónde caería antes de tocar. */
+.anotando .fila[data-anota] { cursor: copy; } .anotando [data-anota] :is(.caja-verso, .cabeza-seccion, .pastilla, .partitura) { cursor: copy; }
+@media (hover: hover) {
+  .anotando .fila[data-anota]:hover::before { content: ''; position: absolute; left: 30px; right: 0; top: -1px; height: 2px; border-radius: 1px; background: var(--acento); }
+  .anotando .fila[data-anota]:hover::after { content: attr(data-anota); position: absolute; right: 0; top: -13px; z-index: 3; max-width: 60%; padding: 0 11px; border-radius: 13px; background: var(--acento); color: var(--sobre-acento); font: 600 14px/26px var(--letra); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+}
+.de-notas .sello { flex: 0 1 220px; width: 0; min-width: 210px; }
+.de-sello { padding: 2px; max-height: 120px; overflow-y: auto; }
+@container mandos (max-width: 620px) { .fila-mandos > .abre-notas { width: 40px; padding: 0; justify-content: center; } .abre-notas span { display: none; } .de-notas > .nota { display: none; } .de-notas .sello { flex-grow: 1; } .de-sello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .de-sello .pildora { flex: none; } }
+@media (max-width: 759px) {
+  .de-notas.de-notas { flex-wrap: wrap; } .de-notas .sello { flex: 1 1 100%; }
+  .campo-nota .pildoras { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .campo-nota .pildora { flex: none; } .campo-nota .usada { order: -1; } .campo-nota .corte { display: none; }
+  /* En el móvil no cabe un botón más: se entra por «Añadir», sin verso elegido. */
+  .abre-notas { display: none; }
+}

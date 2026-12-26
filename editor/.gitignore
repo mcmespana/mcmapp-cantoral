@@ -2,3 +2,6 @@ node_modules
 dist
 # La copia `npm run hoja` desde scripts/admin/static/
 public/mcm-sheet.js
+# Compilados sueltos junto al código: Vite los elegiría antes que el .ts, y los cambios no llegarían a la web
+src/**/*.js
+*.tsbuildinfo
