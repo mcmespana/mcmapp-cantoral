@@ -18,6 +18,9 @@ está el cantoral ya montado y cuál es la última versión. Al publicar se llam
 `renueva()`, que además borra el índice de la red (`api/purga.js`): por eso puede
 quedarse en ella una hora. Sin ese borrado habría que caducarlo cada pocos segundos,
 y cada vez arranca Python, que es lo que gasta el cupo de CPU de Vercel.
+
+Las apps abiertas no preguntan cada rato: escuchan `songs/version` en Firebase, donde
+`renueva()` apunta la última versión, y entonces piden el índice con `?foto=<versión>`.
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ import json
 import os
 import tempfile
 import threading
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Callable, Dict, Optional
@@ -127,6 +131,26 @@ def borra_de_la_red() -> bool:
     return False
 
 
+def avisa_a_las_apps(foto: str) -> bool:
+    """Apunta en Firebase cuál es la última versión: las apps abiertas la están escuchando.
+    Si no se puede, se enteran al volver a abrirse."""
+    nube = (os.environ.get("FIREBASE_URL") or "").strip().rstrip("/")
+    if not nube or os.environ.get("VERCEL_ENV") != "production":
+        return False
+    # La clave solo hará falta si las reglas de Firebase dejan de permitirlo sin ella.
+    clave = (os.environ.get("FIREBASE_TOKEN") or "").strip()
+    url = f"{nube}/songs/version.json" + (f"?auth={urllib.parse.quote(clave, safe='')}" if clave else "")
+    peticion = urllib.request.Request(url, data=json.dumps(foto).encode("utf-8"), method="PUT",
+                                      headers={"Content-Type": "application/json"})
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(peticion, timeout=5) as r:
+                return r.status == 200
+        except Exception as e:  # noqa: BLE001 — sin la dirección, que puede llevar la clave
+            print(f"   (apps sin avisar: {type(e).__name__} {getattr(e, 'code', '')})")
+    return False
+
+
 class Cache:
     """La caché de Vercel. Donde no la hay (el NAS, en local) no guarda nada: la
     de memoria que trae su librería no se enteraría de lo que publica otro proceso."""
@@ -158,8 +182,9 @@ class Cache:
 
 
 class Catalogo:
-    def __init__(self, cantoral, cache: Optional[Cache] = None, borra: Callable[[], bool] = borra_de_la_red):
-        self.cantoral, self.cache, self._borra = cantoral, cache or Cache(), borra
+    def __init__(self, cantoral, cache: Optional[Cache] = None, borra: Callable[[], bool] = borra_de_la_red,
+                 avisa: Callable[[str], bool] = avisa_a_las_apps):
+        self.cantoral, self.cache, self._borra, self._avisa = cantoral, cache or Cache(), borra, avisa
         self._montado: Optional[dict] = None
         self._hilo = threading.Lock()
 
@@ -175,6 +200,11 @@ class Catalogo:
             self.cache.pon("anterior", antes, ULTIMA_DURA)
         self.cache.pon("ultima", foto, ULTIMA_DURA)
         self._purga()  # después: lo primero que se pida ya tiene que ser lo nuevo
+        try:
+            self.ahora()  # ya montado, para cuando lo pidan todas las apps a la vez
+        except Exception as e:  # noqa: BLE001 — se montará al pedirlo
+            print(f"   (catálogo sin montar: {type(e).__name__})")
+        self._avisa(foto)  # lo último: en cuanto lo oyen, lo piden
 
     def _purga(self) -> bool:
         va = bool(self._borra())

@@ -121,6 +121,42 @@ def test_fuera_de_vercel_no_se_borra_nada(monkeypatch):
     assert cat.borra_de_la_red() is False
 
 
+def test_al_publicar_se_avisa_a_las_apps_cuando_ya_esta_todo():
+    k, m, pasos = Cantoral(TODO), Memoria(), []
+    c = cat.Catalogo(k, m, lambda: pasos.append("borra") or True,
+                     lambda foto: pasos.append((foto, m.lee("ultima"), f"montado-{cat.FORMATO}-{foto}" in m.d)))
+    k.cambia({A: CHO + "Más\n"})
+    c.renueva()
+    assert pasos == ["borra", ("2", "2", True)]
+
+
+def test_el_aviso_es_la_version_y_solo_desde_la_web_publicada(monkeypatch):
+    pedido = []
+
+    class Vale:
+        status = 200
+        __enter__ = lambda self: self  # noqa: E731
+        __exit__ = lambda *a: None  # noqa: E731
+
+    def urlopen(p, timeout):
+        pedido.append((p.get_method(), p.full_url, p.data))
+        if len(pedido) == 1:
+            raise OSError("sin red un momento")
+        return Vale()
+
+    monkeypatch.setattr(cat.urllib.request, "urlopen", urlopen)
+    monkeypatch.setenv("FIREBASE_URL", "https://nube.example/")
+    monkeypatch.delenv("FIREBASE_TOKEN", raising=False)
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    assert cat.avisa_a_las_apps("345") is False and pedido == []
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    assert cat.avisa_a_las_apps("345") is True
+    assert pedido == [("PUT", "https://nube.example/songs/version.json", b'"345"')] * 2
+    monkeypatch.setenv("FIREBASE_TOKEN", "a&b")
+    cat.avisa_a_las_apps("346")
+    assert pedido[-1][1].endswith("?auth=a%26b")
+
+
 def test_si_falla_al_renovar_lo_publicado_no_se_pierde():
     k = Cantoral(TODO)
     k.foto = lambda: 1 / 0
