@@ -29,9 +29,11 @@ servidor) o en la variable de entorno ANTHROPIC_API_KEY. Nunca en el repo.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -225,11 +227,8 @@ def has_key() -> bool:
 
 
 def has_package() -> bool:
-    try:
-        import anthropic  # noqa: F401  (aquí dentro: el admin funciona sin el paquete)
-    except ImportError:
-        return False
-    return True
+    # Se busca sin cargarlo: cargarlo son segundos, y esto se pregunta al abrir Ajustes.
+    return "anthropic" in sys.modules or importlib.util.find_spec("anthropic") is not None
 
 
 # En el NAS el paquete va dentro de la imagen de Docker: con un `git pull` y un
