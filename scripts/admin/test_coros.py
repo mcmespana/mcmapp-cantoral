@@ -143,6 +143,17 @@ def test_guardar_aqui_se_copia_alli(web, fb, vieja):
     iguales(fb)
 
 
+def test_guardar_en_el_coro_de_una_vez(web, fb, vieja):
+    r = web.put("/api/listas/5555", json={"lista": lista("01.a.cho", "02.b.cho", choirId=CORO), "coro": CORO, "apunte": {
+        "clave": "20261226-5555", "at": AHORA, "songs": ["01.a.cho", "02.b.cho"]}})
+    assert r.status_code == 200 and r.json["lista"]["expiresAt"] == cr.NUNCA == fb.lee("playlistShares/5555/expiresAt")
+    assert fb.lee(f"choirs/{CORO}/playlists/5555/songCount") == 2 and fb.lee(f"choirs/{CORO}/log/20261226-5555/code") == "5555"
+    assert sum(1 for m, _ in fb.pedidas if m != "GET") == 2
+    web.get("/api/coros/barrido")
+    iguales(fb)
+    assert web.put("/api/listas/5555", json={"lista": lista("a"), "coro": "../x"}).status_code == 400
+
+
 def test_lo_que_cambia_una_app_vieja_se_ve_enseguida(k, fb, vieja):
     k.barrido()
     vieja.sube("1234", lista("03.nueva.cho", cuando=AHORA + 1000), CORO)

@@ -28,7 +28,8 @@ Para las apps, sin contraseña, con la misma confianza que las reglas de Firebas
   PUT    /api/coros/<id>/listas/<código>    {entrada, apunte?: {clave, at, songs}}
   DELETE /api/coros/<id>/listas/<código>    fuera del coro; la playlist sigue
   GET    /api/listas/<código>               {lista, copia}
-  PUT    /api/listas/<código>               {lista}
+  PUT    /api/listas/<código>               {lista, coro?, apunte?}: con `coro`, también en su
+                                            lista. Una llamada y no tres: en Vercel cada una cuenta
   DELETE /api/listas/<código>
   POST   /api/listas/<código>/mover         {a}
   GET    /api/coros/barrido                 repasa todo; lo llama Vercel una vez al día
@@ -505,14 +506,20 @@ class Coros:
         if k.c.execute("select count(*) from coros_docs where huella <> ''").fetchone()[0] > MAX_VIVOS:
             abort(429, "Hay demasiadas playlists guardadas.")
 
-    def guardar_lista(self, codigo: str, lista: dict, origen: str = "app", quien: str = "") -> dict:
+    def guardar_lista(self, codigo: str, lista: dict, origen: str = "app", quien: str = "",
+                      en_coro: str = "", apunte: Optional[Tuple[str, dict]] = None) -> dict:
+        """Con `en_coro`, la deja también en la lista del coro (y apunta lo cantado)."""
         ruta = ruta_lista(codigo)
 
         def hacer(k: Cambio):
             self._cabe(k)
             k.pon(ruta, {**lista, "expiresAt": ahora_ms() + SEIS_MESES})
-        self.docs.cambia(Ambito(listas=(codigo,)), hacer, origen, quien or una_linea(lista.get("by"), 60),
-                         str(lista.get("ownerDeviceId") or "")[:80])
+            if en_coro:
+                k.pon(ruta_coro(en_coro, "playlists", codigo), entrada_buena({**lista, "songCount": len(lista["songs"])}))
+                if apunte:
+                    k.pon(ruta_coro(en_coro, "log", apunte[0]), apunte[1])
+        self.docs.cambia(Ambito(listas=(codigo,), coros=(en_coro,) if en_coro else ()), hacer, origen,
+                         quien or una_linea(lista.get("by"), 60), str(lista.get("ownerDeviceId") or "")[:80])
         with base.tx() as c:
             return self.docs._filas(c, Ambito(listas=(codigo,)))[ruta].datos
 
@@ -653,8 +660,8 @@ def register(app: Flask, srv) -> Optional[Coros]:
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
-    def el_coro(coro: str) -> str:
-        if not CORO_RX.match(coro):
+    def el_coro(coro) -> str:
+        if not isinstance(coro, str) or not CORO_RX.match(coro):
             abort(400, "Identificador de coro inválido")
         return coro
 
@@ -699,7 +706,9 @@ def register(app: Flask, srv) -> Optional[Coros]:
 
     @app.route("/api/listas/<codigo>", methods=["PUT"])
     def guardar_lista(codigo: str):
-        return bien(lista=coros.guardar_lista(el_codigo(codigo), lista_buena(cuerpo().get("lista"))))
+        b = cuerpo()
+        return bien(lista=coros.guardar_lista(el_codigo(codigo), lista_buena(b.get("lista")), en_coro=el_coro(b["coro"]) if b.get("coro") else "",
+                                              apunte=apunte_bueno(b.get("apunte"))))
 
     @app.route("/api/listas/<codigo>", methods=["DELETE"])
     def borrar_lista(codigo: str):
