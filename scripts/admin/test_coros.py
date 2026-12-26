@@ -395,6 +395,40 @@ def test_los_retoques_seguidos_son_una_version(k, fb, vieja):
     assert len(historial("playlistShares/1234")) == 3
 
 
+def test_si_una_app_vieja_la_mueve_o_la_borra_no_vuelve(k, fb, vieja):
+    k.barrido()
+    vieja.sube("5678", lista("01.a.cho"), CORO)
+    fb.pon("playlistShares/1234", None)
+    fb.pon(f"choirs/{CORO}/playlists/1234", None)
+    # Al mirar solo los coros, la de antes se queda suelta y con caducidad: eso no es un cambio.
+    assert list(k.todos()[CORO]["playlists"]) == ["5678"]
+    k.barrido()
+    assert k.lista("1234") is None and fb.lee("playlistShares/1234") is None
+    iguales(fb)
+
+
+def test_sin_firebase_no_se_dice_que_no_existe(web, fb, vieja):
+    fb.caido = True
+    for ruta in ("/api/listas/1234", "/api/coros", f"/api/coros/{CORO}"):
+        r = web.get(ruta)
+        assert r.status_code == 503 and r.json["error"]
+    assert web.post("/api/listas/1234/mover", json={"a": "5678"}).status_code == 503
+    fb.caido = False
+    web.application.extensions["coros"].docs._descansa = 0
+    assert canciones(web.get("/api/listas/1234").json["lista"]) == ["01.a.cho"] and web.get("/api/coros").json["coros"]
+    fb.caido = True
+    assert canciones(web.get("/api/listas/1234").json["lista"]) == ["01.a.cho"] and web.get("/api/coros").json["coros"]
+
+
+def test_si_falta_la_direccion_no_se_da_la_copia_por_apagada(base_limpia, monkeypatch):
+    monkeypatch.delenv("FIREBASE_URL", raising=False)
+    monkeypatch.delenv("COROS_COPIA", raising=False)
+    k = cr.Coros(nube.de_entorno())
+    assert k.copia
+    k.guardar_lista("1234", lista("01.a.cho"))
+    assert canciones(k.lista("1234")) == ["01.a.cho"] and k.docs.sin_copiar() == 1
+
+
 def test_sin_copia_en_firebase(base_limpia, fb, monkeypatch):
     monkeypatch.setenv("FIREBASE_URL", fb.url)
     monkeypatch.setenv("COROS_COPIA", "no")
@@ -451,7 +485,10 @@ def test_revuelto(k, fb, semilla):
         elif que < .85:
             k.borrar_lista(codigo)
         elif que < .95:
-            k.lista(codigo)
+            try:
+                k.lista(codigo)
+            except nube.SinNube:
+                assert fb.caido
         else:
             k.todos()
     fb.antes_de_escribir = None

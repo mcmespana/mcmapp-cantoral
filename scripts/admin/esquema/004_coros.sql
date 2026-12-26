@@ -13,6 +13,7 @@ create table coros_docs (
   huella       text not null default '',           -- la de `datos`; '' = borrado
   en_firebase  text not null default '',           -- la de lo último que se sabe que hay allí
   subidas      text[] not null default '{}',       -- las últimas nuestras: si aparece una, no es de otro
+  retoque      boolean not null default false,     -- lo que falta por copiar es solo la caducidad, no un cambio de alguien
   rev          bigint not null,                    -- cambia cada vez que se toca la fila
   cambiado     timestamptz not null default now()  -- cuándo cambió `datos`
 );

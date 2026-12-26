@@ -106,6 +106,7 @@ class Fila(NamedTuple):
     subidas: List[str]
     rev: int
     cambiado: object
+    retoque: bool
 
     @property
     def viva(self) -> bool:
@@ -115,8 +116,14 @@ class Fila(NamedTuple):
     def pendiente(self) -> bool:
         return self.huella != self.en_firebase
 
+    @property
+    def cambiada(self) -> bool:
+        """Pendiente porque alguien la ha cambiado aquí, no por la caducidad."""
+        return self.pendiente and not self.retoque
 
-NADA = Fila("", None, "", "", [], 0, None)
+
+NADA = Fila("", None, "", "", [], 0, None, False)
+COLUMNAS = ", ".join(Fila._fields)
 
 
 class Ambito(NamedTuple):
@@ -187,7 +194,7 @@ class Docs:
     def _filas(self, c, a: Ambito) -> Dict[str, Fila]:
         donde, con = a.filtro
         return {f[0]: Fila(*f) for f in c.execute(
-            f"select ruta, datos, huella, en_firebase, subidas, rev, cambiado from coros_docs where {donde}", con)}
+            f"select {COLUMNAS} from coros_docs where {donde}", con)}
 
     def filas(self, a: Ambito) -> Dict[str, Fila]:
         with base.tx() as c:
@@ -198,18 +205,19 @@ class Docs:
             return c.execute("select count(*) from coros_docs where huella <> en_firebase").fetchone()[0]
 
     def _guarda(self, c, ruta: str, antes: Fila, datos: Optional[dict], *, en_firebase: Optional[str] = None,
-                nuestra: bool = True, cambia: bool = True) -> Fila:
+                nuestra: bool = True, cambia: bool = True, retoque: bool = False) -> Fila:
         from psycopg.types.json import Jsonb
         datos = nube.limpio(datos)
         h = nube.huella(datos)
         subidas = [*antes.subidas, h][-20:] if nuestra and h else antes.subidas
         f = c.execute(
-            "insert into coros_docs (ruta, datos, huella, en_firebase, subidas, rev) values (%s, %s, %s, %s, %s, nextval('coros_rev')) "
+            "insert into coros_docs (ruta, datos, huella, en_firebase, subidas, retoque, rev) values (%s, %s, %s, %s, %s, %s, nextval('coros_rev')) "
             "on conflict (ruta) do update set datos = excluded.datos, huella = excluded.huella, en_firebase = excluded.en_firebase, "
-            "subidas = excluded.subidas, rev = excluded.rev, cambiado = case when %s then now() else coros_docs.cambiado end "
-            "returning ruta, datos, huella, en_firebase, subidas, rev, cambiado",
+            "subidas = excluded.subidas, retoque = excluded.retoque, rev = excluded.rev, "
+            "cambiado = case when %s then now() else coros_docs.cambiado end "
+            f"returning {COLUMNAS}",
             (ruta, None if datos is None else Jsonb(datos), h, antes.en_firebase if en_firebase is None else en_firebase,
-             subidas, cambia)).fetchone()
+             subidas, retoque, cambia)).fetchone()
         return Fila(*f)
 
     def _version(self, c, ruta: str, datos: Optional[dict], origen: str, quien: str = "", aparato: str = "", nota: str = "") -> None:
@@ -292,7 +300,7 @@ class Docs:
                     continue
                 if hay == f.huella or hay in f.subidas:
                     pass  # es lo nuestro: faltaba apuntarlo
-                elif not (f.pendiente or _llega_tarde(suyo, f.datos)) or (hay and _cuando(suyo, 0) > _cuando(f.datos, f.cambiado.timestamp() * 1000)):
+                elif not (f.cambiada or _llega_tarde(suyo, f.datos)) or (hay and _cuando(suyo, 0) > _cuando(f.datos, f.cambiado.timestamp() * 1000)):
                     self._version(c, ruta, suyo, "firebase", una_linea((suyo or {}).get("by"), 60),
                                   str((suyo or {}).get("ownerDeviceId") or "")[:80])
                     filas[ruta] = self._guarda(c, ruta, f, suyo, en_firebase=hay, nuestra=False)
@@ -301,7 +309,7 @@ class Docs:
                 elif hay:
                     self._version(c, ruta, suyo, "firebase", una_linea((suyo or {}).get("by"), 60), nota="A la vez que otro cambio")
                     self._version(c, ruta, f.datos, "editor", nota="Se queda esta")
-                filas[ruta] = self._guarda(c, ruta, f, f.datos, en_firebase=hay, nuestra=False, cambia=False)
+                filas[ruta] = self._guarda(c, ruta, f, f.datos, en_firebase=hay, nuestra=False, cambia=False, retoque=f.retoque)
             if entra:
                 self._repasa(c)
                 filas = self._filas(c, a)
@@ -314,10 +322,10 @@ class Docs:
         caduca = "coalesce((l.datos->>'expiresAt')::numeric, 0)"
         for cond, hasta in ((f"{en_coro} and {caduca} < {NUNCA}", NUNCA),
                             (f"not {en_coro} and {caduca} >= {NUNCA}", ahora_ms() + SEIS_MESES)):
-            for f in c.execute(f"select ruta, datos, huella, en_firebase, subidas, rev, cambiado from coros_docs l "
+            for f in c.execute(f"select {COLUMNAS} from coros_docs l "
                                f"where split_part(ruta, '/', 1) = 'playlistShares' and huella <> '' and {cond}").fetchall():
                 f = Fila(*f)
-                self._guarda(c, f.ruta, f, {**f.datos, "expiresAt": hasta}, cambia=False)
+                self._guarda(c, f.ruta, f, {**f.datos, "expiresAt": hasta}, cambia=False, retoque=not f.cambiada)
         # Han subido una playlist a un coro borrado: el coro sigue vivo, con su nombre.
         for (coro,) in c.execute(
                 "select distinct split_part(p.ruta, '/', 2) from coros_docs p where split_part(p.ruta, '/', 3) = 'playlists' and p.huella <> '' "
@@ -402,6 +410,16 @@ class Docs:
                 return nuevas, alli
         return filas, None
 
+    def _ni_idea(self, a: Ambito, filas: Dict[str, Fila], alli: Optional[Alli]) -> bool:
+        """Firebase no contesta, y de algo de lo que se pide aquí nunca se ha sabido nada:
+        puede estar allí. No es lo mismo que no existir."""
+        if alli is not None or self.nube is None:
+            return False
+        for que, ruta in ((a.listas, ruta_lista), (a.coros, ruta_coro)):
+            if que == "*" and not any(r.startswith(ruta("")) for r in filas) or que != "*" and any(ruta(x) not in filas for x in que):
+                return True
+        return False
+
     def al_dia(self, a: Ambito, pendientes: bool = True) -> Dict[str, Fila]:
         """Lo que hay ahora, y de paso los dos sitios iguales."""
         for _ in range(4):
@@ -417,6 +435,8 @@ class Docs:
                 print(f"   (coros sin copiar: {e})")
                 break
         if pendientes:
+            if self._ni_idea(a, filas, alli):
+                raise nube.SinNube("no contesta, y aquí no se sabe")
             self.pendientes()
         return filas
 
@@ -442,7 +462,7 @@ class Docs:
                 filas = self._filas(c, a)
                 if {r: f.rev for r, f in filas.items()} != {r: f.rev for r, f in antes.items()}:
                     continue
-                cambio = Cambio(self, c, filas, origen, quien, aparato)
+                cambio = Cambio(self, c, filas, origen, quien, aparato, self._ni_idea(a, filas, alli))
                 out = hacer(cambio)
                 self._repasa(c)
                 filas = self._filas(c, a)
@@ -458,8 +478,9 @@ class Docs:
 
 
 class Cambio:
-    def __init__(self, docs: Docs, c, filas: Dict[str, Fila], origen: str, quien: str, aparato: str):
+    def __init__(self, docs: Docs, c, filas: Dict[str, Fila], origen: str, quien: str, aparato: str, ni_idea: bool):
         self.docs, self.c, self.filas, self.origen, self.quien, self.aparato = docs, c, filas, origen, quien, aparato
+        self.ni_idea = ni_idea
 
     def hay(self, ruta: str) -> Optional[dict]:
         return self.filas.get(ruta, NADA).datos
@@ -515,6 +536,7 @@ class Coros:
 
     @property
     def copia(self) -> bool:
+        """Si Firebase sigue al día. Con un falso, las apps dejan de usarlo de respaldo."""
         return self.docs.nube is not None
 
     # ── Leer ──
@@ -601,6 +623,8 @@ class Coros:
     def mover_lista(self, codigo: str, a: str) -> dict:
         def hacer(k: Cambio) -> dict:
             d = k.hay(ruta_lista(codigo))
+            if d is None and k.ni_idea:
+                raise nube.SinNube("no contesta, y aquí no se sabe")
             if d is None:
                 abort(410, "La playlist original ya no existe")
             if k.hay(ruta_lista(a)) is not None:
@@ -644,8 +668,11 @@ class Coros:
             cogidos = {k for (k,) in c.execute("select split_part(ruta, '/', 2) from coros_docs where ruta like 'playlistShares/%'")}
         for n in range(80):
             codigo = f"{random.randrange(10_000):04d}"
-            if (codigo not in cogidos or n > 60) and self.lista(codigo) is None:
-                return codigo
+            try:
+                if (codigo not in cogidos or n > 60) and self.lista(codigo) is None:
+                    return codigo
+            except nube.SinNube:
+                return codigo  # aquí no está. Si allí la hubiera, el historial guarda las dos
         abort(503, "No encuentro un código libre. Prueba otra vez.")
 
 
@@ -732,6 +759,11 @@ def register(app: Flask, srv) -> Optional[Coros]:
             resp.headers["Access-Control-Max-Age"] = "86400"
             resp.headers["Cache-Control"] = "no-store"
         return resp
+
+    @app.errorhandler(nube.SinNube)
+    def sin_firebase(_e):
+        # No es un «no»: las apps lo intentan ellas en Firebase.
+        return jsonify({"ok": False, "error": "Firebase no contesta. Prueba otra vez en un momento."}), 503
 
     def el_coro(coro) -> str:
         if not isinstance(coro, str) or not CORO_RX.match(coro):

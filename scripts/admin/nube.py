@@ -99,6 +99,8 @@ class Firebase:
 
 
 def de_entorno() -> Optional[Firebase]:
-    """None si no hay copia: con COROS_COPIA=no se apaga del todo."""
-    url = (os.environ.get("FIREBASE_URL") or "").strip()
-    return Firebase(url) if url and (os.environ.get("COROS_COPIA") or "").lower() != "no" else None
+    """None si la copia está apagada (COROS_COPIA=no). Si lo que falta es la dirección, es un
+    Firebase que no contesta: las apps no pueden dar por apagado lo que solo está mal puesto."""
+    if (os.environ.get("COROS_COPIA") or "").strip().lower() == "no":
+        return None
+    return Firebase(os.environ.get("FIREBASE_URL") or "")
