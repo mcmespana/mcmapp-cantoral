@@ -1,4 +1,4 @@
--- Los coros y sus playlists. Lo que manda es esto; en Firebase queda una copia, que
+-- Los coros y sus playlists, y los ajustes de MCM Cantoral. Lo que manda es esto; en Firebase queda una copia, que
 -- es donde leen y escriben las versiones de las apps de antes (ver `coros.py`).
 
 -- Un documento por cosa que cambia por su cuenta, con la ruta que tiene en Firebase:
@@ -7,6 +7,7 @@
 --   choirs/<coro>/log/<día>-<código>    lo que se cantó
 --   choirs/<coro>/repertorios/<id>      los de un evento, solo como copia: la app los escribe allí
 --   playlistShares/<código>             la playlist, con sus canciones
+--   songs/cantoralConfig                los ajustes de MCM Cantoral (`app_cantoral.py`)
 create table coros_docs (
   ruta         text primary key,
   datos        jsonb,                              -- null: borrado

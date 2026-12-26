@@ -21,7 +21,7 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
 | `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
 | `documentos` | Usuarios, ajustes de la IA, correo (la clave y los textos de lo recibido), avisos, propuestas, grabaciones encontradas, el último Word de villancicos y lo que va leyendo la IA del cantoral de 2008 |
-| `coros_docs`, `coros_versiones` | Los coros, sus playlists, lo que han cantado y las playlists sueltas, y cómo estaban antes |
+| `coros_docs`, `coros_versiones` | Los coros, sus playlists, lo que han cantado, las playlists sueltas y los ajustes de MCM Cantoral, y cómo estaban antes |
 | `presencia` | Quién está dentro y en qué canción |
 
 La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub, la de YouTube y la de Resend están en `documentos`: quien tenga la conexión a la base las puede leer.
@@ -66,6 +66,19 @@ Cada día, Vercel llama a `/api/coros/barrido` (`crons`, en `vercel.json`): repa
 - El directo no pasa por aquí: `choirs/<coro>/live` y `choirSessions` siguen en Firebase, y `live` no se toca nunca.
 - Para machacar una playlist de otra persona, la app pide la contraseña de siempre. La comprueba ella: aquí no se mira, como tampoco la miraba Firebase.
 
+## Los ajustes de MCM Cantoral
+
+En Ajustes → App MCM Cantoral, solo administradores (`scripts/admin/app_cantoral.py`, `/api/editor/app`).
+
+- **Modo Navidad y revisión de las tiendas**: `songs/cantoralConfig`, con el mismo camino de ida y vuelta que los coros. La app los lee del índice del catálogo (`cantoralConfig`, en `/api/catalogo`), y las versiones anteriores a la 1.2, de Firebase. Vale el `updatedAt` mayor.
+- **Contraseñas para editar desde la app**: solo están en Firebase (`_config/cantoral`), porque las comprueba allí una función.
+
+## Avisos y sugerencias
+
+`POST /api/avisos {ruta, datos}`, sin usuario: lo que manda la gente desde las apps entra directo en el Buzón, con una copia en Firebase (`songs/fallitos`, `songs/solicitudes`). La clave la pone el móvil, así que el mismo aviso por los dos caminos sale una vez. Al abrir el Buzón se recoge también lo que dejan en Firebase las versiones anteriores.
+
+Si Firebase dejara de aceptar escrituras sin clave (las reglas, con `legacyPanelWrites` apagado), hace falta `FIREBASE_TOKEN` en Vercel: solo se usa cuando contesta 401 o 403.
+
 ## Cuándo se podrá quitar Firebase
 
 Cuando nadie tenga una versión anterior a MCM App 2.8 y MCM Cantoral 1.2. Los móviles con MCM App apuntan la suya en `pushTokens/<aparato>/appVersion`; de MCM Cantoral, en las tiendas. Se valora en septiembre de 2027. Entonces sobran la subida a Firebase del workflow, `songs/{data,tags,packs}` y la copia de los coros: con `COROS_COPIA=no` en Vercel deja de mirar y de escribir allí, y las apps nuevas dejan de usarlo de respaldo sin publicar otra versión. El directo se queda en Firebase.
@@ -105,5 +118,5 @@ Mientras el NAS y la nube convivan, se publica en uno de los dos: lo del NAS lle
 ## Probarlo aquí
 
 ```bash
-PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py scripts/admin/test_catalogo.py scripts/admin/test_coros.py scripts/admin/test_coros_editor.py   # la vacía entera
+PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py scripts/admin/test_catalogo.py scripts/admin/test_coros.py scripts/admin/test_coros_editor.py scripts/admin/test_app_cantoral.py scripts/admin/test_avisos.py   # la vacía entera
 ```

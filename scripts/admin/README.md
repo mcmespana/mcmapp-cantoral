@@ -914,6 +914,10 @@ de vez en cuando.
 - **Google**: hace falta un cliente OAuth de tipo web, con la dirección de vuelta que enseña Ajustes. Solo entran correos dados de alta, o quien viene del usuario para repartir. Quien ya tiene cuenta la vincula en Ajustes, Tu cuenta.
 - La sesión dura 60 días y se corta al quitar el acceso o cambiar la contraseña. Tests: `python -m pytest scripts/admin/test_acceso.py`.
 
+## Coros, ajustes de MCM Cantoral y avisos de las apps
+
+Solo con base de datos (`docs/BASE_DE_DATOS.md`): `coros.py` y `coros_editor.py`, `app_cantoral.py`, y `POST /api/avisos` en `server.py`. En local, sin `FIREBASE_URL`, pon `COROS_COPIA=no`: si no, espera a un Firebase que no está.
+
 ## La grabación de cada canción (`grabaciones.py`)
 
 - Con la letra se busca en LRCLIB (abierto, sin clave) quién la canta y cuánto dura, y con eso el vídeo en YouTube. Un vídeo es `seguro` cuando lo es del artista y se llama igual; el resto hay que oírlo.

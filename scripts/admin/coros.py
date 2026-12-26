@@ -39,7 +39,8 @@ Las apps solo se fían de un no (400, 409, 410 o 413) si trae su `error`; con cu
 cosa van a Firebase. Los datos tienen la forma que tienen allí. `copia` dice si sigue
 habiendo copia: cuando se apague (COROS_COPIA=no), las apps dejan de usarla de respaldo.
 
-Las del editor, en `/api/editor/coros`, están en `coros_editor.py`.
+Las del editor, en `/api/editor/coros`, están en `coros_editor.py`. Los ajustes de MCM
+Cantoral (`app_cantoral.py`) van por el mismo camino.
 """
 from __future__ import annotations
 
@@ -56,6 +57,7 @@ import base
 import nube
 
 CERROJO = 7_202_613
+CONFIG = "songs/cantoralConfig"  # {updatedAt, data}: el modo Navidad y la revisión de tiendas
 META = ("v", "name", "nameKey", "createdAt", "createdBy")
 RAMAS = ("playlists", "log", "repertorios")
 # Las de un coro no caducan. Se dice con una fecha y no quitándola: las apps de antes
@@ -127,9 +129,11 @@ COLUMNAS = ", ".join(Fila._fields)
 
 
 class Ambito(NamedTuple):
-    """De qué se habla: unas playlists y unos coros enteros. '*' son todos."""
+    """De qué se habla: unas playlists y unos coros enteros. '*' son todos.
+    `sueltos` son documentos con su ruta, que pueden cambiar pero no se borran."""
     listas: Union[Tuple[str, ...], str] = ()
     coros: Union[Tuple[str, ...], str] = ()
+    sueltos: Tuple[str, ...] = ()
 
     @property
     def filtro(self) -> Tuple[str, list]:
@@ -141,6 +145,9 @@ class Ambito(NamedTuple):
             elif que:
                 partes.append("(split_part(ruta, '/', 1) = %s and split_part(ruta, '/', 2) = any(%s))")
                 con += [raiz, list(que)]
+        if self.sueltos:
+            partes.append("ruta = any(%s)")
+            con.append(list(self.sueltos))
         return " or ".join(partes) or "false", con
 
 
@@ -274,6 +281,10 @@ class Docs:
             for coro in a.coros:
                 v, marcas[ruta_coro(coro)] = self.nube.lee(ruta_coro(coro))
                 docs.update(trocea(coro, v))
+        for ruta in a.sueltos:
+            v, marcas[ruta] = self.nube.lee(ruta)
+            if isinstance(v, dict):
+                docs[ruta] = v
         return Alli(docs, marcas)
 
     def _creible(self, a: Ambito, filas: Dict[str, Fila], alli: Alli) -> bool:
@@ -300,6 +311,8 @@ class Docs:
                     continue
                 if hay == f.huella or hay in f.subidas:
                     pass  # es lo nuestro: faltaba apuntarlo
+                elif not hay and ruta in a.sueltos:
+                    pass  # allí se ha perdido, y esto no se borra: se vuelve a poner
                 elif not (f.cambiada or _llega_tarde(suyo, f.datos)) or (hay and _cuando(suyo, 0) > _cuando(f.datos, f.cambiado.timestamp() * 1000)):
                     self._version(c, ruta, suyo, "firebase", una_linea((suyo or {}).get("by"), 60),
                                   str((suyo or {}).get("ownerDeviceId") or "")[:80])
@@ -418,7 +431,7 @@ class Docs:
         for que, ruta in ((a.listas, ruta_lista), (a.coros, ruta_coro)):
             if que == "*" and not any(r.startswith(ruta("")) for r in filas) or que != "*" and any(ruta(x) not in filas for x in que):
                 return True
-        return False
+        return any(ruta not in filas for ruta in a.sueltos)
 
     def al_dia(self, a: Ambito, pendientes: bool = True) -> Dict[str, Fila]:
         """Lo que hay ahora, y de paso los dos sitios iguales."""
@@ -448,7 +461,8 @@ class Docs:
             return len(rutas)
         coros = sorted({r.split("/")[1] for r in rutas if r.startswith("choirs/")})
         listas = sorted({r.split("/")[1] for r in rutas if r.startswith("playlistShares/")})
-        for a in [*(Ambito(coros=(x,)) for x in coros), *(Ambito(listas=(x,)) for x in listas)][:hasta]:
+        sueltos = sorted(r for r in rutas if not r.startswith(("choirs/", "playlistShares/")))
+        for a in [*(Ambito(sueltos=(x,)) for x in sueltos), *(Ambito(coros=(x,)) for x in coros), *(Ambito(listas=(x,)) for x in listas)][:hasta]:
             if self._contesta():
                 self.al_dia(a, pendientes=False)
         return self.sin_copiar()
@@ -533,6 +547,7 @@ class Donde:
 class Coros:
     def __init__(self, firebase: Optional[nube.Firebase]):
         self.docs = Docs(firebase)
+        self.al_barrer: List[Callable[[], object]] = []  # lo que también se repasa cada día
 
     @property
     def copia(self) -> bool:
@@ -572,6 +587,8 @@ class Coros:
         self.docs.al_dia(Ambito(coros="*"), pendientes=False)
         listas = self.docs.al_dia(Ambito(listas="*"), pendientes=False)
         self.recoloca({r: f.datos for r, f in listas.items() if f.viva})
+        for repasa in self.al_barrer:
+            repasa()
         return self.docs.pendientes(200)
 
     def recoloca(self, listas: Dict[str, dict]) -> None:
@@ -735,7 +752,7 @@ def apunte_bueno(x) -> Optional[Tuple[str, dict]]:
     return x["clave"], {"at": hora(x.get("at")), "code": x["clave"][-4:], "songs": x["songs"][:300]}
 
 
-RUTAS = ("/api/coros", "/api/listas")
+RUTAS = ("/api/coros", "/api/listas", "/api/avisos")
 
 
 def es_publica(ruta: str) -> bool:

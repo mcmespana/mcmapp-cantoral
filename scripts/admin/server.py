@@ -39,6 +39,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -69,6 +70,7 @@ import doceacordes_import as da  # noqa: E402
 import chordpro as cp  # noqa: E402  (módulo común: parseo campos ↔ directivas)
 import song_import as si  # noqa: E402  (canciones sueltas: texto pegado → .cho)
 import base  # noqa: E402  (la base de datos, si la hay)
+import nube  # noqa: E402  (Firebase)
 import ai_review  # noqa: E402  (segunda mirada con Claude: señala, no reescribe)
 import musicxml_import as mxi  # noqa: E402  (🎼 MusicXML de MuseScore, Finale… → ABC)
 import tonos_abc  # noqa: E402  (🎼 revisión de tono de las partituras)
@@ -3676,6 +3678,7 @@ def _flatten_fallitos(raw) -> Dict[str, dict]:
       A) categoría → array de items
       B) categoría → id → item (mapa directo)
       C) categoría → nombreCanción → id → item (estructura del ejemplo)
+      D) id → item: lo que avisa sola la app cuando no puede leer una canción
 
     La clave compuesta (categoría[/canción]/id) es estable entre consultas para
     poder fundir con el histórico sin duplicar.
@@ -3699,6 +3702,12 @@ def _flatten_fallitos(raw) -> Dict[str, dict]:
 
     for cat_key, level1 in raw.items():
         if not level1:
+            continue
+        # D) id → item
+        if isinstance(level1, dict) and isinstance(level1.get("message"), str):
+            linea = f" en la línea {level1['line']}" if isinstance(level1.get("line"), int) else ""
+            out[cat_key] = {**level1, "songTitle": level1.get("title") or "Sin título", "songFilename": level1.get("filename"),
+                            "description": f"La app no la puede leer: error{linea}. {level1['message']}"}
             continue
         # A) categoría → array
         if isinstance(level1, list):
@@ -3743,12 +3752,18 @@ def _load_peticiones_file() -> dict:
     return {"updatedAt": None, "solicitudes": {}, "fallitos": {}}
 
 
-def _save_peticiones_file(data: dict) -> None:
+@contextmanager
+def _cambia_peticiones():
+    """Las peticiones para modificarlas, y se guardan al salir. Con base de datos,
+    de uno en uno: mientras alguien mira el Buzón puede llegar un aviso."""
     if base.hay():
         with _peticiones_doc.cambiar() as d:
-            d.clear()
-            d.update(data)
+            if not d:
+                d.update(_load_peticiones_file())
+            yield d
         return
+    data = _load_peticiones_file()
+    yield data
     PETICIONES_DIR.mkdir(parents=True, exist_ok=True)
     PETICIONES_FILE.write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -3816,7 +3831,6 @@ def api_peticiones_get():
 def api_peticiones_refresh():
     """Consulta Firebase (songs/solicitudes y songs/fallitos), funde con el
     histórico local y lo persiste en peticiones/peticiones.json."""
-    data = _load_peticiones_file()
     try:
         sol_raw = _fb_get_json("songs/solicitudes")
         fal_raw = _fb_get_json("songs/fallitos")
@@ -3833,12 +3847,11 @@ def api_peticiones_refresh():
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     sol_fetched = sol_raw if isinstance(sol_raw, dict) else {}
     fal_fetched = _flatten_fallitos(fal_raw)
-    new_sol = _merge_peticiones(data["solicitudes"], sol_fetched, now)
-    new_fal = _merge_peticiones(data["fallitos"], fal_fetched, now)
-    data["updatedAt"] = now
-    _save_peticiones_file(data)
-
-    summary = _peticiones_summary(data)
+    with _cambia_peticiones() as data:
+        new_sol = _merge_peticiones(data["solicitudes"], sol_fetched, now)
+        new_fal = _merge_peticiones(data["fallitos"], fal_fetched, now)
+        data["updatedAt"] = now
+        summary = _peticiones_summary(data)
     summary["new_solicitudes"] = new_sol
     summary["new_fallitos"] = new_fal
     summary["fetched_solicitudes"] = len(sol_fetched)
@@ -3865,9 +3878,58 @@ def api_peticiones_estado():
             _fb_patch(f"songs/{tipo}/{pid}", {"status": status})
         except (OSError, RuntimeError) as e:
             abort(502, f"No he podido apuntarlo en Firebase: {e}")
-    data[tipo][pid]["status"] = status
-    _save_peticiones_file(data)
-    return jsonify({"ok": True, **_peticiones_summary(data)})
+    with _cambia_peticiones() as data:
+        data[tipo][pid]["status"] = status
+        return jsonify({"ok": True, **_peticiones_summary(data)})
+
+
+_AVISO_ID_RX = re.compile(r"^-[A-Za-z0-9_-]{19}$")  # las claves que da Firebase, que se hacen en el móvil
+_AVISOS_MAX = 4000
+
+
+@app.route("/api/avisos", methods=["POST"])
+def api_avisos():
+    """Un fallo o una canción que piden desde una app (MCM App 2.8, MCM Cantoral 1.2).
+
+    Body: {ruta, datos}. `ruta` es la que tendría en Firebase dentro de `songs/`, donde lo
+    dejan las versiones de antes y también se copia: `solicitudes/<id>`, `fallitos/<id>` o
+    `fallitos/<categoría>/<título>/<id>`. Con el mismo `id` es el mismo aviso, así que si la
+    app no se entera de que ha llegado y lo deja en Firebase, no sale dos veces. Es público,
+    como aquello.
+    """
+    if not base.hay():
+        abort(404)
+    if len(request.get_data()) > 60_000:
+        abort(413, "Es demasiado largo.")
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    datos, partes = body.get("datos"), str(body.get("ruta") or "").split("/")
+    if (partes[0], len(partes)) not in (("solicitudes", 2), ("fallitos", 2), ("fallitos", 4)) or not _AVISO_ID_RX.match(partes[-1]) \
+            or not isinstance(datos, dict) or not nube.limpio(datos) or not coros.vale({p: datos for p in partes}):
+        abort(400, "Ese aviso no se entiende.")
+    tipo, dentro = partes[0], nube.limpio(datos)
+    for p in reversed(partes[1:]):
+        dentro = {p: dentro}
+    llega = _flatten_fallitos(dentro) if tipo == "fallitos" else dentro
+    if not llega:
+        abort(400, "Ese aviso no se entiende.")
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    (pid, item), = llega.items()
+    with _cambia_peticiones() as data:
+        if pid not in data[tipo]:
+            if len(data[tipo]) >= _AVISOS_MAX:
+                abort(503)
+            data[tipo][pid] = {**item, "_id": pid, "_firstSeen": now, "_lastFetched": now, "_inFirebase": False}
+    firebase = nube.de_entorno()
+    try:
+        # Con `null_etag` solo se pone si no está.
+        if firebase and firebase.pon("songs/" + "/".join(partes), datos, "null_etag"):
+            with _cambia_peticiones() as data:
+                if pid in data[tipo]:
+                    data[tipo][pid]["_inFirebase"] = True
+    except nube.SinNube as e:
+        print(f"   (aviso sin copiar: {e})")
+    return jsonify({"ok": True, "copia": firebase is not None})
 
 
 @app.route("/api/peticiones/commit", methods=["POST"])
@@ -3961,7 +4023,12 @@ grabaciones.register(app, app.extensions["solo_admin"])
 # Los coros y sus playlists, para las apps y para el editor.
 import coros  # noqa: E402
 import coros_editor  # noqa: E402
-coros_editor.register(app, coros.register(app, sys.modules[__name__]))
+_coros = coros.register(app, sys.modules[__name__])
+coros_editor.register(app, _coros)
+
+# Los ajustes de MCM Cantoral: Navidad, revisión de tiendas y contraseñas.
+import app_cantoral  # noqa: E402
+app_cantoral.register(app, _coros, app.extensions["catalogo"], app.extensions["solo_admin"])
 
 
 def _prewarm() -> None:

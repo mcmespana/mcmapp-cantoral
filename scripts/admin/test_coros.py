@@ -91,7 +91,7 @@ class AppVieja:
 def vieja(fb):
     v = AppVieja(fb)
     v.crea(CORO, "Coro Uno")
-    v.sube("1234", lista("01.a.cho"), CORO)
+    v.sube("1234", lista("01.a.cho", cuando=AHORA), CORO)  # todo cuenta desde AHORA, tarde lo que tarde
     return v
 
 
