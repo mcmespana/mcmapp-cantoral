@@ -37,6 +37,8 @@ Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/pac
 
 El índice se queda una hora en la red de Vercel y se borra de ella al publicar (`api/purga.js`, que solo puede ser Node). Así Python arranca unas pocas veces al día aunque pregunten miles de móviles: el cupo de CPU es de 4 horas al mes para **todos** los proyectos del equipo. Si el borrado no contesta, el índice vuelve a caducar cada minuto, solo hasta que vuelva a ir.
 
+**Cómo se enteran las apps.** No preguntan cada rato. Al publicar, después de borrar el índice, `renueva()` apunta la última versión en Firebase, en `songs/version` (por ejemplo `"345"`). Las apps abiertas escuchan ese dato y piden `/api/catalogo?foto=345`; además miran al abrirse y al deslizar la lista. Si no se puede apuntar, se enteran al volver a abrirse. Cuando se desplieguen las reglas de Firebase, `songs/version` necesita su regla de escritura o `FIREBASE_TOKEN` en Vercel.
+
 **Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
 
 ## Lo que guardan las apps
