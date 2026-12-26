@@ -241,6 +241,19 @@ def test_google_solo_deja_entrar_a_los_dados_de_alta():
         assert c.get("/api/ai/status").status_code == 401
 
 
+def test_google_en_vercel_vuelve_a_la_direccion_por_la_que_se_entro(monkeypatch):
+    with puerta() as nuevo:
+        con_google(con_admin(nuevo))
+        monkeypatch.setenv("VERCEL", "1")
+        for sitio in ("cantoraladmin.example.org", "otra.example.org"):
+            c = nuevo()
+            pide = {"base_url": f"https://{sitio}"}
+            ida = urllib.parse.urlsplit(c.get("/api/acceso/google/ir", **pide).headers["Location"])
+            assert dict(urllib.parse.parse_qsl(ida.query))["redirect_uri"] == f"https://{sitio}/api/acceso/google/vuelta"
+            # El editor es la web entera: «/nuevo/» allí no existe.
+            assert c.get("/api/acceso/google/vuelta", **pide).headers["Location"] == "/?fallo=google"
+
+
 def test_google_rechaza_lo_que_no_cuadra():
     with puerta() as nuevo:
         con_google(con_admin(nuevo))
