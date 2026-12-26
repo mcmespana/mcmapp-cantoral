@@ -36,25 +36,13 @@ def format_version(major, minor):
 # desde el módulo común `chordpro` (cp.parse_basic_meta / cp.parse_media /
 # cp.strip_media), única fuente del mapeo campos ↔ directivas.
 
-# Función principal
-def main():
-    # Directorio donde está este script
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    # Asumimos ../songs desde scripts/
-    songs_dir = os.path.abspath(os.path.join(script_dir, '..', 'songs'))
-
+# El cantoral entero, tal y como lo leen las apps. `dice` cuenta cómo va: el
+# editor de la nube (`admin/catalogo.py`) lo llama callado.
+def genera(songs_dir, dice=print):
     # Carga el índice base
-    print(f"🔍 Leyendo índice base desde: {os.path.join(songs_dir, 'indice.json')}")
+    dice(f"🔍 Leyendo índice base desde: {os.path.join(songs_dir, 'indice.json')}")
     with open(os.path.join(songs_dir, 'indice.json'), encoding='utf-8') as f:
         indice = json.load(f)
-
-    # Calcula siguiente versión
-    major, minor = find_latest_version(songs_dir)
-    new_major, new_minor = bump_version(major, minor)
-    version_str = format_version(new_major, new_minor)
-    new_fname = f"songs-v{version_str}.json"
-    new_path = os.path.join(songs_dir, new_fname)
-    print(f"🚀 Generando nueva versión: {new_fname}")
 
     # Catálogo de etiquetas (opcional). Solo se usa para avisar de las que
     # aparecen en los .cho sin estar declaradas: las etiquetas son LIBRES y
@@ -72,7 +60,7 @@ def main():
     result = {}  # Diccionario final que se volcará a JSON
 
     # Mapea carpetas como "A"->"A. Entrada"
-    print(f"📂 Buscando carpetas en: {songs_dir}")
+    dice(f"📂 Buscando carpetas en: {songs_dir}")
     folders = [d for d in os.listdir(songs_dir)
                if os.path.isdir(os.path.join(songs_dir, d)) and re.match(r'^[A-Z]\.', d)]
     prefix_map = {f.split('.')[0]: f for f in folders}
@@ -83,7 +71,7 @@ def main():
         prefix = title.split('.')[0].strip()  # "A" de "A. Entrada"
         folder = prefix_map.get(prefix)
         if not folder:
-            print(f"⚠️ No hay carpeta para '{cat_key}' ({title}), la salto.")
+            dice(f"⚠️ No hay carpeta para '{cat_key}' ({title}), la salto.")
             continue
 
         cat_path = os.path.join(songs_dir, folder)
@@ -91,10 +79,10 @@ def main():
         cho_files = sorted(f for f in os.listdir(cat_path) if f.lower().endswith('.cho'))
         # Si no hay .cho, omite esta categoría
         if not cho_files:
-            print(f"⚠️ Carpeta '{folder}' sin archivos .cho, omitiendo categoría '{cat_key}'.")
+            dice(f"⚠️ Carpeta '{folder}' sin archivos .cho, omitiendo categoría '{cat_key}'.")
             continue
 
-        print(f"🎯 Procesando '{cat_key}' en '{folder}' con {len(cho_files)} archivos")
+        dice(f"🎯 Procesando '{cat_key}' en '{folder}' con {len(cho_files)} archivos")
         songs = []
         # Para cada archivo .cho,
         for fname in cho_files:
@@ -151,7 +139,7 @@ def main():
                 entry['tags'] = tags
                 for slug in tags:
                     tag_counts[slug] = tag_counts.get(slug, 0) + 1
-            print(f"   🎵 {fname} -> {entry['title']} (Key={entry['key']}, Capo={entry['capo']})")
+            dice(f"   🎵 {fname} -> {entry['title']} (Key={entry['key']}, Capo={entry['capo']})")
             songs.append(entry)
 
         # Solo si hay canciones, añadimos la categoría
@@ -163,10 +151,6 @@ def main():
             # Mapa por slug (como songs/tags): Firebase se lleva mejor con
             # objetos que con arrays. El orden va en `order`.
             result[cat_key]['subcategories'] = subcats[cat_key]
-
-    # Escribe el JSON final
-    with open(new_path, 'w', encoding='utf-8') as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
 
     # «También en» que apunta a una categoría o subcategoría que no existe:
     # la canción no aparecería en ningún sitio nuevo. Mejor saberlo ya.
@@ -185,34 +169,56 @@ def main():
                     counts[sub or ''] = counts.get(sub or '', 0) + 1
             if not counts:
                 continue
-            print(f"\n🗂  Subcategorías de '{cat_key}':")
+            dice(f"\n🗂  Subcategorías de '{cat_key}':")
             for slug, info in sorted(subs.items(), key=lambda kv: kv[1].get('order', 99)):
-                print(f"   {info.get('short', ''):>3} {info['title']:<28} {counts.get(slug, 0):>3}")
+                dice(f"   {info.get('short', ''):>3} {info['title']:<28} {counts.get(slug, 0):>3}")
             if counts.get(''):
-                print(f"       {'(sin subcategoría)':<28} {counts['']:>3}")
+                dice(f"       {'(sin subcategoría)':<28} {counts['']:>3}")
     if sub_warnings:
-        print("\n⚠️  Subcategorías / «también en» a revisar:")
+        dice("\n⚠️  Subcategorías / «también en» a revisar:")
         for w in sub_warnings:
-            print(f"   - {w}")
+            dice(f"   - {w}")
 
     # Aviso de higiene del vocabulario: el momento barato de cazar un typo es
     # cuando la etiqueta aparece por primera vez, antes de que se consolide.
     if tag_counts:
         total = sum(tag_counts.values())
-        print(f"\n🏷  {len(tag_counts)} etiquetas en {total} usos:")
+        dice(f"\n🏷  {len(tag_counts)} etiquetas en {total} usos:")
         for slug, count in sorted(tag_counts.items(), key=lambda kv: (-kv[1], kv[0])):
             mark = '  ' if slug in tag_catalog else '🆕'
             label = (tag_catalog.get(slug) or {}).get('label') or cp.pretty_tag_label(slug)
-            print(f"   {mark} {slug:<24} {count:>3}  {label}")
+            dice(f"   {mark} {slug:<24} {count:>3}  {label}")
         nuevas = [s for s in tag_counts if s not in tag_catalog]
         if nuevas:
-            print(f"   → Sin declarar en songs/{cp.TAG_CATALOG_FILENAME} "
+            dice(f"   → Sin declarar en songs/{cp.TAG_CATALOG_FILENAME} "
                   f"({len(nuevas)}): {', '.join(sorted(nuevas))}")
-            print("     Funcionan igual; decláralas cuando se consoliden "
+            dice("     Funcionan igual; decláralas cuando se consoliden "
                   "(o desde el admin, pestaña 🏷 Etiquetas).")
         huerfanas = [s for s in tag_catalog if s not in tag_counts]
         if huerfanas:
-            print(f"   ⚠️  Declaradas pero sin usar: {', '.join(sorted(huerfanas))}")
+            dice(f"   ⚠️  Declaradas pero sin usar: {', '.join(sorted(huerfanas))}")
+
+    return result
+
+# Función principal
+def main():
+    # Directorio donde está este script
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    # Asumimos ../songs desde scripts/
+    songs_dir = os.path.abspath(os.path.join(script_dir, '..', 'songs'))
+    result = genera(songs_dir)
+
+    # Calcula siguiente versión
+    major, minor = find_latest_version(songs_dir)
+    new_major, new_minor = bump_version(major, minor)
+    version_str = format_version(new_major, new_minor)
+    new_fname = f"songs-v{version_str}.json"
+    new_path = os.path.join(songs_dir, new_fname)
+    print(f"🚀 Generando nueva versión: {new_fname}")
+
+    # Escribe el JSON final
+    with open(new_path, 'w', encoding='utf-8') as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
 
     print(f"✅ ¡Hecho! {new_path} creado.")
 

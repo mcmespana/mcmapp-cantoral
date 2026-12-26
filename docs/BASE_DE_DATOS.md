@@ -3,10 +3,10 @@
 Con `DATABASE_URL`, el editor de Vercel guarda en Postgres (Neon). Sin ella, en producción de Vercel sale el modo prueba, y en el NAS se guarda en git como siempre.
 
 ```
-Editor ── se guarda solo ──► Postgres ── Publicar ──► GitHub Actions ──► repositorio y apps
+Editor ── se guarda solo ──► Postgres ◄── guardan ── MCM App 2.8 y Cantoral 1.2
+                                │  └── /api/catalogo ──► las leen
+                                └── Publicar ──► GitHub Actions ──► repositorio ──► Firebase ──► versiones anteriores
 ```
-
-Las apps no notan nada: siguen leyendo lo que sale del repositorio.
 
 ## Qué se guarda
 
@@ -15,6 +15,7 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | Tabla | Qué |
 | --- | --- |
 | `archivos` | Lo que hay ahora: canciones, repertorios, etiquetas y categorías, con su ruta de siempre |
+| `canciones` | Una vista de `archivos` para mirar solo las canciones: categoría, número, título, autor, tono y texto |
 | `versiones`, `publicaciones` | Todo lo que ha habido, quién y cuándo |
 | `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
 | `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
@@ -22,6 +23,25 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | `presencia` | Quién está dentro y en qué canción |
 
 La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub, la de YouTube y la contraseña del correo están en `documentos`: quien tenga la conexión a la base las puede leer.
+
+Cada canción se guarda entera, en ChordPro, y eso es lo que manda. Se pensó (26/12/2026) en repartirla en columnas y se descartó: el editor, las apps, el NAS y GitHub hablan el mismo formato, y habría que traducir en cada paso sin ganar nada.
+
+## Lo que leen las apps
+
+`scripts/admin/catalogo.py`. Desde MCM App 2.8 y MCM Cantoral 1.2, las apps leen de aquí y solo van a Firebase si esto no contesta. Es público, como el repositorio, y solo lleva lo publicado.
+
+- `GET /api/catalogo`: el índice (1 KB). La huella de cada categoría, de las etiquetas y de los repertorios.
+- `GET /api/catalogo/<huella>.json`: ese trozo. No cambia nunca, así que cada aparato lo baja una vez.
+
+Los datos tienen la misma forma que `songs/data`, `songs/tags/data` y `songs/packs/data`, que salen de las mismas funciones. Contesta la red de Vercel y casi nunca se despierta a Neon: al publicar se llama a `renueva()`. **Las apps comparan huellas, no fechas, y no hacen caso de los campos que no conozcan**: se puede añadir, pero no quitar ni cambiar lo que hay.
+
+## Lo que guardan las apps
+
+La API es la de siempre, `/api/app/*`. Con base de datos, cada petición trabaja en una carpeta de usar y tirar con el cantoral publicado y al acabar publica lo que haya cambiado (`scripts/admin/taller.py`), sin pasar por la mesa. Lo que alguien tenga a medias en esas canciones lo junta su navegador, igual que cuando llega algo de GitHub.
+
+## Cuándo se podrá quitar Firebase
+
+Cuando nadie tenga una versión anterior a MCM App 2.8 y MCM Cantoral 1.2. Los móviles con MCM App apuntan la suya en `pushTokens/<aparato>/appVersion`; de MCM Cantoral, en las tiendas. Entonces sobran la subida a Firebase del workflow y `songs/{data,tags,packs}`. El directo, los coros, las playlists y la configuración de Navidad se quedan en Firebase.
 
 ## Editar entre varios
 
@@ -58,5 +78,5 @@ Mientras el NAS y la nube convivan, se publica en uno de los dos: lo del NAS lle
 ## Probarlo aquí
 
 ```bash
-PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py   # la vacía entera
+PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py scripts/admin/test_catalogo.py   # la vacía entera
 ```

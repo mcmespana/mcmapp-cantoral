@@ -4,4 +4,5 @@ anthropic>=1.13
 pypdf>=4
 psycopg[binary]>=3.2
 psycopg_pool>=3.2
+vercel-cache>=0.9
 pyjwt[crypto]>=2.8

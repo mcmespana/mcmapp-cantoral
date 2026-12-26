@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""El cantoral publicado, para que lo lean las apps (MCM App 2.8, MCM Cantoral 1.2).
+
+  GET /api/catalogo                 el índice: qué hay y la huella de cada trozo
+  GET /api/catalogo/<huella>.json   un trozo; con esa huella no cambia nunca
+
+Un trozo es una categoría con sus canciones, las etiquetas o los repertorios.
+La app compara las huellas con las suyas y baja solo los que no tiene. Los datos
+son los mismos, y con la misma forma, que `songs/data`, `songs/tags/data` y
+`songs/packs/data` de Firebase, que siguen leyendo las versiones de antes.
+
+Es público, como el repositorio, y solo lleva lo publicado: nada a medias.
+
+Las apps preguntan mucho y Neon tiene unas horas al mes para estar despierta, así
+que casi nunca se llega a ella: contesta la red de Vercel y, si no, su caché, donde
+está el cantoral ya montado y cuál es la última versión. Al publicar se llama a
+`renueva()`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import threading
+from pathlib import Path
+from typing import Dict, Optional
+
+from flask import Flask, Response, abort, jsonify, request
+
+import base
+import chordpro as cp
+import crear_songs_json
+import packs as pk
+
+RUTA = "/api/catalogo"
+FORMATO = 1  # si cambia lo que se monta, súbelo: lo guardado con el de antes no vale
+ULTIMA_DURA = 20 * 60  # segundos; por si alguna vez no se llega a renovar
+MONTADO_DURA = 7 * 24 * 3600
+
+
+def escribe(archivos: Dict[str, str], donde: Path) -> None:
+    """Los archivos del cantoral, en una carpeta: así vale el código que lee del disco."""
+    for ruta, texto in archivos.items():
+        p = donde / ruta
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(texto, encoding="utf-8", newline="")
+
+
+def _como_firebase(x):
+    """Firebase no guarda lo vacío: sin quitarlo aquí, las apps verían otra cosa."""
+    if isinstance(x, dict):
+        limpio = {k: _como_firebase(v) for k, v in x.items()}
+        return {k: v for k, v in limpio.items() if v is not None} or None
+    if isinstance(x, list):
+        return [_como_firebase(v) for v in x] or None
+    return x
+
+
+def _json(x) -> str:
+    # Las claves, en orden, que es como las devuelve Firebase.
+    return json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _huella(texto: str) -> str:
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:24]
+
+
+def nodos(archivos: Dict[str, str]) -> dict:
+    """{songs, tags, packs}: lo que va en `songs/data`, `songs/tags/data` y `songs/packs/data`."""
+    with tempfile.TemporaryDirectory(prefix="catalogo-") as d:
+        raiz = Path(d)
+        escribe(archivos, raiz)
+        songs = crear_songs_json.genera(str(raiz / "songs"), dice=lambda *_: None)
+        tags = cp.resolve_tag_catalog(songs, cp.load_tag_catalog(raiz / "songs"))
+        packs, _ = pk.publish_payload(pk.SongIndex(pk.repo_rows(raiz / "songs")), raiz / "packs")
+    return {k: _como_firebase(v) or {} for k, v in (("songs", songs), ("tags", tags), ("packs", packs))}
+
+
+def monta(archivos: Dict[str, str], foto: str, cuando: int) -> dict:
+    """{indice, trozos: {huella: texto}} de una versión publicada."""
+    n = nodos(archivos)
+    trozos: Dict[str, str] = {}
+
+    def trozo(x) -> str:
+        texto = _json(x)
+        h = _huella(texto)
+        trozos[h] = texto
+        return h
+
+    partes = {k: trozo(n["songs"][k]) for k in sorted(n["songs"])}
+    return {"indice": {
+        "v": 1, "foto": foto,
+        "songs": {"updatedAt": cuando, "huella": _huella(_json(partes)), "partes": partes,
+                  "count": sum(len(c.get("songs") or []) for c in n["songs"].values())},
+        **{k: {"updatedAt": cuando, "huella": trozo(n[k])} for k in ("tags", "packs")},
+    }, "trozos": trozos}
+
+
+class Cache:
+    """La caché de Vercel. Donde no la hay (el NAS, en local) no guarda nada: la
+    de memoria que trae su librería no se enteraría de lo que publica otro proceso."""
+
+    def __init__(self):
+        self._c = None
+        if base.hay():
+            try:
+                from vercel.cache import RuntimeCache
+                self._c = RuntimeCache(namespace="cantoral-catalogo", strict=True)
+            except ImportError:
+                pass
+
+    def lee(self, clave: str):
+        if self._c is None:
+            return None
+        try:
+            return self._c.get(clave)
+        except Exception:  # noqa: BLE001 — sin caché se tarda más, y ya
+            return None
+
+    def pon(self, clave: str, valor, dura: int) -> None:
+        if self._c is None:
+            return
+        try:
+            self._c.set(clave, valor, {"ttl": dura})
+        except Exception as e:  # noqa: BLE001
+            print(f"   (caché de Vercel: {type(e).__name__})")
+
+
+class Catalogo:
+    def __init__(self, cantoral, cache: Optional[Cache] = None):
+        self.cantoral, self.cache = cantoral, cache or Cache()
+        self._montado: Optional[dict] = None
+        self._hilo = threading.Lock()
+
+    def renueva(self) -> None:
+        """Se acaba de publicar algo: la última es otra."""
+        antes = self.cache.lee("ultima")
+        try:
+            foto = self.cantoral.foto()
+        except Exception as e:  # noqa: BLE001 — lo publicado, publicado está: se verá más tarde
+            print(f"   (catálogo sin renovar: {type(e).__name__})")
+            return
+        if isinstance(antes, str) and antes != foto:
+            self.cache.pon("anterior", antes, ULTIMA_DURA)
+        self.cache.pon("ultima", foto, ULTIMA_DURA)
+
+    def _ultima(self) -> str:
+        foto = self.cache.lee("ultima")
+        if not isinstance(foto, str):
+            foto = self.cantoral.foto()
+            self.cache.pon("ultima", foto, ULTIMA_DURA)
+        return foto
+
+    def ahora(self) -> dict:
+        """El cantoral publicado, montado."""
+        foto = self._ultima()
+        with self._hilo:
+            if self._montado and self._montado["indice"]["foto"] == foto:
+                return self._montado
+            m = self.cache.lee(f"montado-{FORMATO}-{foto}")
+            if not isinstance(m, dict):
+                foto, archivos = self.cantoral.estado()
+                m = monta(archivos, foto, self.cantoral.cuando(foto))
+                self.cache.pon(f"montado-{FORMATO}-{foto}", m, MONTADO_DURA)
+            self._montado = m
+            return m
+
+    def trozo(self, huella: str) -> Optional[str]:
+        texto = self.ahora()["trozos"].get(huella)
+        if texto is None:
+            # Justo tras publicar, la red de Vercel aún da un momento el índice de antes.
+            m = self.cache.lee(f"montado-{FORMATO}-{self.cache.lee('anterior')}")
+            texto = m["trozos"].get(huella) if isinstance(m, dict) else None
+        return texto
+
+
+def register(app: Flask, cantoral) -> Catalogo:
+    catalogo = Catalogo(cantoral)
+
+    @app.after_request
+    def catalogo_desde_otra_web(resp):
+        # MCM App también es una web, en otra dirección.
+        if request.path.startswith(RUTA):
+            resp.headers["Access-Control-Allow-Origin"] = "*"
+        return resp
+
+    @app.route(RUTA)
+    def catalogo_indice():
+        r = jsonify(catalogo.ahora()["indice"])
+        r.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+        # `stale-if-error`: si esto falla, se sigue dando lo último que se dio.
+        r.headers["Vercel-CDN-Cache-Control"] = "max-age=20, stale-while-revalidate=40, stale-if-error=86400"
+        return r
+
+    @app.route(f"{RUTA}/<huella>.json")
+    def catalogo_trozo(huella: str):
+        texto = catalogo.trozo(huella)
+        if texto is None:
+            # De una versión anterior. La app vuelve a pedir el índice.
+            abort(404, "Ese trozo ya no está: hay una versión más nueva.")
+        return Response(texto, mimetype="application/json", headers={
+            "Cache-Control": "public, max-age=31536000, immutable", "Vercel-CDN-Cache-Control": "max-age=31536000"})
+
+    return catalogo
