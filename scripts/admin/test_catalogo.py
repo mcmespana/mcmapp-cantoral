@@ -96,6 +96,31 @@ def test_no_se_llega_a_la_base_de_datos_si_no_hay_nada_nuevo():
     assert "más" not in cat.Catalogo(k, m).trozo(vieja) and otra_maquina.trozo("nada") is None
 
 
+def test_la_red_guarda_el_indice_mucho_solo_si_se_deja_borrar():
+    k, m, borrados = Cantoral(TODO), Memoria(), []
+
+    def borra(va):
+        return lambda: borrados.append(m.lee("ultima")) or va
+
+    c = cat.Catalogo(k, m, borra(True))
+    assert c.en_la_red() == c.en_la_red() == cat.RED_LARGA and len(borrados) == 1  # se prueba una vez
+    k.cambia({A: CHO + "[D]más\n"})
+    c.renueva()
+    assert borrados[-1] == "2"  # se borra cuando ya se sabe cuál es la nueva
+    cat.Catalogo(k, m, borra(False)).renueva()
+    assert c.en_la_red() == cat.RED_CORTA
+
+
+def test_fuera_de_vercel_no_se_borra_nada(monkeypatch):
+    monkeypatch.setattr(cat.urllib.request, "urlopen", lambda *a, **k: pytest.fail("no hay red que borrar"))
+    for v in ("VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL"):
+        monkeypatch.delenv(v, raising=False)
+    assert cat.borra_de_la_red() is False
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "ejemplo.test")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    assert cat.borra_de_la_red() is False
+
+
 def test_si_falla_al_renovar_lo_publicado_no_se_pierde():
     k = Cantoral(TODO)
     k.foto = lambda: 1 / 0
@@ -111,7 +136,7 @@ def test_las_rutas_son_publicas_y_se_guardan_en_la_red(monkeypatch):
     assert c.get("/api/editor/estado").status_code == 401
     r = c.get("/api/catalogo")
     assert r.status_code == 200 and r.headers["Access-Control-Allow-Origin"] == "*"
-    assert "stale-if-error" in r.headers["Vercel-CDN-Cache-Control"]
+    assert r.headers["Vercel-CDN-Cache-Control"] == cat.RED_CORTA and r.headers["Vercel-Cache-Tag"] == "catalogo"
     t = c.get(f"/api/catalogo/{r.json['songs']['partes']['ofertorio']}.json")
     assert t.json["songs"][0]["title"] == "01. Pan" and "immutable" in t.headers["Cache-Control"]
     no = c.get("/api/catalogo/abc.json")
