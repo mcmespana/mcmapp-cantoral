@@ -19,15 +19,21 @@ seguridad contra lo que la IA se invente.
 Configuración, de más a menos prioridad:
   1. ⚙️ Ajustes del admin (modelo, esfuerzo, automático) → .admin-settings.json
   2. Variables de entorno CANTORAL_AI_MODEL / CANTORAL_AI_EFFORT
-  3. Por defecto: claude-opus-5-5, esfuerzo high, automático sí.
+  3. Por defecto: el último Sonnet que haya, esfuerzo high, automático sí.
+Como modelo vale un id (claude-…) o «sonnet» y «opus», que son siempre el último
+de esa familia: la API no tiene un nombre que lo siga, así que se mira en la
+lista de modelos de la cuenta. «A fondo» es la segunda opinión: usa el último
+Opus para esa vez, sin cambiar los ajustes.
 La clave se pone en Ajustes (queda en .admin-settings.json, solo legible por el
 servidor) o en la variable de entorno ANTHROPIC_API_KEY. Nunca en el repo.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -38,7 +44,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # Fuera de git (.gitignore): el commit del admin hace `git add -A`.
 SETTINGS_PATH = SCRIPT_DIR / ".admin-settings.json"
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "sonnet"
+# «El último de…», y el que se usa si no se puede mirar cuál es: el último con
+# el que se ha escrito esto.
+LATEST = {"sonnet": "claude-sonnet-5-6", "opus": "claude-opus-5-6"}
+THOROUGH = "opus"
 DEFAULT_EFFORT = "high"
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 # Modelos que aceptan el reintento automático del servidor ante un rechazo de
@@ -97,6 +107,8 @@ Cómo es el resultado:
 Mi=E, Fa=F, Sol=G, La=A, Si=B; "sim" = Bm).
 - {soc} y {eoc} rodean un estribillo. Los estribillos van escritos enteros cada \
 vez que se cantan, a propósito: que se repitan NO es un error.
+- {chorus} es una llamada al estribillo que ya está escrito antes: vale igual. No \
+la cambies por el estribillo entero ni la quites.
 - {x_acordes_deducidos: …} delante de una estrofa = el original no traía acordes \
 ahí y el conversor los copió de otra estrofa sílaba a sílaba. Puedes recolocar \
 o quitar esos acordes si no son verosímiles, pero NUNCA toques ni borres la \
@@ -156,7 +168,7 @@ def save_settings(changes: Dict[str, object]) -> Dict[str, object]:
     with _doc.cambiar() as data:
         if "model" in changes:
             m = str(changes["model"] or "").strip()
-            if m and not m.startswith("claude-"):
+            if m and m not in LATEST and not m.startswith("claude-"):
                 raise ValueError("El modelo debe ser un id de Claude (claude-…)")
             data["ai_model"] = m  # "" = volver al de por defecto
         if "effort" in changes:
@@ -175,9 +187,23 @@ def save_settings(changes: Dict[str, object]) -> Dict[str, object]:
     return data
 
 
-def model_name() -> str:
+def model_choice() -> str:
+    """Lo elegido: un id, o «sonnet» u «opus» para ir siempre al último."""
     return (str(load_settings().get("ai_model") or "") or os.environ.get("CANTORAL_AI_MODEL")
             or DEFAULT_MODEL).strip()
+
+
+def _latest(line: str) -> str:
+    """El último modelo de una familia, de la lista de la cuenta si se ha pedido ya."""
+    for m in _models_cache.get("items") or []:  # type: ignore[union-attr]
+        if m["line"] == line and m["structured"]:
+            return m["id"]  # vienen de más nuevo a más viejo
+    return LATEST[line]
+
+
+def model_name(choice: str = "") -> str:
+    choice = choice or model_choice()
+    return _latest(choice) if choice in LATEST else choice
 
 
 def effort() -> str:
@@ -201,11 +227,8 @@ def has_key() -> bool:
 
 
 def has_package() -> bool:
-    try:
-        import anthropic  # noqa: F401  (aquí dentro: el admin funciona sin el paquete)
-    except ImportError:
-        return False
-    return True
+    # Se busca sin cargarlo: cargarlo son segundos, y esto se pregunta al abrir Ajustes.
+    return "anthropic" in sys.modules or importlib.util.find_spec("anthropic") is not None
 
 
 # En el NAS el paquete va dentro de la imagen de Docker: con un `git pull` y un
@@ -228,7 +251,7 @@ def key_hint() -> Dict[str, str]:
 
 def status() -> Dict[str, object]:
     missing = "" if is_configured() else ("key" if not has_key() else "package")
-    return {"enabled": is_configured(), "missing": missing, "model": model_name(), "effort": effort(),
+    return {"enabled": is_configured(), "missing": missing, "model": model_choice(), "effort": effort(),
             "auto": auto_enabled(), "key": key_hint(), "default_model": DEFAULT_MODEL, "efforts": EFFORTS}
 
 
@@ -278,8 +301,10 @@ def list_models(client=None, force: bool = False) -> List[Dict[str, object]]:
 
             efforts = [e for e in EFFORTS if sup("effort", e)] if sup("effort") else []
             created = getattr(m, "created_at", None)
+            family = re.match(r"claude-([a-z]+)-", m.id)
             out.append({
                 "id": m.id,
+                "line": getattr(m, "line", None) or (family[1] if family else ""),
                 "name": getattr(m, "display_name", "") or m.id,
                 "created_at": created.isoformat() if hasattr(created, "isoformat") else str(created or ""),
                 "structured": sup("structured_outputs") is not False,
@@ -406,7 +431,7 @@ def _call(client, model: str, content, system: str = SYSTEM, schema: dict = SCHE
         raise
 
 
-def why_failed(e: Exception) -> str:
+def why_failed(e: Exception, model: str = "") -> str:
     """El fallo de la API, dicho para quien lo tiene que arreglar."""
     code = getattr(e, "status_code", None)
     msg = str(getattr(e, "message", None) or e)
@@ -417,7 +442,7 @@ def why_failed(e: Exception) -> str:
     if code == 403:
         return "La clave de Claude no tiene permiso para esto. Prueba con otro modelo en Ajustes."
     if code == 404:
-        return f"El modelo {model_name()} no está en esta cuenta. Elige otro en Ajustes."
+        return f"El modelo {model or model_name()} no está en esta cuenta. Elige otro en Ajustes."
     if code == 413:
         return "Es demasiado grande. Prueba con menos páginas."
     if code == 429:
@@ -428,8 +453,10 @@ def why_failed(e: Exception) -> str:
 
 
 def ask_json(content, *, system: str, schema: dict, what: str, client=None,
-             stream: bool = False, max_tokens: int = 16000):
+             stream: bool = False, max_tokens: int = 16000, thorough: bool = False):
     """Una petición a Claude con salida JSON. Devuelve (datos, modelo).
+
+    `thorough`: con el último Opus, sea cual sea el modelo elegido.
 
     `content`: el mensaje del usuario (texto, o bloques de imagen/documento y
     texto). `what` es lo que se pide, para los mensajes de error («la
@@ -437,16 +464,29 @@ def ask_json(content, *, system: str, schema: dict, what: str, client=None,
     mensaje que se puede enseñar tal cual.
     """
     client = client or _client()
-    model = model_name()
+    choice = THOROUGH if thorough else model_choice()
+    if choice in LATEST:
+        try:
+            list_models(client)  # cacheada: es la que dice cuál es el último
+        except ReviewError:
+            pass  # si la clave no vale, lo dirá la petición
+    model = model_name(choice)
     try:
-        resp = _call(client, model, content, system, schema, stream, max_tokens)
+        try:
+            resp = _call(client, model, content, system, schema, stream, max_tokens)
+        except Exception as e:
+            # Uno recién salido puede pedir algo que aquí todavía no se sabe.
+            if choice not in LATEST or model == LATEST[choice] or getattr(e, "status_code", None) not in (400, 404):
+                raise
+            model = LATEST[choice]
+            resp = _call(client, model, content, system, schema, stream, max_tokens)
         if getattr(resp, "stop_reason", None) == "schema_enforcement_failed":
             # No ha dado con el formato: esa respuesta no vale, y repetir suele bastar.
             resp = _call(client, model, content, system, schema, stream, max_tokens)
     except ReviewError:
         raise
     except Exception as e:
-        raise ReviewError(why_failed(e)) from e
+        raise ReviewError(why_failed(e, model)) from e
 
     if getattr(resp, "stop_reason", None) == "refusal":
         raise ReviewError(f"El modelo ha rechazado {what}. Prueba otra vez o hazlo a mano.")
@@ -465,12 +505,12 @@ def ask_json(content, *, system: str, schema: dict, what: str, client=None,
 
 
 def correct(original: str, cho: str, notes: Optional[List[str]] = None,
-            categories: Optional[List[str]] = None, client=None) -> Dict[str, object]:
+            categories: Optional[List[str]] = None, client=None, thorough: bool = False) -> Dict[str, object]:
     """Pide la corrección. Devuelve {summary, edits, meta, model, dropped}."""
     if not cho.strip():
         raise ReviewError("No hay nada que corregir.")
     data, model = ask_json(build_user_message(original, cho, notes, categories), system=SYSTEM,
-                           schema=SCHEMA, what="la corrección", client=client)
+                           schema=SCHEMA, what="la corrección", client=client, thorough=thorough)
     raw = data.get("edits") or []
     edits = validate_edits(cho, raw)
     meta = data.get("meta") or {}

@@ -223,6 +223,46 @@ def test_list_models_sorted_with_capabilities():
     ai_review.SETTINGS_PATH.unlink(missing_ok=True)
 
 
+def test_latest_of_a_family():
+    from datetime import datetime
+
+    def modelo(ident, anio, line="", structured=True):
+        return SimpleNamespace(id=ident, display_name=ident, created_at=datetime(anio, 1, 1),
+                               capabilities={"structured_outputs": {"supported": structured}},
+                               **({"line": line} if line else {}))
+    old = dict(os.environ)
+    vacia = {"at": 0.0, "items": None}
+    try:
+        os.environ.pop("CANTORAL_AI_MODEL", None)
+        ai_review._models_cache.update(vacia)
+        ai_review.save_settings({"model": ""})
+        # Sin poder mirar la lista, el último que se conoce aquí.
+        assert ai_review.model_choice() == "sonnet" and ai_review.model_name() == "claude-sonnet-5-6"
+        lista = [modelo("claude-sonnet-5-6", 2026, "sonnet"), modelo("claude-sonnet-9", 2028, "sonnet"),
+                 modelo("claude-sonnet-10", 2029, "sonnet", False), modelo("claude-opus-9", 2030)]
+        c = FakeClient(models=lista)
+        ai_review.correct("t", "[G]x", client=c)
+        ai_review.correct("t", "[G]x", client=c, thorough=True)
+        assert [k["model"] for k in c.calls] == ["claude-sonnet-9", "claude-opus-9"]
+        assert ai_review.status()["model"] == "sonnet"
+        # Si el recién salido no admite la petición, se hace con el conocido.
+        malo = RuntimeError("no")
+        malo.status_code = 404
+        c = FakeClient(models=lista, fail_first=malo)
+        ai_review.correct("t", "[G]x", client=c)
+        assert [k["model"] for k in c.calls] == ["claude-sonnet-9", "claude-sonnet-5-6"]
+        # Un modelo fijo se respeta, y no se cambia por otro.
+        ai_review.save_settings({"model": "claude-sonnet-5-5"})
+        c = FakeClient(models=lista)
+        ai_review.correct("t", "[G]x", client=c)
+        assert c.calls[0]["model"] == "claude-sonnet-5-5"
+    finally:
+        ai_review._models_cache.update(vacia)
+        os.environ.clear()
+        os.environ.update(old)
+        ai_review.SETTINGS_PATH.unlink(missing_ok=True)
+
+
 if __name__ == "__main__":
     failed = 0
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_")]

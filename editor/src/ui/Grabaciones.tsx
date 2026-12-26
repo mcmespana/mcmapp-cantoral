@@ -149,7 +149,7 @@ export function Grabaciones() {
             {grupo('g-nada', 'Sin encontrar', g.va ? `Buscando, van ${g.va.hechas} de ${g.va.de}.` : g.agotada ? 'Por hoy no quedan búsquedas en YouTube. Mañana, más.' : g.clave || !manda || modo === 'prueba' ? 'Búscala tú y pega el enlace.' : 'Con una clave gratuita de Google se buscan solas.', nada,
               g.va ? <button type="button" onClick={pararBusqueda}>Parar</button>
                 : g.clave && !g.agotada ? porBuscar.length > 0 && <button type="button" onClick={() => buscarTodas(porBuscar.map((x) => x.f)).catch(avisarFallo)}><Search size={17} />Buscar {porBuscar.length === 1 ? 'la que falta' : `las ${porBuscar.length}`}</button>
-                  : !g.clave && manda && modo !== 'prueba' && <a className="boton" href={enlace('ajustes', 'grabaciones')}><KeyRound size={17} />Poner la clave</a>)}
+                  : !g.clave && manda && modo !== 'prueba' && <a className="boton" href={enlace('ajustes', 'sistema/youtube')}><KeyRound size={17} />Poner la clave</a>)}
           </div>
           {una && (
             <aside className="mirador" aria-label={una.f.titulo}>

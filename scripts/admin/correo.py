@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""El correo del cantoral: lo que se manda a una cuenta de Gmail sale en el Buzón.
+"""El correo del cantoral: lo que se manda a su dirección sale en el Buzón.
+
+La cuenta es una de la organización (Google Workspace, @movimientoconsolacion.com),
+un usuario de verdad: un alias o un grupo no tienen bandeja que leer. El
+administrador tiene que dejar que use IMAP con cualquier programa y la
+verificación en dos pasos. Una de Gmail normal también vale.
 
 Se lee por IMAP con una contraseña de aplicación, que se pone en Ajustes y no se
 devuelve nunca. Aquí no se guarda ningún mensaje ni se toca nada en la cuenta (ni
@@ -58,6 +63,17 @@ def _conecta() -> imaplib.IMAP4:
     return imaplib.IMAP4_SSL(SERVIDOR, ssl_context=ssl.create_default_context(), timeout=20)
 
 
+def _por_que(dicho: str) -> str:
+    """Lo que ha contestado Google al entrar, con lo que hay que hacer."""
+    if re.search(r"not enabled for IMAP|IMAP access is disabled", dicho, re.I):
+        return ("Esa cuenta no tiene permitido el IMAP. Se activa en la consola de administración de Google: "
+                "Aplicaciones, Google Workspace, Gmail, Acceso del usuario final.")
+    if re.search(r"web.?login|web browser", dicho, re.I):
+        return "Google quiere que entres una vez en esa cuenta con el navegador. Hazlo y prueba otra vez."
+    return ("Google no acepta ese correo con esa contraseña. Tiene que ser una contraseña de aplicación, "
+            "de 16 letras, creada desde esa misma cuenta.")
+
+
 @contextmanager
 def buzon(correo: str, clave: str) -> Iterator[imaplib.IMAP4]:
     """La bandeja de entrada, abierta solo para mirar."""
@@ -69,8 +85,7 @@ def buzon(correo: str, clave: str) -> Iterator[imaplib.IMAP4]:
         try:
             m.login(correo, clave)
         except imaplib.IMAP4.error as e:
-            raise Fallo("Gmail no acepta esa contraseña. Tiene que ser una contraseña de aplicación, "
-                        "de 16 letras, no la de la cuenta.") from e
+            raise Fallo(_por_que(str(e))) from e
         m.select("INBOX", readonly=True)
         yield m
     except (imaplib.IMAP4.error, OSError) as e:
