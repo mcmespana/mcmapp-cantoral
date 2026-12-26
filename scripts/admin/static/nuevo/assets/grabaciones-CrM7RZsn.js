@@ -1,4 +1,4 @@
-import{Fi as e,Gi as t,Wi as n,Zi as r,ca as i,ma as a,mi as o,sn as s,xi as c}from"./index-DmbbKpVt.js";var l=({medios:e})=>!e.video&&!e.youtube&&!e.audio&&!e.spotify,u=e=>`https://www.youtube.com/embed/${e.id}`,d=e=>`https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`,f=e=>e.canal.endsWith(` - Topic`),p=e=>e.canal.replace(/ - Topic$/,``);function m(e){let t=e.split(`
+import{Fi as e,Gi as t,Wi as n,Zi as r,ca as i,ma as a,mi as o,sn as s,xi as c}from"./index-D7dSDkt_.js";var l=({medios:e})=>!e.video&&!e.youtube&&!e.audio&&!e.spotify,u=e=>`https://www.youtube.com/embed/${e.id}`,d=e=>`https://i.ytimg.com/vi/${e.id}/mqdefault.jpg`,f=e=>e.canal.endsWith(` - Topic`),p=e=>e.canal.replace(/ - Topic$/,``);function m(e){let t=e.split(`
 `),r=n(t);return t.map((e,t)=>r[t].tipo===`letra`?a(i(e)).replace(/\s+/g,` `).trim():r[t].tipo===`dato`?null:``).filter(e=>e!==null).join(`
 `).replace(/\n{3,}/g,`
 
