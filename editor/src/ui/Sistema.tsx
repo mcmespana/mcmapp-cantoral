@@ -37,7 +37,7 @@ export function FilaClave({ cual, puesta, abre }: { cual: Cual; puesta?: string;
       <span>{nombre}<small className="debajo">{para}</small></span>
       <span className="botones">
         {puesta !== undefined && (puesta ? <span className="dice-bien"><Check size={17} />{puesta}</span> : <span className="falta">Falta</span>)}
-        <a className="boton" href={abre} aria-label={`${puesta ? 'Cambiar' : 'Poner'}: ${nombre}`}>{puesta ? 'Cambiar' : 'Poner'}</a>
+        {puesta !== undefined && <a className="boton" href={abre} aria-label={`${puesta ? 'Cambiar' : 'Poner'}: ${nombre}`}>{puesta ? 'Cambiar' : 'Poner'}</a>}
       </span>
     </li>
   );

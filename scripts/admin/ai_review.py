@@ -105,6 +105,8 @@ Cómo es el resultado:
 Mi=E, Fa=F, Sol=G, La=A, Si=B; "sim" = Bm).
 - {soc} y {eoc} rodean un estribillo. Los estribillos van escritos enteros cada \
 vez que se cantan, a propósito: que se repitan NO es un error.
+- {chorus} es una llamada al estribillo que ya está escrito antes: vale igual. No \
+la cambies por el estribillo entero ni la quites.
 - {x_acordes_deducidos: …} delante de una estrofa = el original no traía acordes \
 ahí y el conversor los copió de otra estrofa sílaba a sílaba. Puedes recolocar \
 o quitar esos acordes si no son verosímiles, pero NUNCA toques ni borres la \
