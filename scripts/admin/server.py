@@ -132,11 +132,28 @@ def _json_errors(e):
 
 # ─────────── Utilidades ─────────── #
 
+def repo_dir() -> Path:
+    """Donde está el cantoral con el que trabaja esta petición: el repositorio o,
+    si lo guarda la base de datos, la carpeta de `taller.py`."""
+    taller = g.get("taller") if g else None
+    return taller.raiz if taller else REPO_DIR
+
+
+def songs_dir() -> Path:
+    taller = g.get("taller") if g else None
+    return taller.raiz / "songs" if taller else SONGS_DIR
+
+
+def indice_json() -> Path:
+    taller = g.get("taller") if g else None
+    return taller.raiz / "songs" / "indice.json" if taller else INDICE_JSON
+
+
 def safe_relpath(path_str: str) -> Path:
     """Convierte un path relativo del cliente a absoluto, validando que esté bajo /songs."""
-    p = (REPO_DIR / path_str).resolve()
+    p = (repo_dir() / path_str).resolve()
     try:
-        p.relative_to(SONGS_DIR.resolve())
+        p.relative_to(songs_dir().resolve())
     except ValueError:
         abort(400, "Path fuera de /songs")
     return p
@@ -227,8 +244,8 @@ def best_match(target_keys: List[str], index: Dict[str, "object"]) -> Optional["
 
 
 def load_indice() -> Dict[str, dict]:
-    if INDICE_JSON.exists():
-        with open(INDICE_JSON, encoding="utf-8") as f:
+    if indice_json().exists():
+        with open(indice_json(), encoding="utf-8") as f:
             return json.load(f)
     return {}
 
@@ -249,7 +266,7 @@ def list_categories() -> List[dict]:
             }
     subcats = cp.load_subcategories(indice)
     folders = []
-    for p in sorted(SONGS_DIR.iterdir()):
+    for p in sorted(songs_dir().iterdir()):
         if not p.is_dir():
             continue
         m = re.match(r"\s*([A-Z](?:\+\d+)?)\.", p.name)
@@ -275,7 +292,7 @@ def list_repo_songs(category_letter: Optional[str] = None) -> List[dict]:
     for cat in list_categories():
         if category_letter and cat["letter"] != category_letter:
             continue
-        folder = SONGS_DIR / cat["folder"]
+        folder = songs_dir() / cat["folder"]
         for cho in sorted(folder.glob("*.cho")):
             try:
                 content = cho.read_text(encoding="utf-8")
@@ -286,7 +303,7 @@ def list_repo_songs(category_letter: Optional[str] = None) -> List[dict]:
                 meta_err = None
             meta = parse_cho_metadata(content) if content else {}
             out.append({
-                "path": str(cho.relative_to(REPO_DIR)),
+                "path": str(cho.relative_to(repo_dir())),
                 "filename": cho.name,
                 "number": number_prefix(cho.name),
                 "category_letter": cat["letter"],
@@ -519,7 +536,7 @@ def reserved_numbers_for(letter: str) -> Dict[int, str]:
     if not cat:
         return {}
     pending = docx_pending_by_section().get(letter, {})
-    used = used_numbers(SONGS_DIR / cat["folder"])
+    used = used_numbers(songs_dir() / cat["folder"])
     return {n: t for n, t in pending.items() if n not in used}
 
 
@@ -1033,7 +1050,7 @@ def _create_song(body: dict) -> Path:
     cat = next((c for c in list_categories() if c["letter"] == cat_letter), None)
     if not cat:
         abort(404, "Categoría no encontrada")
-    folder = SONGS_DIR / cat["folder"]
+    folder = songs_dir() / cat["folder"]
     folder.mkdir(exist_ok=True)
     # Número: el que pida el usuario, o el primer hueco libre saltándose los
     # que están apalabrados por canciones del docx sin importar todavía.
@@ -2561,7 +2578,7 @@ def _reorder_category(cat: dict, order: list, zero: Optional[list] = None) -> li
     `zero` son las que van al número 0 (las especiales); si es None, las que ya
     están en el 0 y no aparecen en `order` se quedan en el 0.
     """
-    folder = SONGS_DIR / cat["folder"]
+    folder = songs_dir() / cat["folder"]
     current = {p.name: p for p in folder.glob("*.cho")}
     # Validar: todos los filenames no-null deben existir y ser únicos
     seen = set()
@@ -2593,11 +2610,12 @@ def _reorder_category(cat: dict, order: list, zero: Optional[list] = None) -> li
     if not order and not zero:
         abort(400, "order vacío")
     # Backup
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup_folder = BACKUP_DIR / ts / cat["folder"]
-    backup_folder.mkdir(parents=True, exist_ok=True)
-    for p in folder.glob("*.cho"):
-        shutil.copy2(p, backup_folder / p.name)
+    if not g.get("taller"):  # en la base de datos, las versiones se guardan solas
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        backup_folder = BACKUP_DIR / ts / cat["folder"]
+        backup_folder.mkdir(parents=True, exist_ok=True)
+        for p in folder.glob("*.cho"):
+            shutil.copy2(p, backup_folder / p.name)
     # Paso 1: mover todo a temporales
     tmp_prefix = f".reorder-{int(time.time())}-"
     temp_pairs: List[tuple] = []  # (slot_number, tmp_path, final_name)
@@ -3018,7 +3036,17 @@ def _app_api_gate():
         # Preflight de CORS: el navegador lo manda sin el token.
         return Response(status=204)
     g.app_user = _app_user()
+    # Preguntar por un trabajo no necesita el cantoral.
+    if "taller" in app.extensions and not request.path.startswith(APP_API_PREFIX + "job/"):
+        g.taller = app.extensions["taller"]()
     return None
+
+
+@app.teardown_request
+def _app_api_close(_exc):
+    taller = g.pop("taller", None)
+    if taller:
+        taller.cierra()
 
 
 @app.after_request
@@ -3105,6 +3133,29 @@ def _app_commit_push(path: Path, message: str) -> Dict[str, object]:
     return out
 
 
+_APP_VERBOS = {"edita": "Cambia", "nueva": "Nueva", "reordena": "Reordena"}
+
+
+def _app_publish(path: Path, verbo: str, que: str) -> Dict[str, object]:
+    """Lo que se acaba de escribir en `path`, publicado → {committed, pushed, …}.
+
+    En la base de datos, si no se puede no se ha guardado nada: es un error, y la
+    app conserva lo suyo. `foto` es la versión en la que ya está: con ella la app
+    pide el catálogo sin esperar a que caduque el que tiene la red de Vercel.
+    """
+    taller = g.get("taller")
+    if not taller:
+        return _app_commit_push(path, f"app: {verbo} «{que}» ({_app_who()})")
+    # El nombre, no el correo: acaba en el historial público del repositorio.
+    quien = _one_line(g.app_user.get("name"), 60) or "Desde la app"
+    hecho = taller.publica(quien, f"{_APP_VERBOS[verbo]}: {que}")
+    if hecho is False:
+        abort(503, "Justo ahora alguien ha guardado otro cambio ahí. Prueba otra vez.")
+    if hecho:
+        app.extensions["publicado"]()
+    return {"committed": bool(hecho), "pushed": True, "foto": taller.cantoral.foto()}
+
+
 @app.route("/api/app/status")
 def api_app_status():
     """¿Puede esta cuenta editar? + lo que el editor necesita para arrancar.
@@ -3128,9 +3179,9 @@ def _apply_app_edition(ed: dict, force: bool):
     del sync; el backup y la escritura los pone el admin. Una edición con campos
     que no se dejan aplicar (un enlace que no es ni texto ni {label, url}…) es
     culpa de quien la manda: 400, no un 500."""
-    cat_map = sync.load_category_letter_map(INDICE_JSON) if INDICE_JSON.exists() else {}
+    cat_map = sync.load_category_letter_map(indice_json()) if indice_json().exists() else {}
     try:
-        return sync.apply_edition(ed, SONGS_DIR, cat_map, dry_run=True, force=force)
+        return sync.apply_edition(ed, songs_dir(), cat_map, dry_run=True, force=force)
     except Exception as e:
         abort(400, f"La edición no se puede aplicar ({_one_line(e)})")
 
@@ -3194,14 +3245,15 @@ def api_app_song_save():
                          "Vuelve a cargarla, o guarda de todas formas para quedarte con tu versión.",
                 "conflict": True,
             }), 409
-        path = safe_relpath(str(res.path.relative_to(REPO_DIR)))
+        path = safe_relpath(str(res.path.relative_to(repo_dir())))
         if res.status == "ok":
-            backup_file(path)
+            if not g.get("taller"):
+                backup_file(path)
             path.write_text(res.new_text, encoding="utf-8")
         title = _one_line(cp.parse_basic_meta(res.new_text)["title"] or path.stem)
         # También si no cambia nada: puede quedar un guardado anterior sin commitear.
-        git = _app_commit_push(path, f"app: edita «{title}» ({_app_who()})")
-    return jsonify({"ok": True, "path": str(path.relative_to(REPO_DIR)),
+        git = _app_publish(path, "edita", title)
+    return jsonify({"ok": True, "path": str(path.relative_to(repo_dir())),
                     "filename": path.name, "unchanged": res.status == "skipped", **git})
 
 
@@ -3222,8 +3274,7 @@ def api_app_category_reorder():
         abort(404, "Categoría no encontrada")
     with _app_write_lock:
         final_names = _reorder_category(cat, list(order))
-        git = _app_commit_push(SONGS_DIR / cat["folder"],
-                               f"app: reordena «{_one_line(cat['title'])}» ({_app_who()})")
+        git = _app_publish(songs_dir() / cat["folder"], "reordena", _one_line(cat["title"]))
     return jsonify({"ok": True, "category": cat["letter"], "new_order": final_names, **git})
 
 
@@ -3291,7 +3342,7 @@ def api_app_song_fetch_url():
 
     # Con IA puede pasar del minuto: en segundo plano si la app lo pide.
     if body.get("async") is True:
-        return jsonify({"job": _start_app_job(work)}), 202
+        return _app_long(work)
     return jsonify(work())
 
 
@@ -3328,23 +3379,46 @@ def _app_jobs_prune() -> None:
         pass
 
 
+def _app_job_run(fn) -> dict:
+    try:
+        return {"status": "done", "result": fn()}
+    except HTTPException as e:
+        return {"status": "error", "code": e.code, "error": e.description}
+    except Exception as e:  # que la app no se quede esperando para siempre
+        return {"status": "error", "code": 500, "error": _one_line(e)}
+
+
 def _start_app_job(fn) -> str:
     """Lanza `fn()` en un hilo y devuelve el id del trabajo. `fn` no puede
     tocar `request`: lo que necesite de la petición se lee antes."""
     _app_jobs_prune()
     job_id = secrets.token_hex(16)
     _app_job_write(job_id, {"status": "pending", "started": time.time()})
-
-    def run():
-        try:
-            _app_job_write(job_id, {"status": "done", "result": fn()})
-        except HTTPException as e:
-            _app_job_write(job_id, {"status": "error", "code": e.code, "error": e.description})
-        except Exception as e:  # que la app no se quede esperando para siempre
-            _app_job_write(job_id, {"status": "error", "code": 500, "error": _one_line(e)})
-
-    threading.Thread(target=run, daemon=True).start()
+    threading.Thread(target=lambda: _app_job_write(job_id, _app_job_run(fn)), daemon=True).start()
     return job_id
+
+
+_APP_LATIDO_S = 10
+
+
+def _app_long(fn):
+    """Un trabajo largo: 202 con `{job}` por el que preguntar. En Vercel lo que
+    siga en marcha al contestar se para, y la pregunta puede caer en otra máquina:
+    allí se contesta por la misma petición, con un espacio cada pocos segundos para
+    que no se corte y, al final, lo mismo que daría /api/app/job/<id>."""
+    if not editor_api.en_la_nube():
+        return jsonify({"job": _start_app_job(fn)}), 202
+    fin: Dict[str, dict] = {}
+    hilo = threading.Thread(target=lambda: fin.update(r=_app_job_run(fn)), daemon=True)
+    hilo.start()
+
+    def cuerpo():
+        while hilo.is_alive():
+            yield " "
+            hilo.join(_APP_LATIDO_S)
+        yield json.dumps(fin["r"], ensure_ascii=False)
+
+    return Response(cuerpo(), mimetype="application/json", headers={"Cache-Control": "no-store"})
 
 
 @app.route("/api/app/job/<job_id>")
@@ -3398,7 +3472,7 @@ def api_app_song_read():
             abort(502, str(e))
 
     if request.args.get("async") == "1":
-        return jsonify({"job": _start_app_job(work)}), 202
+        return _app_long(work)
     return jsonify(work())
 
 
@@ -3436,8 +3510,8 @@ def api_app_song_new():
             "capo": body.get("capo", head["capo"]),
             "number": body.get("number"),
         })
-        git = _app_commit_push(fpath, f"app: nueva «{_one_line(title)}» ({_app_who()})")
-    return jsonify({"ok": True, "path": str(fpath.relative_to(REPO_DIR)),
+        git = _app_publish(fpath, "nueva", _one_line(title))
+    return jsonify({"ok": True, "path": str(fpath.relative_to(repo_dir())),
                     "filename": fpath.name, **git})
 
 

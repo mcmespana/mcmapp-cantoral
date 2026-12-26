@@ -210,9 +210,16 @@ def nombre_sin_numero(path: str) -> str:
 
 def _de_donde(cambios: Dict[str, Optional[str]], habia: Dict[str, Optional[str]]) -> Dict[str, str]:
     """De los que aparecen, cuáles son otro que se va con el nombre cambiado."""
-    se_van = {nombre_sin_numero(p): p for p, t in cambios.items() if t is None and habia.get(p) is not None}
-    return {p: se_van[n] for p, t in cambios.items()
-            if t is not None and habia.get(p) is None and (n := nombre_sin_numero(p)) in se_van}
+    se_van = [p for p, t in cambios.items() if t is None and habia.get(p) is not None]
+    parejas = [((habia[d] == t, d.rsplit("/", 1)[0] == p.rsplit("/", 1)[0]), p, d)
+               for p, t in cambios.items() if t is not None and habia.get(p) is None
+               for d in se_van if nombre_sin_numero(d) == nombre_sin_numero(p)]
+    # Hay canciones distintas con el mismo nombre: primero la del mismo texto, luego la de su carpeta.
+    out: Dict[str, str] = {}
+    for _, p, d in sorted(parejas, reverse=True):
+        if p not in out and d not in out.values():
+            out[p] = d
+    return out
 
 
 class Cantoral:
@@ -236,6 +243,13 @@ class Cantoral:
             c.execute("set transaction isolation level repeatable read")
             return self._foto(c), self._hay(c)
 
+    def cuando(self, foto: str) -> int:
+        """De cuándo es una versión, en milisegundos. Nunca menos que la anterior:
+        `cuando` es la hora a la que se pidió publicar, y dos se pueden cruzar."""
+        with tx() as c:
+            return c.execute("select coalesce(extract(epoch from max(cuando)) * 1000, 0)::bigint from publicaciones "
+                             "where id <= %s", (int(foto),)).fetchone()[0]
+
     def ultima(self) -> Optional[dict]:
         with tx() as c:
             f = c.execute("select id, quien, mensaje from publicaciones where origen <> 'historia' order by id desc limit 1").fetchone()
@@ -255,6 +269,18 @@ class Cantoral:
             k.executemany("insert into versiones (path, texto, de, publicacion) values (%s, %s, %s, %s)",
                           [(p, t, de.get(p), n) for p, t in cambios.items() if p not in ya or ya[p] != t])
         return n
+
+    def publicar(self, cambios: Dict[str, Optional[str]], antes: Dict[str, Optional[str]], quien: str, mensaje: str) -> bool:
+        """Publica sin pasar por la mesa: lo que se guarda desde las apps. Todo o nada;
+        False si algo ya no está como en `antes`. Lo que haya a medias de esas mismas
+        canciones lo junta cada navegador, como cuando llega algo de GitHub."""
+        with tx(sola=True) as c:
+            habia = self._hay(c, list(cambios))
+            if any(habia.get(p) != antes.get(p) for p in cambios):
+                return False
+            n = self._apunta(c, quien, mensaje, "editor", cambios, habia)
+            c.execute("insert into envios (publicacion) values (%s)", (n,))
+        return True
 
     # ── Historial ──
 
