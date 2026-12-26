@@ -1,8 +1,8 @@
 /** Mi cuenta, y quién más entra. */
 import { Check, Copy, KeyRound, Link2, LogOut, MoreHorizontal, Share2, Trash2, UserPlus, UserX } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { avisar, avisarFallo, recordarDestino } from '../navegar';
-import { borrarUsuario, cambiarMiClave, cambiarUsuario, darAcceso, enlaceInvitacion, invitar, ofrecer, ponerGoogle, type Rol, salir, useSesion, type Usuario, usuarioDe, verUsuarios, vueltaDeGoogle } from '../sesion';
+import { avisar, avisarFallo, copiar, recordarDestino } from '../navegar';
+import { borrarUsuario, cambiarMiClave, cambiarUsuario, darAcceso, enlaceInvitacion, invitar, ofrecer, type Rol, salir, useSesion, type Usuario, usuarioDe, verUsuarios } from '../sesion';
 import { Dialogo, Menu, Opcion, Pestanas } from './piezas';
 
 const HACE: Record<Rol, string> = { admin: 'administra', editor: 'edita', colaborador: 'propone' };
@@ -55,7 +55,7 @@ function MiClave({ conActual, cerrar }: { conActual: boolean; cerrar: () => void
 export function Usuarios() {
   const sesion = useSesion();
   const [d, setD] = useState<{ usuarios: Usuario[]; google: string } | null>(null);
-  const [abre, setAbre] = useState<'alta' | 'google' | 'comun' | { enlace: string; de: Usuario } | { clave: Usuario } | null>(null);
+  const [abre, setAbre] = useState<'alta' | 'comun' | { enlace: string; de: Usuario } | { clave: Usuario } | null>(null);
   const mira = () => verUsuarios().then(setD, avisarFallo);
   useEffect(() => { void mira(); }, [sesion.yo?.id]);
   if (!d) return null;
@@ -96,10 +96,8 @@ export function Usuarios() {
       })}</ul>
       {!sesion.abierto && <div className="ajuste"><span>Usuario para repartir{comun && <small> {comun.usuario}</small>}<small className="debajo">{comun ? (comun.activo ? 'Quien entra con él propone cambios, y se le ofrece crearse el suyo.' : 'Apagado: con él no entra nadie.') : 'Uno para dárselo a quien quieras: al entrar, el editor le ofrece crearse el suyo.'}</small></span>
         <span className="botones">{comun && <button type="button" onClick={() => void cambia(comun, { activo: !comun.activo }, comun.activo ? 'Apagado. Las cuentas que se hayan creado siguen.' : 'Encendido otra vez.', { activo: comun.activo })}>{comun.activo ? 'Apagar' : 'Encender'}</button>}<button type="button" onClick={() => setAbre('comun')}>{comun ? 'Invitar o cambiar' : 'Crear'}</button></span></div>}
-      <div className="ajuste"><span>Entrar con Google<small className="debajo">{d.google ? 'Puesto. Entra quien tenga aquí su correo, o quien abra un enlace.' : 'Sin poner. Hace falta una clave de Google, y se pide una sola vez.'}</small></span><button type="button" onClick={() => setAbre('google')}>{d.google ? 'Cambiar' : 'Poner'}</button></div>
       {abre === 'alta' && <DarAcceso google={!!d.google} primero={sesion.abierto && !sesion.prueba} cerrar={() => setAbre(null)} hecho={(u, codigo) => { void mira(); if (codigo) setAbre({ enlace: enlaceInvitacion(codigo), de: u }); else { setAbre(null); avisar(`${u.nombre} ya puede entrar.`); } }} />}
       {abre === 'comun' && <Comun hay={comun} cerrar={() => { setAbre(null); void mira(); }} />}
-      {abre === 'google' && <Google id={d.google} cerrar={() => { setAbre(null); void mira(); }} />}
       {abre && typeof abre === 'object' && 'enlace' in abre && <Enlace {...abre} cerrar={() => setAbre(null)} />}
       {abre && typeof abre === 'object' && 'clave' in abre && <OtraClave de={abre.clave} cerrar={() => { setAbre(null); void mira(); }} />}
     </section>
@@ -137,8 +135,6 @@ function DarAcceso({ google, primero, cerrar, hecho }: { google: boolean; primer
     </Dialogo>
   );
 }
-
-const copiar = (t: string) => navigator.clipboard.writeText(t).then(() => avisar('Copiado.'), () => avisar('No he podido copiar. Selecciónalo y cópialo a mano.', undefined, true));
 
 function Enlace({ enlace, de, cerrar }: { enlace: string; de: Usuario; cerrar: () => void }) {
   return (
@@ -184,25 +180,6 @@ function OtraClave({ de, cerrar }: { de: Usuario; cerrar: () => void }) {
     <Dialogo titulo={`Otra contraseña para ${de.nombre}`} cerrar={cerrar} ancho={420} pie={<button type="submit" form="otra" className="principal" disabled={clave.length < 8}>Ponerla</button>}>
       <form id="otra" className="campos-dialogo una" onSubmit={(e) => { e.preventDefault(); cambiarUsuario(de.id, { clave }).then(() => { avisar(`Contraseña puesta. ${de.nombre} tendrá que volver a entrar.`); cerrar(); }, avisarFallo); }}>
         <label><span>De ocho letras o más</span><input value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" autoCapitalize="none" spellCheck={false} /></label>
-      </form>
-    </Dialogo>
-  );
-}
-
-function Google({ id, cerrar }: { id: string; cerrar: () => void }) {
-  const [gid, setGid] = useState(id);
-  const [secreto, setSecreto] = useState('');
-  return (
-    <Dialogo titulo="Entrar con Google" cerrar={cerrar} ancho={560} pie={<>{id && <button type="button" className="peligro" onClick={() => void ponerGoogle('', '').then(() => { avisar('Ya no se entra con Google.'); cerrar(); }, avisarFallo)}>Quitar</button>}<button type="submit" form="google" className="principal" disabled={!gid.trim() || (!secreto.trim() && gid !== id)}>Guardar</button></>}>
-      <form id="google" className="campos-dialogo una" onSubmit={(e) => { e.preventDefault(); ponerGoogle(gid.trim(), secreto.trim()).then(() => { avisar('Hecho. Prueba a entrar con Google en otra ventana antes de cerrar esta.'); cerrar(); }, avisarFallo); }}>
-        <ol className="pasos">
-          <li>Abre las <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">credenciales de Google Cloud</a>, en el proyecto de MCM App.</li>
-          <li>Crea un «ID de cliente de OAuth» de tipo aplicación web.</li>
-          <li>En «URI de redireccionamiento autorizados» pega esta dirección: <span className="copia"><code>{vueltaDeGoogle()}</code><button type="button" className="icono" aria-label="Copiar la dirección" onClick={() => void copiar(vueltaDeGoogle())}><Copy size={17} /></button></span></li>
-          <li>Trae aquí el ID y el secreto que te da.</li>
-        </ol>
-        <label><span>ID de cliente</span><input value={gid} onChange={(e) => setGid(e.target.value)} autoComplete="off" spellCheck={false} placeholder="….apps.googleusercontent.com" /></label>
-        <label><span>Secreto</span><input type="password" value={secreto} onChange={(e) => setSecreto(e.target.value)} autoComplete="off" placeholder={id ? 'El que ya está puesto' : ''} /></label>
       </form>
     </Dialogo>
   );

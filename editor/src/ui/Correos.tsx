@@ -33,7 +33,7 @@ export function Correos({ b, fallo, cambiar, manda }: { b: Bandeja | null; fallo
   const [hechos, setHechos] = useState(false);
   if (!b) return <p className={fallo ? 'malo-texto' : 'nota'}>{fallo || 'Abriendo el correo…'}</p>;
   if (!b.correo) {
-    return <Vacio titulo="Una dirección para mandar canciones"><p>Pon un correo de Gmail y todo lo que le manden saldrá aquí: textos, fotos, PDF y enlaces.</p>{manda ? <a className="boton principal" href={enlace('ajustes', 'correo')}>Ponerlo</a> : <p>Lo pone quien administra.</p>}</Vacio>;
+    return <Vacio titulo="Una dirección para mandar canciones"><p>Todo lo que le manden saldrá aquí: textos, fotos, PDF y enlaces.</p>{manda ? <a className="boton principal" href={enlace('ajustes', 'sistema/correo')}>Ponerlo</a> : <p>Lo pone quien administra.</p>}</Vacio>;
   }
   const lista = b.mensajes.filter((m) => hechos || !m.hecho);
   return (

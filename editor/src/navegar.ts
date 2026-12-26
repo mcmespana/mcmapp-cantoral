@@ -171,6 +171,7 @@ export function avisar(texto: string, accion?: Dicho['accion'], malo = false) {
   clearTimeout(reloj);
   reloj = window.setTimeout(callar, accion || malo ? 8000 : 4500);
 }
+export const copiar = (t: string) => navigator.clipboard.writeText(t).then(() => avisar('Copiado.'), () => avisar('No he podido copiar. Selecciónalo y cópialo a mano.', undefined, true));
 export function callar() {
   dicho = null;
   dichos.avisa();

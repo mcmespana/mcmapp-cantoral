@@ -168,6 +168,14 @@ def test_hecho():
         assert not c.get("/api/correo").json["mensajes"][0]["hecho"]
 
 
+def test_por_que_no_entra():
+    dice = correo._por_que
+    assert "consola de administración" in dice("[ALERT] Your account is not enabled for IMAP use. (Failure)")
+    assert "navegador" in dice("[ALERT] Please log in via your web browser: https://support.google.com/mail (Failure)")
+    assert "contraseña de aplicación" in dice("[ALERT] Application-specific password required")
+    assert "contraseña de aplicación" in dice("[AUTHENTICATIONFAILED] Invalid credentials (Failure)")
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_") and callable(f):

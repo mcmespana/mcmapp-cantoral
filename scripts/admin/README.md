@@ -750,7 +750,8 @@ enseña también (desde el servidor, 60 días).
 - **Modelo**: la lista se pide en directo a la API de Anthropic (Models API),
   así que los modelos nuevos aparecen solos, los más recientes arriba. Los que
   no sirven (sin salida JSON estructurada) salen desactivados. «Por defecto» es
-  `claude-opus-5-5`.
+  `sonnet`: el último Sonnet que tenga la cuenta (`opus`, lo mismo con Opus). La
+  API no tiene un nombre que siga al último, así que se busca en esa lista.
 - **Esfuerzo**: de bajo a máximo. *Alto* es el recomendado. Si el modelo elegido
   no admite el nivel, no se manda y listo.
 - **Corregir automáticamente al pegar**: si lo quitas, sale un botón
@@ -916,7 +917,7 @@ de vez en cuando.
 ## La grabación de cada canción (`grabaciones.py`)
 
 - Con la letra se busca en LRCLIB (abierto, sin clave) quién la canta y cuánto dura, y con eso el vídeo en YouTube. Un vídeo es `seguro` cuando lo es del artista y se llama igual; el resto hay que oírlo.
-- **Clave de YouTube**: gratuita, de Google (YouTube Data API v3), 100 búsquedas al día. Se pone en Ajustes → Grabaciones o en `CANTORAL_YOUTUBE_KEY`. Sin ella solo sale lo de `editor/src/grabaciones.json`, buscado a mano el 25/12/2026. Las que ese día YouTube no dejaba ver dentro de otra página (error 150) no van como seguras.
+- **Clave de YouTube**: gratuita, de Google (YouTube Data API v3), 100 búsquedas al día. Se pone en Ajustes → Configuración del sistema o en `CANTORAL_YOUTUBE_KEY`. Sin ella solo sale lo de `editor/src/grabaciones.json`, buscado a mano el 25/12/2026. Las que ese día YouTube no dejaba ver dentro de otra página (error 150) no van como seguras.
 - Lo que contesta YouTube se guarda 30 días como mucho, que es lo que permiten sus condiciones. Va en `.grabaciones.json` (fuera de git) o en la base de datos.
 - Tests: `python scripts/admin/test_grabaciones.py`.
 

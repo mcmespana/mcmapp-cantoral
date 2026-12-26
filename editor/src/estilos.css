@@ -58,11 +58,9 @@ input, textarea { background: var(--alzada); border: 1px solid transparent; bord
 .carril > :is(a, button) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 22px; color: var(--texto2); text-decoration: none; font-weight: 500; line-height: 1.15; flex: none; }
 .carril > a[aria-current] { background: var(--acento-suave); color: var(--acento-hondo); font-weight: 600; }
 .carril > a[aria-current] svg { color: var(--acento); }
-.carril .publica { background: var(--alzada); } .carril .publica.hay { background: var(--acento); color: var(--sobre-acento); font-weight: 600; }
 .carril > .marca-casa { padding: 0; margin-right: 12px; border-radius: 8px; } .marca-casa svg { height: 40px; width: auto; }
 .con-punto { position: relative; display: flex; }
 .con-punto i { position: absolute; right: -5px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--acento); }
-.con-punto b { position: absolute; left: 13px; top: -7px; min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--sobre-acento); color: var(--acento); font-size: 12px; line-height: 19px; text-align: center; }
 .hueco-flex { flex: 1; }
 .tenue { color: var(--tenue); font-variant-numeric: tabular-nums; }
 .nota { color: var(--texto2); font-size: 14px; }
@@ -517,7 +515,7 @@ summary::before { content: ''; width: 15px; height: 15px; flex: none; background
 .nueva { margin-left: 8px; padding: 2px 8px; border-radius: 9px; background-color: color-mix(in srgb, var(--acento) 12%, transparent); color: var(--acento); font-size: 13px; font-weight: 600; } .mensaje { margin: 0; padding: 12px 14px; border-radius: 12px; background-color: var(--alzada); white-space: pre-line; overflow-wrap: anywhere; }
 .usuario > :first-child { min-width: 0; overflow-wrap: anywhere; } .usuario.fuera > :first-child { opacity: .55; }
 .pasos { margin: 0; padding-left: 20px; display: grid; gap: 7px; } .copia { display: flex; align-items: center; gap: 6px; background: var(--alzada); border-radius: 9px; padding-left: 12px; margin-top: 4px; } .copia code { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
-.dice-bien { color: color-mix(in srgb, var(--bueno) 70%, var(--texto)); } .dice-mal, .ajustes .aviso-malo { color: var(--malo); }
+.dice-bien { color: color-mix(in srgb, var(--bueno) 70%, var(--texto)); } .clave .botones { gap: 14px; flex: none; min-height: 40px; } .clave .dice-bien { display: flex; align-items: center; gap: 6px; } .clave .falta { color: var(--tenue); } .clave .boton { min-width: 88px; justify-content: center; } .dice-mal, .ajustes .aviso-malo { color: var(--malo); }
 @media (max-width: 760px) { .usuario { flex-wrap: nowrap; } form.ajuste .botones { width: 100%; } }
 
 /* Escritorio: categorías, lista y hoja, a la vez */
@@ -652,8 +650,15 @@ button, .boton { border-radius: 22px; padding-inline: 15px; } select, input, tex
 .carril > a.tinte svg, .carril > .de-seccion svg { color: var(--c-hondo); }
 .carril > a.tinte[aria-current], .carril > a.tinte[aria-current] svg { color: var(--c-tinta); } .carril > a.tinte[aria-current] { background: var(--c); }
 @media (hover: hover) { .carril > a.tinte:not([aria-current]):hover { background: var(--c-suave); } }
-.carril .publica { background: var(--carta); box-shadow: inset 0 0 0 1px var(--raya); } .carril .publica.hay { box-shadow: none; }
-.carril > .icono { padding: 0; width: 44px; } .publica.hay .con-punto { margin-right: 6px; }
+.carril > .icono { padding: 0; width: 44px; }
+.carril > a.icono.tinte svg { color: inherit; } .carril > a.icono.tinte[aria-current] { background: var(--c-suave); } .carril > a.icono.tinte[aria-current] svg { color: var(--c-hondo); }
+.publica { display: flex; flex: none; margin-left: 4px; border-radius: 22px; background: var(--carta); color: var(--texto2); box-shadow: inset 0 0 0 1px var(--raya); }
+.publica > * { display: flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 22px; background: none; color: inherit; font-weight: 600; text-decoration: none; }
+.publica > button { padding: 0 16px; } .publica > button:not(:last-child) { padding-right: 12px; border-radius: 22px 0 0 22px; } .publica > a { padding: 0 14px 0 11px; border-radius: 0 22px 22px 0; border-left: 1px solid var(--raya); }
+.publica b { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--sobre-acento); color: var(--acento); font-size: 13px; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.publica.hay { background: var(--acento); color: var(--sobre-acento); box-shadow: none; } .publica.hay > a { border-left-color: color-mix(in srgb, var(--sobre-acento) 35%, transparent); }
+.publica > a[aria-current] { background: var(--alzada); color: var(--texto); } .publica.hay > a[aria-current] { background: color-mix(in srgb, var(--sobre-acento) 20%, transparent); color: inherit; }
+@media (hover: hover) { .publica > :hover { background: color-mix(in srgb, currentColor 9%, transparent); } } .publica .con-punto i { box-shadow: 0 0 0 2px var(--carta); } .publica.hay .con-punto i { box-shadow: 0 0 0 2px var(--acento); }
 .pegar-izq .fila-mandos select { width: auto; }
 .de-seccion { display: grid; color: var(--c-hondo); }
 .pantalla { background: var(--fondo); }
@@ -742,7 +747,7 @@ button, .boton { border-radius: 22px; padding-inline: 15px; } select, input, tex
 
 @media (min-width: 760px) and (max-width: 1099px) {
   /* En la tableta, el nombre debajo del dibujo */
-  .carril { padding: 6px 12px 2px; gap: 2px; justify-content: space-between; } .carril > :is(a, button):not(.marca-casa) { flex-direction: column; gap: 3px; min-height: 52px; padding: 0 10px; font-size: 13px; border-radius: 16px; } .carril > .marca-casa { margin-right: 4px; } .marca-casa svg { height: 32px; } .carril .hueco-flex { display: none; }
+  .carril { padding: 6px 12px 2px; gap: 2px; justify-content: space-between; } @media (max-width: 900px) { .carril .guardado.si { display: none; } } .carril > :is(a, button):not(.marca-casa) { flex-direction: column; gap: 3px; min-height: 52px; padding: 0 10px; font-size: 13px; border-radius: 16px; } .carril > .marca-casa { margin-right: 4px; } .marca-casa svg { height: 32px; } .carril .hueco-flex { display: none; }
   .tres-cat { width: 226px; padding-left: 12px; } .barra, .filtros, .cabecera { padding-inline: 12px; } .p-hoja { padding: 0 12px 12px 0; } .mandos { margin: 0 12px 12px; } .ficha { margin: 0; border-radius: 24px 0 0 24px; }
 }
 @media (max-width: 1099px) { .escucha { margin: 0 12px 8px; } }
