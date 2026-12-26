@@ -52,12 +52,14 @@ from typing import Dict, List, Optional
 from flask import Response, abort, g, jsonify, redirect, request
 
 import base
+import catalogo as cat
 import chordpro as cp
 import fuentes_api
 import github
 import mesa as ms
 import packs as pk
 import villancicos_docx as vd
+from taller import Taller
 
 # Lo único que el editor puede escribir.
 EDITABLE_RX = re.compile(
@@ -72,11 +74,11 @@ MAX_TEXTO = 400_000
 PRUEBA_LIBRES = {
     "/api/health", "/api/editor/estado", "/api/editor/fuentes", "/api/editor/latido", "/api/editor/adios",
     "/api/song/import/preview", "/api/song/fetch-url", "/api/doce/preview",
-    "/api/abc/musicxml", "/api/ai/status", "/api/acceso", "/api/grabaciones",
+    "/api/abc/musicxml", "/api/ai/status", "/api/acceso", "/api/grabaciones", cat.RUTA,
 }
 PDF_RX = r"/api/villancicos/pdf/page/\d+"
 COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|/api/grabaciones(?:/buscar)?|{PDF_RX})$")
-NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|ai|correo|grabaciones|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
+NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|catalogo|app|ai|correo|grabaciones|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 
 _escribir = threading.Lock()
@@ -140,6 +142,10 @@ class EnDisco:
     def estado(self) -> tuple:
         # La versión, antes: si cambia algo a medias, se volverá a pedir.
         return self.foto(), {r: p.read_text(encoding="utf-8") for r, p in self._rutas().items()}
+
+    def cuando(self, _foto: str) -> int:
+        """De cuándo es lo último que ha cambiado, en milisegundos."""
+        return max((p.stat().st_mtime_ns // 1_000_000 for p in self._rutas().values()), default=0)
 
     def ultima(self) -> Optional[dict]:
         return _ultima.leer() or None
@@ -254,6 +260,17 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     cantoral = base.Cantoral() if base.hay() else EnDisco(srv)
     mesa = ms.Mesa(cantoral) if base.hay() else None
     presencia = base.Presencia(str(repo))
+    catalogo = cat.register(app, cantoral)
+
+    def publicado() -> None:
+        """Hay cosas nuevas en la base de datos: que se enteren las apps, y GitHub
+        para las versiones que todavía leen de Firebase."""
+        catalogo.renueva()
+        mesa.avisado(github.avisar())
+
+    if base.hay():
+        app.extensions["publicado"] = publicado
+        app.extensions["taller"] = lambda: Taller(cantoral)
 
     def soy() -> dict:
         return g.get("yo") or {}
@@ -279,7 +296,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             return jsonify({"error": "Esto solo se hace en el servidor de casa."}), 404
         if not en_prueba():
             return None
-        if ruta not in PRUEBA_LIBRES and not re.fullmatch(PDF_RX, ruta):
+        if ruta not in PRUEBA_LIBRES and not re.fullmatch(PDF_RX, ruta) and not ruta.startswith(cat.RUTA + "/"):
             return jsonify({"error": "En la prueba esto no está activado.", "prueba": True}), 403
         if ruta == "/api/song/fetch-url":
             url = str((request.get_json(silent=True) or {}).get("url") or "")
@@ -454,7 +471,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         if r["propuestas"]:
             resuelve(r["propuestas"], "publicada")
         if "archivos" in r["novedades"]:
-            mesa.avisado(github.avisar())
+            publicado()
         return jsonify({"ok": True, "novedades": r["novedades"], "envio": mesa.ultimo_envio()})
 
     @app.route("/api/editor/publicar", methods=["POST"])
@@ -617,6 +634,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
             abort(409, f"Llegan {len(alli)} archivos y aquí hay {hay}: no me lo creo.")
         hasta = mesa.hasta()  # antes de mirar: lo que se publique mientras tanto va en la siguiente
         r = cantoral.juntar_con_github(alli)
+        if r["entran"]:
+            catalogo.renueva()
         if hasta and not r["bajar"]:
             mesa.marcar(hasta, "github", sha_de(b), url_de(b))
         return jsonify({**r, "hasta": hasta})

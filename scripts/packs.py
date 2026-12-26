@@ -269,15 +269,18 @@ def normalize(data: dict) -> dict:
     return out
 
 
-def list_slugs() -> List[str]:
-    if not PACKS_DIR.exists():
+def list_slugs(packs_dir: Optional[Path] = None) -> List[str]:
+    packs_dir = packs_dir or PACKS_DIR
+    if not packs_dir.exists():
         return []
-    return sorted(p.stem for p in PACKS_DIR.glob("*.json")
+    return sorted(p.stem for p in packs_dir.glob("*.json")
                   if _SLUG_RX.match(p.stem) and p.stem != EVENTS_STEM)
 
 
-def load(slug: str) -> dict:
+def load(slug: str, packs_dir: Optional[Path] = None) -> dict:
     path = _path(slug)
+    if packs_dir:
+        path = packs_dir / path.name
     if not path.exists():
         raise FileNotFoundError(slug)
     return normalize(json.loads(path.read_text(encoding="utf-8")))
@@ -1039,11 +1042,11 @@ def publishable(pack: dict, index: SongIndex) -> Tuple[dict, List[str]]:
     return out, missing
 
 
-def publish_payload(index: SongIndex) -> Tuple[dict, Dict[str, List[str]]]:
+def publish_payload(index: SongIndex, packs_dir: Optional[Path] = None) -> Tuple[dict, Dict[str, List[str]]]:
     """Todos los packs del repo → `songs/packs/data`, y lo que falta en cada uno."""
     data, report = {}, {}
-    for slug in list_slugs():
-        data[slug], report[slug] = publishable(load(slug), index)
+    for slug in list_slugs(packs_dir):
+        data[slug], report[slug] = publishable(load(slug, packs_dir), index)
     return data, report
 
 

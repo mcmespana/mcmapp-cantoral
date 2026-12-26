@@ -77,7 +77,7 @@ GOOGLE_ID_RX = re.compile(r"^[\w.-]+\.apps\.googleusercontent\.com$")
 
 # Lo que se sirve sin sesión: el editor compilado (el repositorio es público) y
 # lo que hace falta para entrar.
-PUBLICAS = {"/api/health", "/mcm-sheet.js", "/favicon.ico", "/nuevo"}
+PUBLICAS = {"/api/health", "/api/catalogo", "/mcm-sheet.js", "/favicon.ico", "/nuevo"}
 SIN_SESION = {"/api/acceso", "/api/acceso/entrar", "/api/acceso/salir", "/api/acceso/invitacion",
               "/api/acceso/estrenar", "/api/acceso/google/ir", "/api/acceso/google/vuelta",
               "/api/editor/puente", "/api/editor/puente/paso"}  # el puente mira él quién llama
@@ -298,7 +298,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         ruta = request.path
         if ruta.startswith(srv.APP_API_PREFIX):
             return None  # se autentican solas (_app_api_gate)
-        if ruta in PUBLICAS or ruta.startswith("/nuevo/"):
+        if ruta in PUBLICAS or ruta.startswith(("/nuevo/", "/api/catalogo/")):
             return None
         if abierto():
             return None
