@@ -1,4 +1,4 @@
-import { CalendarHeart, CaseSensitive, CloudUpload, Download, Headphones, History, Inbox, MonitorDown, Moon, MoreHorizontal, Plus, Redo2, RefreshCw, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
+import { CalendarHeart, CaseSensitive, CloudUpload, Download, Headphones, History, Inbox, MicVocal, MonitorDown, Moon, MoreHorizontal, Plus, Redo2, RefreshCw, Search, Settings, Sun, Tags, Undo2 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, COMO_VA, recordar, red, type Ultima, useAlmacen } from './almacen';
 import { acompanar, deCamino, tomarSitio, useCompaneros, usarAqui } from './companeros';
@@ -16,6 +16,7 @@ import { Catalogo } from './ui/Catalogo';
 import { Laminas } from './ui/Escalera';
 import { Caras } from './ui/Gente';
 import { cuandoFue, pedirInstalar } from './ui/Instalada';
+import { hayCoros, laMesa, useCoros } from './coros';
 import { type Accion, Paleta } from './ui/Paleta';
 import { Menu, Opcion } from './ui/piezas';
 import { Publicar } from './ui/Publicar';
@@ -24,6 +25,8 @@ const Cancion = lazy(() => import('./ui/Cancion').then((m) => ({ default: m.Canc
 const Traer = lazy(() => import('./ui/Traer').then((m) => ({ default: m.Traer })));
 const Eventos = lazy(() => import('./ui/Eventos').then((m) => ({ default: m.Eventos })));
 const Repertorio = lazy(() => import('./ui/Repertorio').then((m) => ({ default: m.Repertorio })));
+const Coros = lazy(() => import('./ui/Coros').then((m) => ({ default: m.Coros })));
+const Playlist = lazy(() => import('./ui/Playlist').then((m) => ({ default: m.Playlist })));
 const Etiquetas = lazy(() => import('./ui/Etiquetas').then((m) => ({ default: m.Etiquetas })));
 const Buzon = lazy(() => import('./ui/Buzon').then((m) => ({ default: m.Buzon })));
 const Grabaciones = lazy(() => import('./ui/Grabaciones').then((m) => ({ default: m.Grabaciones })));
@@ -34,8 +37,8 @@ const Portada = lazy(() => import('./ui/portada/Portada').then((m) => ({ default
 
 // En el móvil caben tres abajo; lo demás está en «Más».
 const ABAJO: Seccion[] = ['canciones', 'eventos', 'traer'];
-const ARRIBA: Seccion[] = ['canciones', 'eventos', 'etiquetas', 'traer', 'buzon'];
-const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos', grabaciones: 'buzon' };
+const ARRIBA: Seccion[] = ['canciones', 'eventos', 'coros', 'etiquetas', 'traer', 'buzon'];
+const DE: Record<string, string> = { cancion: 'canciones', repertorio: 'eventos', playlist: 'coros', grabaciones: 'buzon' };
 
 /** Los enlaces de cuando solo había Navidad. */
 function deAntes(sitio: string, resto: string) {
@@ -89,6 +92,8 @@ export function App() {
   const propone = sesion.yo?.rol === 'colaborador';
   const app = useInstalada();
   const sinRed = red.cortada;
+  const conCoros = hayCoros(sesion);
+  const { coros, listas } = useCoros();
 
   const abrir = async () => {
     setFallo('');
@@ -197,6 +202,7 @@ export function App() {
         const atras = k === 'z' && !e.shiftKey;
         // En una canción se deshace lo suyo; si no le queda nada, lo de fuera.
         if (location.hash.startsWith('#/cancion/') && (atras ? mesa.puedeDeshacer : mesa.puedeRehacer)) (atras ? mesa.deshacer : mesa.rehacer)();
+        else if (location.hash.startsWith('#/playlist/')) (atras ? laMesa()?.deshacer : laMesa()?.rehacer)?.();
         else (atras ? deshacer : rehacer)();
       }
     };
@@ -227,6 +233,7 @@ export function App() {
     { titulo: 'LaTeX', icono: <Download size={18} />, mas: 'importar tex', hacer: () => ir('traer', 'latex') },
     { titulo: 'Buscar en doceacordes', icono: <Download size={18} />, mas: 'importar', hacer: () => ir('traer', 'doce') },
     { titulo: 'Eventos', icono: <CalendarHeart size={18} />, mas: 'repertorios packs navidad pascua concierto bloques', hacer: () => ir('eventos') },
+    ...(conCoros ? [{ titulo: 'Coros', icono: <MicVocal size={18} />, mas: 'playlists listas codigo compartir cantado misa domingo', hacer: () => ir('coros') }, ...Object.entries(coros).map(([id, c]) => ({ titulo: `Playlist nueva para ${c.name}`, icono: <Plus size={18} />, mas: 'coro lista', hacer: () => ir('playlist', 'nueva', false, { coro: id }) }))] : []),
     { titulo: 'Word de villancicos y cantoral de 2008', icono: <Download size={18} />, mas: 'navidad pdf importar', hacer: () => ir('traer', 'navidad') },
     { titulo: 'Etiquetas', icono: <Tags size={18} />, hacer: () => ir('etiquetas') },
     { titulo: 'Peticiones y fallitos', icono: <Inbox size={18} />, mas: 'buzon gente app correo propuestas', hacer: () => ir('buzon') },
@@ -238,17 +245,19 @@ export function App() {
     ...(a.comparte ? [{ titulo: 'Publicaciones', icono: <SECCIONES.publicaciones.Icono size={18} />, mas: 'envios github apps como va', hacer: () => ir('publicaciones') }] : []),
     { titulo: oscuro ? 'Tema claro' : 'Tema oscuro', icono: oscuro ? <Sun size={18} /> : <Moon size={18} />, hacer: () => ponerOscuro(!oscuro) },
     { titulo: `Acordes en ${notacion === 'ES' ? 'C D E' : 'Do Re Mi'}`, icono: <CaseSensitive size={18} />, mas: 'notacion ingles español', hacer: () => ponerAjuste('notacion', notacion === 'ES' ? 'EN' : 'ES') },
-  ], [oscuro, notacion, a.comparte, app]);
+  ], [oscuro, notacion, a.comparte, app, conCoros, coros]);
 
   // Lo que se ve en la pestaña y en el historial del navegador.
   useEffect(() => {
     const nombre = !a.cargado || otra ? '' : sitio === 'cancion' ? a.cat.porPath.get(`songs/${resto}`)?.titulo
       : sitio === 'repertorio' ? repertorios(a.cat.archivos).find((p) => p.slug === resto)?.title
         : sitio === 'eventos' && resto.includes('/') ? `${eventos(a.cat.archivos)[resto.split('/')[0]]?.title ?? 'Evento'} ${resto.split('/')[1]}`
+          : sitio === 'playlist' ? (listas[resto]?.name || 'Playlist')
+          : sitio === 'coros' && coros[resto.split('/')[0]] ? coros[resto.split('/')[0]].name
           : sitio === 'etiquetas' && resto ? etiquetas(a.cat).find((e) => e.slug === resto)?.label
             : SECCIONES[sitio as Seccion]?.nombre;
     document.title = nombre ? `${nombre} - Cantoral` : 'Editor del cantoral';
-  }, [a.cargado, a.cat, otra, sitio, resto]);
+  }, [a.cargado, a.cat, otra, sitio, resto, coros, listas]);
   useEffect(() => {
     const f = () => { setPaleta(false); setPublica(false); };
     window.addEventListener('hashchange', f);
@@ -280,6 +289,8 @@ export function App() {
       case 'traer': return <Traer lista={resto} />;
       case 'eventos': return <Eventos parte={resto} />;
       case 'repertorio': return <Repertorio key={resto} slug={resto} />;
+      case 'coros': return conCoros ? <Coros parte={resto} /> : <Catalogo filtro="" />;
+      case 'playlist': return conCoros ? <Playlist codigo={resto} /> : <Catalogo filtro="" />;
       case 'etiquetas': return <Etiquetas elegida={resto} />;
       case 'buzon': return <Buzon parte={resto} />;
       case 'grabaciones': return <Grabaciones />;
@@ -300,10 +311,10 @@ export function App() {
   };
   const vaMal = !!envio && !deCamino(envio) && envio.estado !== 'listo' || envio?.estado === 'espera';
   return con(
-    <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio') ? ' sin-carril' : ''}`}>
+    <div className={`marco${movil && (sitio === 'cancion' || sitio === 'repertorio' || sitio === 'playlist') ? ' sin-carril' : ''}`}>
       <nav className="carril" aria-label="Secciones">
         {!movil && <a className="marca-casa" href={enlace('canciones')} aria-label="Editor del cantoral"><Laminas /></a>}
-        {(movil ? ABAJO : ARRIBA).map(boton)}
+        {(movil ? ABAJO : ARRIBA.filter((s) => s !== 'coros' || conCoros)).map(boton)}
         {movil ? (
           <>
             <button type="button" onClick={() => setPaleta(true)}><Search size={21} /><span>Buscar</span></button>
@@ -313,7 +324,7 @@ export function App() {
                   {app.nueva && <Opcion icono={<RefreshCw size={18} />} nota="Hay una versión nueva" onClick={actualizar}>Actualizar</Opcion>}
                   <Opcion icono={<CloudUpload size={18} />} nota={sinRed ? 'Sin conexión' : undefined} onClick={() => { cerrar(); setPublica(true); }}>{nombreP}</Opcion>
                   {a.comparte && <Opcion icono={<span className="de-seccion tinte" style={tinte(SECCIONES.publicaciones.color)}><SECCIONES.publicaciones.Icono size={18} /></span>} nota={envio ? COMO_VA[envio.estado] : undefined} onClick={() => { cerrar(); ir('publicaciones'); }}>Publicaciones</Opcion>}
-                  {(['etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
+                  {([...(conCoros ? ['coros' as const] : []), 'etiquetas', 'buzon', 'ajustes'] as const).map((s) => { const { nombre, Icono, color } = SECCIONES[s]; return <Opcion key={s} icono={<span className="de-seccion tinte" style={tinte(color)}><Icono size={18} /></span>} nota={s === 'buzon' && propuestas > 0 ? `${propuestas} por mirar` : undefined} onClick={() => { cerrar(); ir(s); }}>{nombre}</Opcion>; })}
                   {app.sePuede && !app.instalada && <Opcion icono={<MonitorDown size={18} />} onClick={() => { cerrar(); pedirInstalar(); }}>Instalar como aplicación</Opcion>}
                   <hr />
                   <Opcion icono={<Undo2 size={18} />} disabled={!a.ultimo} onClick={() => { cerrar(); deshacer(); }}>Deshacer</Opcion>
