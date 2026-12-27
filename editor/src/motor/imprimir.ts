@@ -31,13 +31,16 @@ export function empiezaEn(p: Repertorio, segundos: number): string {
 
 export function hojaLista(b: Buscador, p: Repertorio): string {
   const t = tiempos(b, p);
+  // Sin objetivo (las playlists de los coros) no hay horas que dar.
+  const conHora = p.targetMinutes > 0;
+  const hora = (k: number) => (conHora ? `<td>${empiezaEn(p, t.empieza[k])}</td>` : '');
   let n = 0;
   const filas = p.items.map((i, k) => (i.tipo === 'pausa'
-    ? `<tr class="br"><td></td><td>${empiezaEn(p, t.empieza[k])}</td><td colspan="4">${e(i.title)} (${i.minutes}′)</td></tr>`
-    : `<tr><td>${++n}</td><td>${empiezaEn(p, t.empieza[k])}</td><td><b>${e(i.title || b.fila(i)?.titulo)}</b></td><td>${e(tonoDeTema(b, i))}</td><td>${e(i.notes)}</td><td>${e(i.page)}</td></tr>`)).join('');
+    ? `<tr class="br"><td></td>${hora(k)}<td colspan="4">${e(i.title)}${i.minutes ? ` (${i.minutes}′)` : ''}</td></tr>`
+    : `<tr><td>${++n}</td>${hora(k)}<td><b>${e(i.title || b.fila(i)?.titulo)}</b></td><td>${e(tonoDeTema(b, i))}</td><td>${e(i.notes)}</td><td>${e(i.page)}</td></tr>`)).join('');
   return pagina(p.title, `body{font:14px system-ui,sans-serif;margin:24px}h1{margin:0}p{color:#555;margin:4px 0 16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:12px;color:#555}tr{break-inside:avoid}tr.br td{color:#666;font-style:italic;background:#f6f6f6}`,
-    `<h1>${e(p.title)}</h1><p>${e([p.event, p.date?.split('-').reverse().join('/')].filter(Boolean).join(', '))}${p.event || p.date ? '. ' : ''}${t.aprox ? 'Unos ' : ''}${reloj(t.total)} (objetivo ${p.targetMinutes} min)</p>
-<table><tr><th>Nº</th><th>Empieza</th><th>Canción</th><th>Tono</th><th>Notas</th><th>Pág.</th></tr>${filas}</table>${p.notes ? `<p>${e(p.notes)}</p>` : ''}`);
+    `<h1>${e(p.title)}</h1><p>${e([p.event, p.date?.split('-').reverse().join('/')].filter(Boolean).join(', '))}${conHora ? `${p.event || p.date ? '. ' : ''}${t.aprox ? 'Unos ' : ''}${reloj(t.total)} (objetivo ${p.targetMinutes} min)` : ''}</p>
+<table><tr><th>Nº</th>${conHora ? '<th>Empieza</th>' : ''}<th>Canción</th><th>Tono</th><th>Notas</th><th>Pág.</th></tr>${filas}</table>${p.notes ? `<p>${e(p.notes)}</p>` : ''}`);
 }
 
 const POR_PAGINA = 50;

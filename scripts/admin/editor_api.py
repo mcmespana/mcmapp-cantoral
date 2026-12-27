@@ -78,7 +78,7 @@ PRUEBA_LIBRES = {
 }
 PDF_RX = r"/api/villancicos/pdf/page/\d+"
 COLABORADOR_RX = re.compile(rf"^(?:/api/acceso(?:/(?!usuarios|google$).*)?|/api/editor/(?:historial|playlist/.*|propuestas(?:/.*)?)|/api/grabaciones(?:/buscar)?|{PDF_RX})$")
-NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|catalogo|app|ai|correo|grabaciones|peticiones|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
+NUBE_RX = re.compile(rf"^(?:/api/(?:acceso|editor|catalogo|coros|listas|app|ai|correo|grabaciones|peticiones|avisos|upload)(?:/.*)?|/api/song/(?:ai-correct|read)|{PDF_RX})$")
 PRUEBA_WEBS = ("lacuerda.net", "ultimate-guitar.com", "cifraclub.com", "doceacordes.es")
 
 _escribir = threading.Lock()
@@ -260,7 +260,7 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
     cantoral = base.Cantoral() if base.hay() else EnDisco(srv)
     mesa = ms.Mesa(cantoral) if base.hay() else None
     presencia = base.Presencia(str(repo))
-    catalogo = cat.register(app, cantoral)
+    catalogo = app.extensions["catalogo"] = cat.register(app, cantoral)
 
     def publicado() -> None:
         """Hay cosas nuevas en la base de datos: que se enteren las apps, y GitHub
@@ -288,7 +288,8 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
         if propone() and not ruta.startswith("/nuevo"):
             if ruta == "/":
                 return redirect("/nuevo/")
-            if ruta not in PRUEBA_LIBRES and not COLABORADOR_RX.match(ruta):
+            mira = request.method == "GET" and (ruta + "/").startswith("/api/editor/coros/")
+            if ruta not in PRUEBA_LIBRES and not COLABORADOR_RX.match(ruta) and not mira:
                 return jsonify({"error": "Tú propones cambios, y los publica quien edita."}), 403
         if not ruta.startswith("/api/"):
             return None
@@ -675,7 +676,11 @@ def register(app, srv) -> None:  # noqa: C901 — un sitio para todas las rutas
 
     @app.route("/api/editor/playlist/<codigo>")
     def editor_playlist(codigo: str):
-        """La playlist tal cual está en Firebase: el editor la convierte en repertorio."""
+        """La playlist tal cual la guardó la app: el editor la convierte en repertorio."""
+        coros = app.extensions.get("coros")
+        if coros is not None and re.fullmatch(r"\d{4}", codigo):
+            suya = coros.lista(codigo)
+            return jsonify({"playlist": suya}) if suya else abort(404, "No hay ninguna playlist con ese código. Puede que ya haya caducado.")
         srv._load_env_once()
         try:
             datos = pk.fetch_cloud_playlist(codigo, os.environ.get("FIREBASE_URL", "").strip(),

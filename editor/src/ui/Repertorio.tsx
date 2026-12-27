@@ -1,15 +1,15 @@
-/** Montar un repertorio: la lista a un lado y de dónde escoger al otro. */
+/** Montar un repertorio o una playlist: la lista a un lado y de dónde escoger al otro. */
 import {
   ArrowLeft, BookOpen, ChevronDown, Clock, Copy, Eye, EyeOff, ExternalLink, FileDown, GripVertical, Link2, ListOrdered, MessageCircle, MoreHorizontal, Pause, Plus, Printer, Search, Settings2, Trash2, X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, useAlmacen } from '../almacen';
 import { colorCategoria, colorEvento, tinte } from '../colores';
 import { aIngles, mostrar, type Notacion, transportarTono } from '../motor/acordes';
 import { type Fila, lote, NAVIDAD, ponerCampo } from '../motor/catalogo';
 import { cancionero, empiezaEn, hojaListado, hojaLista } from '../motor/imprimir';
 import {
-  apagadas, Buscador, claveEdicion, claveItem, conFijas, deReferencia, ediciones, enlazar, escribirDuracion, esEnsayo, esFijo, eventos, faltanEnListado, guardarPack, type Item, leerDuracion, letraDe, mezcla, numeroItem, packDeNavidad, porNumero, racha, reloj, type Repertorio as Pack, repertorios, rutaPack, seCanta, slugLibre, subDe, tandas, type Tema, temaDe, textoMarkdown, textoWhatsApp, tiempos, veces,
+  apagadas, Buscador, claveEdicion, claveItem, conFijas, deReferencia, type Edicion, ediciones, enlazar, escribirDuracion, esEnsayo, esFijo, eventos, faltanEnListado, guardarPack, type Item, leerDuracion, letraDe, mezcla, numeroItem, packDeNavidad, porNumero, racha, reloj, type Repertorio as Pack, repertorios, rutaPack, seCanta, slugLibre, subDe, tandas, type Tema, temaDe, textoMarkdown, textoWhatsApp, tiempos, veces,
 } from '../motor/repertorios';
 import { llano } from '../motor/titulos';
 import { abrirCancion, avisar, avisarFallo, enlace, hacer, ir, copiarEnlace, useAjuste, useAncho, useEnRuta } from '../navegar';
@@ -39,21 +39,15 @@ async function imprimir(html: () => string | Promise<string>) {
   }
 }
 
+const copiar = (que: string, dice: string) => navigator.clipboard.writeText(que).then(() => avisar(dice), () => avisar('El navegador no ha dejado copiar.', undefined, true));
+
 export function Repertorio({ slug }: { slug: string }) {
   const { cat } = useAlmacen();
-  const ancho = useAncho();
-  const estrecho = ancho < 900;
-  const [notacion] = useAjuste<Notacion>('notacion', 'ES');
   const b = useMemo(() => new Buscador(cat), [cat]);
   const todos = useMemo(() => repertorios(cat.archivos), [cat]);
+  const eds = useMemo(() => ediciones(cat.archivos), [cat]);
   const p = todos.find((x) => x.slug === slug);
-  /** La fila abierta. Lo que se añade va detrás; sin ninguna, al final. */
-  const [abierta, setAbierta] = useState<number | null>(null);
-  const [parte, setParte] = useEnRuta<'lista' | 'escoger'>('ver', 'lista');
   const [datos, setDatos] = useState(false);
-  const [enlaza, setEnlaza] = useState<number | null>(null);
-  const lista = useRef<HTMLDivElement>(null);
-  const nav = cat.porClave.get(NAVIDAD);
   const vivo = useRef(p);
   vivo.current = p;
 
@@ -64,29 +58,133 @@ export function Repertorio({ slug }: { slug: string }) {
     vivo.current = nuevo;
     return almacen.aplicar(guardarPack(nuevo, titulo));
   }, []);
-  const items = p?.items ?? [];
+
+  if (!p) return <Vacio titulo="Este repertorio ya no está"><a className="boton" href={enlace('eventos')}>Ver los eventos</a></Vacio>;
+  const { items } = p;
+  const t = tiempos(b, p);
+  const obj = p.targetMinutes * 60;
+  const nv = packDeNavidad(cat.archivos, p);
+  const vuelta = rutaEdicion(p.eventId, p.year);
+  const color = colorEvento(cat.archivos, p.eventId);
+  const ed = eds.find((e) => e.clave === claveEdicion(p));
+
+  return (
+    <div className="editor">
+      <header className="cabecera tinte" style={tinte(color)}>
+        <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('eventos', vuelta)}><ArrowLeft size={20} /></button>
+        <div className="titulo">
+          <h1 className="solo-voz">{p.title}</h1><input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          <button type="button" className="sitio" onClick={() => setDatos(true)}><span>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}</span><Settings2 size={14} /></button>
+        </div>
+        <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
+          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Sobre '}{reloj(t.total)}</strong>
+          <span>{Math.abs(t.total - obj) < 60 ? 'justo lo previsto' : t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
+          <span className="barra-tiempo"><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
+        </div>
+        <Sacar p={p} b={b} dibujo={nv ? '🎄' : '🎵'} />
+        <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
+          {(cerrar) => (
+            <>
+              <Opcion icono={<Settings2 size={17} />} onClick={() => { cerrar(); setDatos(true); }}>Datos del repertorio</Opcion>
+              <Opcion icono={<Link2 size={17} />} nota="Para otro editor" onClick={() => { cerrar(); void copiarEnlace(); }}>Copiar el enlace</Opcion>
+              <Opcion icono={<BookOpen size={17} />} onClick={() => { cerrar(); const ps = items.flatMap((i) => b.fila(i)?.path ?? []); if (ps[0]) abrirCancion(ps[0], [...new Set(ps)]); }}>Repasar sus canciones</Opcion>
+              <Opcion icono={<Copy size={17} />} onClick={() => {
+                cerrar();
+                const s = slugLibre(cat.archivos, `${p.title} copia`);
+                if (hacer(guardarPack({ ...p, slug: s, title: `${p.title} (copia)`, order: undefined }, `Copia de «${p.title}»`))) ir('repertorio', s);
+              }}>Duplicar</Opcion>
+              <hr />
+              <Opcion icono={<Trash2 size={17} />} peligro onClick={() => {
+                cerrar();
+                const l = lote(`Repertorio «${p.title}» borrado`);
+                l.pon.set(rutaPack(p.slug), null);
+                ir('eventos', vuelta);
+                hacer(l);
+              }}>Borrar el repertorio</Opcion>
+            </>
+          )}
+        </Menu>
+      </header>
+
+      <Montaje p={p} b={b} nv={nv} eds={eds} otro={deReferencia(todos, p)?.slug} off={p.listado ? NINGUNA : apagadas(b, ed?.listado ?? null)}
+        leer={() => vivo.current?.items ?? []} guarda={(x, que) => guarda({ items: x }, que)} deshacer={() => almacen.deshacer()} />
+      {datos && <DatosPack p={p} guarda={guarda} cerrar={() => setDatos(false)} />}
+    </div>
+  );
+}
+/** Imprimir, o pasarlo por WhatsApp. `lista`: es una playlist, sin horas ni evento. */
+export function Sacar({ p, b, dibujo = '🎵', lista, antes }: { p: Pack; b: Buscador; dibujo?: string; lista?: boolean; antes?: (y: (g: () => void) => () => void) => ReactNode }) {
+  const [notacion] = useAjuste<Notacion>('notacion', 'ES');
+  return (
+    <Menu boton={<><Printer size={18} /><span>Sacar</span></>} clase="con-texto" etiqueta="Imprimir o compartir" ancho={300}>
+      {(cerrar) => {
+        const y = (g: () => void) => () => { cerrar(); g(); };
+        return (
+          <>
+            {antes && <>{antes(y)}<hr /></>}
+            <Opcion icono={<MessageCircle size={17} />} onClick={y(() => copiar(textoWhatsApp(b, p, dibujo), 'Copiado. Ya lo puedes pegar en WhatsApp.'))}>Copiar para WhatsApp</Opcion>
+            <Opcion icono={<Printer size={17} />} nota={lista ? 'Con el tono y las notas' : 'Con la hora de cada una'} onClick={y(() => imprimir(() => hojaLista(b, p)))}>Imprimir la lista</Opcion>
+            {!lista && <Opcion icono={<ListOrdered size={17} />} nota="A dos columnas, para el coro" onClick={y(() => imprimir(() => hojaListado(b, p)))}>Imprimir el listado</Opcion>}
+            <Opcion icono={<BookOpen size={17} />} nota="Todas con acordes, en su tono" onClick={y(() => imprimir(async () => { await cargarHoja(); return cancionero(b, p, (c) => pintarHoja(c, 'cantoral', { notation: notacion, dark: false }).html); }))}>Imprimir el cancionero</Opcion>
+            {!lista && <Opcion icono={<FileDown size={17} />} onClick={y(() => {
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([textoMarkdown(b, p)], { type: 'text/markdown' }));
+              a.download = `${p.slug}.md`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            })}>Descargar en Markdown</Opcion>}
+          </>
+        );
+      }}
+    </Menu>
+  );
+}
+
+const NINGUNA: ReadonlySet<string> = new Set();
+
+/** Lo propio de una playlist de un coro: cuántas veces ha cantado cada una, y si solo se mira. */
+export interface DeCoro { mira: boolean; veces: ReadonlyMap<string, { n: number; dice: string }> }
+
+/** La lista, que se ordena y se cambia, y al lado de dónde escoger. */
+export function Montaje({ p, b, nv, eds, otro, off = NINGUNA, leer, guarda, deshacer, coro }: {
+  p: Pack; b: Buscador; nv: boolean; eds: Edicion[]; otro?: string; off?: ReadonlySet<string>; coro?: DeCoro;
+  /** Lo último, aunque aún no se haya pintado. */
+  leer: () => Item[]; guarda: (items: Item[], que: string) => boolean; deshacer: () => void;
+}) {
+  const { cat } = b;
+  const ancho = useAncho();
+  const estrecho = ancho < 900;
+  const [notacion] = useAjuste<Notacion>('notacion', 'ES');
+  /** La fila abierta. Lo que se añade va detrás; sin ninguna, al final. */
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const [parte, setParte] = useEnRuta<'lista' | 'escoger'>('ver', 'lista');
+  const [enlaza, setEnlaza] = useState<number | null>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const nav = cat.porClave.get(NAVIDAD);
+  const mira = !!coro?.mira;
+  const { items } = p;
   const mete = (nuevas: Item[], que: string) => {
-    const l = vivo.current?.items ?? [];
+    const l = leer();
     const en = abierta === null ? l.length : abierta + 1;
-    guarda({ items: [...l.slice(0, en), ...nuevas, ...l.slice(en)] }, que);
+    guarda([...l.slice(0, en), ...nuevas, ...l.slice(en)], que);
     if (abierta !== null) setAbierta(abierta + nuevas.length);
-    avisar(que, { titulo: 'Deshacer', hacer: () => { almacen.deshacer(); setAbierta(null); } });
+    avisar(que, { titulo: 'Deshacer', hacer: () => { deshacer(); setAbierta(null); } });
     requestAnimationFrame(() => lista.current?.querySelector(`[data-i="${en + nuevas.length - 1}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
   const mueve = (de: number, a: number) => {
-    const l = [...(vivo.current?.items ?? [])];
+    const l = [...leer()];
     if (de === a || a < 0 || a >= l.length) return;
     const [x] = l.splice(de, 1);
     l.splice(a, 0, x);
-    guarda({ items: l }, `«${x.title}» ${a < de ? 'antes' : 'después'}`);
+    guarda(l, `«${x.title}» ${a < de ? 'antes' : 'después'}`);
     setAbierta((k) => (k === de ? a : k === null ? null : k > de && k <= a ? k - 1 : k < de && k >= a ? k + 1 : k));
   };
-  const cambia = (i: number, x: Partial<Tema> | { title?: string; minutes?: number }, que: string) => guarda({ items: (vivo.current?.items ?? []).map((y, k) => (k === i ? ({ ...y, ...x } as Item) : y)) }, que);
+  const cambia = (i: number, x: Partial<Tema> | { title?: string; minutes?: number }, que: string) => guarda(leer().map((y, k) => (k === i ? ({ ...y, ...x } as Item) : y)), que);
   const quita = (i: number) => {
-    const x = vivo.current?.items[i];
-    guarda({ items: (vivo.current?.items ?? []).filter((_, k) => k !== i) }, `«${x?.title}» fuera`);
+    const x = leer()[i];
+    guarda(leer().filter((_, k) => k !== i), `«${x?.title}» fuera`);
     setAbierta(null);
-    avisar(`«${x?.title}» fuera`, { titulo: 'Deshacer', hacer: () => almacen.deshacer() });
+    avisar(`«${x?.title}» fuera`, { titulo: 'Deshacer', hacer: deshacer });
   };
 
   // ── Arrastrar ──
@@ -124,94 +222,31 @@ export function Repertorio({ slug }: { slug: string }) {
     window.addEventListener('keydown', tecla);
   };
 
-  if (!p) return <Vacio titulo="Este repertorio ya no está"><a className="boton" href={enlace('eventos')}>Ver los eventos</a></Vacio>;
   const t = tiempos(b, p);
-  const obj = p.targetMinutes * 60;
   // Lo de Navidad se reparte por tipos; lo demás, por categorías.
-  const nv = packDeNavidad(cat.archivos, p);
   const tipoDe = nv ? subDe : letraDe;
   const mz = mezcla(b, items, tipoDe);
-  const vuelta = rutaEdicion(p.eventId, p.year);
-  const color = colorEvento(cat.archivos, p.eventId);
   const nmz = [...mz.values()].reduce((x, y) => x + y, 0);
   const tipos = nv ? (nav?.subs ?? []).map((s) => ({ slug: s.slug, titulo: s.titulo, color: s.color })) : cat.categorias.map((c) => ({ slug: c.letra, titulo: c.nombre, color: colorCategoria(cat, c.letra) }));
   const colores = new Map(tipos.map((s) => [s.slug, s]));
   const rc = racha(b, items, abierta ?? items.length - 1, tipoDe);
-  const ed = ediciones(cat.archivos).find((e) => e.clave === claveEdicion(p));
-  const off = p.listado ? new Set<string>() : apagadas(b, ed?.listado ?? null);
   const faltan = p.listado ? faltanEnListado(b, items) : [];
   let n = 0;
-  const copiar = (texto: string, que: string) => navigator.clipboard.writeText(texto).then(() => avisar(que), () => avisar('El navegador no ha dejado copiar.', undefined, true));
 
   return (
-    <div className="editor">
-      <header className="cabecera tinte" style={tinte(color)}>
-        <button type="button" className="icono" aria-label="Volver a los repertorios" onClick={() => ir('eventos', vuelta)}><ArrowLeft size={20} /></button>
-        <div className="titulo">
-          <h1 className="solo-voz">{p.title}</h1><input className="titulo-campo" key={p.title} defaultValue={p.title} aria-label="Nombre del repertorio" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.title) guarda({ title: v }, `Ahora se llama «${v}»`); else e.target.value = p.title; }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-          <button type="button" className="sitio" onClick={() => setDatos(true)}><span>{p.event || 'Sin evento'}{esEnsayo(p) && ', ensayo'}{p.listado && ', listado general'}</span><Settings2 size={14} /></button>
-        </div>
-        <div className="tiempo-total" title={`Objetivo: ${p.targetMinutes} min`}>
-          <strong className={t.total > obj ? 'pasa' : ''}>{t.aprox && 'Sobre '}{reloj(t.total)}</strong>
-          <span>{Math.abs(t.total - obj) < 60 ? 'justo lo previsto' : t.total > obj ? `${reloj(t.total - obj)} de más` : `quedan ${reloj(obj - t.total)}`}</span>
-          <span className="barra-tiempo"><i style={{ width: `${Math.min(100, (100 * t.total) / obj)}%` }} className={t.total > obj ? 'pasa' : ''} /></span>
-        </div>
-        <Menu boton={<><Printer size={18} /><span>Sacar</span></>} clase="con-texto" etiqueta="Imprimir o compartir" ancho={300}>
-          {(cerrar) => {
-            const y = (g: () => void) => () => { cerrar(); g(); };
-            return (
-              <>
-                <Opcion icono={<MessageCircle size={17} />} onClick={y(() => copiar(textoWhatsApp(b, p, nv ? '🎄' : '🎵'), 'Copiado. Ya lo puedes pegar en WhatsApp.'))}>Copiar para WhatsApp</Opcion>
-                <Opcion icono={<Printer size={17} />} nota="Con la hora de cada una" onClick={y(() => imprimir(() => hojaLista(b, p)))}>Imprimir la lista</Opcion>
-                <Opcion icono={<ListOrdered size={17} />} nota="A dos columnas, para el coro" onClick={y(() => imprimir(() => hojaListado(b, p)))}>Imprimir el listado</Opcion>
-                <Opcion icono={<BookOpen size={17} />} nota="Todas con acordes, en su tono" onClick={y(() => imprimir(async () => { await cargarHoja(); return cancionero(b, p, (c) => pintarHoja(c, 'cantoral', { notation: notacion, dark: false }).html); }))}>Imprimir el cancionero</Opcion>
-                <Opcion icono={<FileDown size={17} />} onClick={y(() => {
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(new Blob([textoMarkdown(b, p)], { type: 'text/markdown' }));
-                  a.download = `${p.slug}.md`;
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-                })}>Descargar en Markdown</Opcion>
-              </>
-            );
-          }}
-        </Menu>
-        <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
-          {(cerrar) => (
-            <>
-              <Opcion icono={<Settings2 size={17} />} onClick={() => { cerrar(); setDatos(true); }}>Datos del repertorio</Opcion>
-              <Opcion icono={<Link2 size={17} />} nota="Para otro editor" onClick={() => { cerrar(); void copiarEnlace(); }}>Copiar el enlace</Opcion>
-              <Opcion icono={<BookOpen size={17} />} onClick={() => { cerrar(); const ps = items.flatMap((i) => b.fila(i)?.path ?? []); if (ps[0]) abrirCancion(ps[0], [...new Set(ps)]); }}>Repasar sus canciones</Opcion>
-              <Opcion icono={<Copy size={17} />} onClick={() => {
-                cerrar();
-                const s = slugLibre(cat.archivos, `${p.title} copia`);
-                if (hacer(guardarPack({ ...p, slug: s, title: `${p.title} (copia)`, order: undefined }, `Copia de «${p.title}»`))) ir('repertorio', s);
-              }}>Duplicar</Opcion>
-              <hr />
-              <Opcion icono={<Trash2 size={17} />} peligro onClick={() => {
-                cerrar();
-                const l = lote(`Repertorio «${p.title}» borrado`);
-                l.pon.set(rutaPack(p.slug), null);
-                ir('eventos', vuelta);
-                hacer(l);
-              }}>Borrar el repertorio</Opcion>
-            </>
-          )}
-        </Menu>
-      </header>
-
-      {estrecho && <div className="barra-panel"><Pestanas nombre="Ver" valor={parte} cambiar={setParte} opciones={[['lista', `Repertorio (${items.filter((i) => i.tipo === 'cancion').length})`], ['escoger', 'Añadir canciones']]} /></div>}
+    <>
+      {estrecho && !mira && <div className="barra-panel"><Pestanas nombre="Ver" valor={parte} cambiar={setParte} opciones={[['lista', `${coro ? 'Playlist' : 'Repertorio'} (${items.filter((i) => i.tipo === 'cancion').length})`], ['escoger', 'Añadir canciones']]} /></div>}
       <div className="cuerpo">
-        {(!estrecho || parte === 'lista') && (
+        {(!estrecho || mira || parte === 'lista') && (
           <section className="montaje" aria-label="Las canciones">
-            {nmz > 0 && !p.listado && (
+            {nmz > 0 && !p.listado && !coro && (
               <div className="mezcla">
                 <div className="mezcla-barra">{[...tipos.map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <i key={s} style={{ flexGrow: mz.get(s), background: colores.get(s)?.color }} />)}</div>
                 <p>{[...tipos.map((s) => s.slug), ''].filter((s) => mz.get(s)).map((s) => <span key={s}><i className="punto-tipo" style={{ background: colores.get(s)?.color }} />{colores.get(s)?.titulo ?? (nv ? 'Sin tipo' : 'Fuera del cantoral')} {mz.get(s)}</span>)}</p>
               </div>
             )}
             <div className="rollo" ref={lista}>
-              {!items.length && <Vacio titulo="Empieza a llenarlo"><p>{estrecho ? 'Escoge las canciones en «Añadir canciones».' : 'Toca las canciones de la derecha para añadirlas.'}</p></Vacio>}
+              {!items.length && !mira && <Vacio titulo={coro ? 'Empieza a llenarla' : 'Empieza a llenarlo'}><p>{estrecho ? 'Escoge las canciones en «Añadir canciones».' : 'Toca las canciones de la derecha para añadirlas.'}</p></Vacio>}
               <ol className="temas">
                 {items.map((i, k) => {
                   const f = b.fila(i);
@@ -222,10 +257,11 @@ export function Repertorio({ slug }: { slug: string }) {
                   return (
                     <li key={k} data-i={k} className={cl}>
                       <div className="tema-fila">
-                        <span className="agarre" onPointerDown={(e) => coger(e, k)} aria-hidden><GripVertical size={16} /></span>
+                        {!mira && <span className="agarre" onPointerDown={(e) => coger(e, k)} aria-hidden><GripVertical size={16} /></span>}
                         <span className="num">{i.tipo === 'pausa' ? <Pause size={15} /> : p.listado ? (numeroItem(b, i) ?? '') : n}</span>
-                        <button type="button" className="abre" aria-expanded={abierta === k} onClick={() => setAbierta(abierta === k ? null : k)}
+                        <button type="button" className="abre" aria-expanded={mira ? undefined : abierta === k} onClick={() => { if (!mira) setAbierta(abierta === k ? null : k); else if (f) abrirCancion(f.path, items.flatMap((x) => b.fila(x)?.path ?? [])); }}
                           onKeyDown={(e) => {
+                            if (mira) return;
                             if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                               e.preventDefault();
                               const a = k + (e.key === 'ArrowUp' ? -1 : 1);
@@ -237,9 +273,9 @@ export function Repertorio({ slug }: { slug: string }) {
                           <span className="tit">{i.title || f?.titulo}{i.tipo === 'pausa' ? <small>{i.minutes} min</small> : (i.notes || !f) && <small className={f ? '' : 'malo-texto'}>{f ? i.notes : h?.como === 'sugerida' ? `¿Es «${h.fila.titulo}»?` : 'No está en el cantoral'}</small>}</span>
                         </button>
                         {i.tipo === 'cancion' && <span className={i.key && i.key !== f?.tono ? 'tono-fila otro' : 'tono-fila'}>{mostrar(i.key || f?.tono || '', notacion)}{(i.capo ?? f?.capo ?? 0) > 0 && <small>C{i.capo ?? f?.capo}</small>}</span>}
-                        {!p.listado && <span className="empieza">{empiezaEn(p, t.empieza[k])}</span>}
+                        {!p.listado && !coro && <span className="empieza">{empiezaEn(p, t.empieza[k])}</span>}
                         {p.listado && i.tipo === 'cancion' && <button type="button" className="icono" aria-pressed={!!i.off} aria-label={i.off ? 'Que se cante' : 'No cantarla'} onClick={() => cambia(k, { off: i.off ? undefined : true }, `«${i.title}» ${i.off ? 'sí' : 'no'} se canta`)}>{i.off ? <EyeOff size={17} /> : <Eye size={17} />}</button>}
-                        <button type="button" className="icono quita" aria-label={`Quitar ${i.title}`} onClick={() => quita(k)}><X size={17} /></button>
+                        {!mira && <button type="button" className="icono quita" aria-label={`Quitar ${i.title}`} onClick={() => quita(k)}><X size={17} /></button>}
                       </div>
                       {abierta === k && (i.tipo === 'pausa' ? (
                         <div className="fila-campos">
@@ -247,7 +283,7 @@ export function Repertorio({ slug }: { slug: string }) {
                           <label className="corto"><span>Minutos</span><Campo valor={String(i.minutes)} numerico poner={(v) => cambia(k, { minutes: Number.parseInt(v, 10) || 0 }, 'Pausa cambiada')} /></label>
                         </div>
                       ) : (
-                        <DatosTema i={i} f={f} notacion={notacion} cambia={(x) => cambia(k, x, `«${i.title}»: cambiada`)}
+                        <DatosTema i={i} f={f} notacion={notacion} pagina={!coro} cambia={(x) => cambia(k, x, `«${i.title}»: cambiada`)}
                           sugerida={h?.como === 'sugerida' ? h.fila : null} enlazar={() => { setEnlaza(k); setParte('escoger'); }} />
                       ))}
                     </li>
@@ -255,19 +291,19 @@ export function Repertorio({ slug }: { slug: string }) {
                 })}
               </ol>
               {cae && <div className="fantasma-fila" style={{ top: cae.y }}>{items[cae.de]?.title}</div>}
-              <div className="fila-mandos con-aire">
+              {!mira && <div className="fila-mandos con-aire">
                 <button type="button" onClick={() => mete([{ tipo: 'pausa', title: 'Pausa', minutes: 3 }], 'Pausa añadida')}><Pause size={17} />Pausa</button>
-                {nv && !p.listado && !items.some((i) => esFijo(b, i)) && <button type="button" onClick={() => { guarda({ items: conFijas(b, vivo.current?.items ?? []) }, 'Himno y Feliz Navidad puestos'); avisar('Himno y Feliz Navidad, al principio y al final.', { titulo: 'Deshacer', hacer: () => almacen.deshacer() }); }}><Plus size={17} />Himno y Feliz Navidad</button>}
-                {p.listado && <button type="button" onClick={() => { if (!guarda({ items: porNumero(b, vivo.current?.items ?? []) }, 'Listado por número')) avisar('Ya estaba por número.'); }}><ListOrdered size={17} />Ordenar por número</button>}
-                {faltan.length > 0 && <button type="button" onClick={() => guarda({ items: porNumero(b, [...(vivo.current?.items ?? []), ...faltan.map((f) => ({ ...temaDe(f), ...(f.numero !== null && f.categoria === nav ? { n: f.numero } : {}) }))]) }, `${cuantas(faltan.length)} al listado`)}><Plus size={17} />Añadir {faltan.length === 1 ? 'la que falta' : `las ${faltan.length} que faltan`}</button>}
-              </div>
+                {nv && !p.listado && !items.some((i) => esFijo(b, i)) && <button type="button" onClick={() => { guarda(conFijas(b, leer()), 'Himno y Feliz Navidad puestos'); avisar('Himno y Feliz Navidad, al principio y al final.', { titulo: 'Deshacer', hacer: deshacer }); }}><Plus size={17} />Himno y Feliz Navidad</button>}
+                {p.listado && <button type="button" onClick={() => { if (!guarda(porNumero(b, leer()), 'Listado por número')) avisar('Ya estaba por número.'); }}><ListOrdered size={17} />Ordenar por número</button>}
+                {faltan.length > 0 && <button type="button" onClick={() => guarda(porNumero(b, [...leer(), ...faltan.map((f) => ({ ...temaDe(f), ...(f.numero !== null && f.categoria === nav ? { n: f.numero } : {}) }))]), `${cuantas(faltan.length)} al listado`)}><Plus size={17} />Añadir {faltan.length === 1 ? 'la que falta' : `las ${faltan.length} que faltan`}</button>}
+              </div>}
               {p.notes && <p className="notas-pack">{p.notes}</p>}
             </div>
           </section>
         )}
-        {(!estrecho || parte === 'escoger') && (
-          <Escoger nv={nv} p={p} b={b} todos={todos} off={off} notacion={notacion} detras={abierta === null ? '' : (items[abierta]?.title ?? '')} alFinal={() => setAbierta(null)}
-            racha={rc.n >= (nv ? 2 : 3) && !p.listado ? `Llevas ${rc.n} seguidas de ${colores.get(rc.sub)?.titulo.toLowerCase()}.` : ''}
+        {!mira && (!estrecho || parte === 'escoger') && (
+          <Escoger nv={nv} p={p} b={b} eds={eds} otra={otro} coro={coro} off={off} notacion={notacion} detras={abierta === null ? '' : (items[abierta]?.title ?? '')} alFinal={() => setAbierta(null)}
+            racha={rc.n >= (nv ? 2 : 3) && !p.listado && !coro ? `Llevas ${rc.n} seguidas de ${colores.get(rc.sub)?.titulo.toLowerCase()}.` : ''}
             enlazando={enlaza === null ? '' : (items[enlaza]?.title ?? '')} dejar={() => setEnlaza(null)}
             anadir={(nuevas, que) => {
               const x = nuevas[0];
@@ -279,8 +315,7 @@ export function Repertorio({ slug }: { slug: string }) {
             }} />
         )}
       </div>
-      {datos && <DatosPack p={p} guarda={guarda} cerrar={() => setDatos(false)} />}
-    </div>
+    </>
   );
 }
 
@@ -288,7 +323,7 @@ function Campo({ valor, poner, numerico, ej, tipo }: { valor: string; poner: (v:
   return <input key={valor} type={tipo} defaultValue={valor} placeholder={ej} inputMode={numerico ? 'numeric' : undefined} onBlur={(e) => { if (e.target.value.trim() !== valor) poner(e.target.value.trim()); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
-function DatosTema({ i, f, notacion, cambia, sugerida, enlazar: enlaza }: { i: Tema; f: Fila | null; notacion: Notacion; cambia: (x: Partial<Tema>) => void; sugerida: Fila | null; enlazar: () => void }) {
+function DatosTema({ i, f, notacion, pagina, cambia, sugerida, enlazar: enlaza }: { i: Tema; f: Fila | null; notacion: Notacion; pagina: boolean; cambia: (x: Partial<Tema>) => void; sugerida: Fila | null; enlazar: () => void }) {
   const tonos = f?.tono ? [...new Set([f.tono, ...Array.from({ length: 11 }, (_, k) => transportarTono(f.tono, k < 6 ? k + 1 : k - 11).tono), ...(i.key ? [i.key] : [])])] : [];
   return (
     <div className="tema-datos">
@@ -299,7 +334,7 @@ function DatosTema({ i, f, notacion, cambia, sugerida, enlazar: enlaza }: { i: T
           : <Campo valor={mostrar(i.key ?? '', notacion)} poner={(v) => cambia({ key: v ? aIngles(v) : undefined })} />}</label>
         <label className="corto"><span>Cejilla</span><select value={i.capo ?? ''} onChange={(e) => cambia({ capo: e.target.value === '' ? undefined : Number(e.target.value) })}><option value="">{f?.capo ? `La suya (${f.capo})` : 'Sin cambiar'}</option>{Array.from({ length: 12 }, (_, k) => <option key={k} value={k}>{k || 'Sin cejilla'}</option>)}</select></label>
         <label className="corto"><span>Dura</span><Campo valor={i.duration ?? ''} ej={f?.duracion || '2:30'} poner={(v) => cambia({ duration: escribirDuracion(leerDuracion(v)) || undefined })} /></label>
-        <label className="corto"><span>Página</span><Campo valor={i.page ?? ''} poner={(v) => cambia({ page: v || undefined })} /></label>
+        {pagina && <label className="corto"><span>Página</span><Campo valor={i.page ?? ''} poner={(v) => cambia({ page: v || undefined })} /></label>}
         <label className="entero"><span>Notas</span><Campo valor={i.notes ?? ''} ej="Entra solo la guitarra…" poner={(v) => cambia({ notes: v || undefined })} /></label>
       </div>
       {f && <div className="fila-mandos">
@@ -312,8 +347,8 @@ function DatosTema({ i, f, notacion, cambia, sugerida, enlazar: enlaza }: { i: T
 
 // ── De dónde escoger ──
 
-function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, racha: aviso, enlazando, dejar }: {
-  nv: boolean; p: Pack; b: Buscador; todos: Pack[]; off: Set<string>; notacion: Notacion; anadir: (i: Item[], que: string) => void; detras: string; alFinal: () => void; racha: string; enlazando: string; dejar: () => void;
+function Escoger({ nv, p, b, eds, otra, coro, off, notacion, anadir, detras, alFinal, racha: aviso, enlazando, dejar }: {
+  nv: boolean; p: Pack; b: Buscador; eds: Edicion[]; otra?: string; coro?: DeCoro; off: ReadonlySet<string>; notacion: Notacion; anadir: (i: Item[], que: string) => void; detras: string; alFinal: () => void; racha: string; enlazando: string; dejar: () => void;
 }) {
   const { cat } = useAlmacen();
   const [cual, setCual] = useState<'cantoral' | 'otro'>('cantoral');
@@ -321,13 +356,12 @@ function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, rach
   const [meta, setMeta] = useAjuste('metaVeces', 3);
   const [solo, setSolo] = useAjuste('soloFaltan', false);
   const [cmp, setCmp] = useAjuste<{ ed: string; mano: Record<string, boolean> }>(`cmp:${p.slug}`, { ed: '', mano: {} });
-  const eds = useMemo(() => ediciones(cat.archivos), [cat]);
-  const [otro, setOtro] = useState(() => deReferencia(todos, p)?.slug ?? '');
+  const [otro, setOtro] = useState(otra ?? '');
   const [verOff, setVerOff] = useState(false);
   const caja = useRef<HTMLInputElement>(null);
   useEffect(() => { if (enlazando) { setCual('cantoral'); caja.current?.focus(); } }, [enlazando]);
   const ed = eds.find((e) => e.clave === (cmp.ed || claveEdicion(p))) ?? eds[0];
-  const rivales = (ed?.packs ?? []).filter((x) => x.slug !== p.slug);
+  const rivales = coro ? [] : (ed?.packs ?? []).filter((x) => x.slug !== p.slug);
   const cuenta = (x: Pack) => cmp.mano[x.slug] ?? seCanta(x);
   const elegidos = rivales.filter(cuenta);
   const antes = useMemo(() => veces(b, elegidos), [b, elegidos.map((x) => x.slug).join()]); // oxlint-disable-line react-hooks/exhaustive-deps
@@ -362,23 +396,26 @@ function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, rach
     const v = antes.get(f.path);
     const n = total(f.path);
     const ya = aqui.get(f.path)?.n ?? 0;
+    const suyas = coro?.veces.get(f.path);
     return (
       <li key={f.path}>
         <button type="button" className={`escoge${ya ? ' ya' : ''}`} title={v ? `En ${v.en.join(', ')}` : undefined} onClick={() => { anadir([temaDe(f)], `«${f.titulo}» añadida`); if (q) { setQ(''); caja.current?.focus(); } }}>
           {nv && deNavidad(f) ? <span className="num">{f.categoria === nav ? f.numero : ''}</span> : <LetraColor letra={f.letra} titulo={f.categoria.nombre} />}
-          <span className="tit">{f.titulo}{ya > 0 && <small>Ya está aquí{ya > 1 && ` ${ya} veces`}</small>}</span>
+          <span className="tit">{f.titulo}{ya > 0 ? <small>Ya está aquí{ya > 1 && ` ${ya} veces`}</small> : suyas && <small>{suyas.dice}</small>}</span>
           <span className="tono-fila">{f.tono && mostrar(f.tono, notacion)}</span>
-          {!p.listado && (nv ? deNavidad(f) && f.numero !== 0 : n > 0) && <span className={`cuantas-veces ${!nv ? '' : n === 0 ? 'cero' : n < meta ? 'poco' : 'bien'}`} aria-label={`${n} veces`}>{n}</span>}
+          {!p.listado && !coro && (nv ? deNavidad(f) && f.numero !== 0 : n > 0) && <span className={`cuantas-veces ${!nv ? '' : n === 0 ? 'cero' : n < meta ? 'poco' : 'bien'}`} aria-label={`${n} veces`}>{n}</span>}
           <Plus size={16} aria-hidden />
         </button>
       </li>
     );
   };
-  const ref = todos.find((x) => x.slug === otro);
+  const ref = eds.flatMap((e) => [...e.packs, ...(e.listado ? [e.listado] : [])]).find((x) => x.slug === otro);
+  // En una playlist solo caben las que están en el cantoral.
+  const valen = (l: Item[]) => l.map((i) => copia(b, i)).filter((i) => !coro || i.tipo === 'pausa' || i.song || i.crudo?.filename);
   return (
     <section className="escoger" aria-label="Añadir canciones">
       <div className="filtros">
-        <Pestanas nombre="De dónde" valor={cual} cambiar={setCual} opciones={[['cantoral', 'Cantoral'], ['otro', 'Otro repertorio']]} />
+        <Pestanas nombre="De dónde" valor={cual} cambiar={setCual} opciones={[['cantoral', 'Cantoral'], ['otro', coro ? 'Otra lista' : 'Otro repertorio']]} />
         {cual === 'cantoral' && <label className="buscar"><Search size={18} aria-hidden /><input ref={caja} type="search" value={q} placeholder="Cualquier canción" aria-label="Buscar canción" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && encontradas[0]) { anadir([temaDe(encontradas[0])], `«${encontradas[0].titulo}» añadida`); setQ(''); } }} /></label>}
       </div>
       {(detras || aviso || enlazando) && <p className="detras">{enlazando ? <>¿Cuál es «{enlazando}»? <button type="button" onClick={dejar}>Dejarlo</button></> : <>{detras && <>Irán detrás de «{detras}». <button type="button" onClick={alFinal}>Al final</button></>} {aviso}</>}</p>}
@@ -404,7 +441,7 @@ function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, rach
             </div>
           )}
           <div className="rollo">
-            {k ? (encontradas.length ? <ul>{encontradas.map(boton)}</ul> : <Vacio titulo="No está en el cantoral"><button type="button" onClick={() => { anadir([{ tipo: 'cancion', song: null, title: q.trim() }], `«${q.trim()}» apuntada`); setQ(''); }}>Apuntar «{q.trim()}» igualmente</button></Vacio>) : (
+            {k ? (encontradas.length ? <ul>{encontradas.map(boton)}</ul> : <Vacio titulo="No está en el cantoral">{coro ? <a className="boton" href={enlace('traer')}><Plus size={17} />Añadirla al cantoral</a> : <button type="button" onClick={() => { anadir([{ tipo: 'cancion', song: null, title: q.trim() }], `«${q.trim()}» apuntada`); setQ(''); }}>Apuntar «{q.trim()}» igualmente</button>}</Vacio>) : (
               <>
                 {grupos.map((g) => <section key={g.t} className={'letra' in g ? 'grupo-cat tinte' : 'grupo-cat'} style={'letra' in g ? tinte(colorCategoria(cat, g.letra as string)) : undefined}><header>{'letra' in g && <LetraColor letra={g.letra as string} />}<h2>{g.c && <i className="punto-tipo" style={{ background: g.c }} />}{g.t}</h2>{g.faltan > 0 && !p.listado && <span className="tenue">faltan {g.faltan}</span>}</header><ul>{g.filas.map(boton)}</ul></section>)}
                 {!grupos.length && <Vacio titulo="Todas llegan" />}
@@ -417,14 +454,14 @@ function Escoger({ nv, p, b, todos, off, notacion, anadir, detras, alFinal, rach
       ) : (
         <>
           <div className="filtros">
-            <select aria-label="Qué repertorio" value={otro} onChange={(e) => setOtro(e.target.value)}>{eds.map((e) => <optgroup key={e.clave} label={e.titulo}>{[...e.packs, ...(e.listado ? [e.listado] : [])].filter((x) => x.slug !== p.slug).map((x) => <option key={x.slug} value={x.slug}>{x.title}</option>)}</optgroup>)}</select>
-            {ref && ref.items.length > 0 && <button type="button" onClick={() => anadir(ref.items.map((i) => copia(b, i)), `${cuantas(ref.items.filter((i) => i.tipo === 'cancion').length)} de «${ref.title}»`)}><Copy size={16} />Copiarlas todas</button>}
+            <select aria-label={coro ? 'Qué lista' : 'Qué repertorio'} value={ref ? otro : ''} onChange={(e) => setOtro(e.target.value)}>{!ref && <option value="">Elige cuál</option>}{eds.map((e) => <optgroup key={e.clave} label={e.titulo}>{[...e.packs, ...(e.listado ? [e.listado] : [])].filter((x) => x.slug !== p.slug).map((x) => <option key={x.slug} value={x.slug}>{x.title}</option>)}</optgroup>)}</select>
+            {ref && ref.items.length > 0 && <button type="button" onClick={() => anadir(valen(ref.items), `${cuantas(ref.items.filter((i) => i.tipo === 'cancion').length)} de «${ref.title}»`)}><Copy size={16} />Copiarlas todas</button>}
           </div>
           <div className="rollo"><ul>{ref?.items.map((i, x) => {
             const ya = i.tipo === 'cancion' && (aqui.get(claveItem(b, i))?.n ?? 0) > 0;
             const f = b.fila(i);
             return (
-              <li key={x}><button type="button" className={`escoge${ya ? ' ya' : ''}`} onClick={() => anadir([copia(b, i)], `«${i.title}» añadida`)}>
+              <li key={x}><button type="button" className={`escoge${ya ? ' ya' : ''}`} disabled={!valen([i]).length} onClick={() => anadir(valen([i]), `«${i.title}» añadida`)}>
                 <span className="num">{i.tipo === 'pausa' ? <Pause size={15} /> : x + 1}</span><span className="tit">{i.title}{(ya || (i.tipo === 'cancion' && i.notes)) && <small>{ya ? 'Ya está aquí' : i.tipo === 'cancion' && i.notes}</small>}</span>
                 {i.tipo === 'cancion' && <span className="tono-fila">{mostrar(i.key || f?.tono || '', notacion)}{(i.capo ?? f?.capo ?? 0) > 0 && <small>C{i.capo ?? f?.capo}</small>}</span>}<Plus size={16} aria-hidden />
               </button></li>
