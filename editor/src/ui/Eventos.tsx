@@ -205,7 +205,7 @@ function Sueltos() {
 }
 
 /** Un repertorio nuevo en esta edición, y a montarlo. */
-function crearRepertorio(ed: Edicion | undefined, titulo: string, items: Item[] = [], mas: Partial<Repertorio> = {}) {
+export function crearRepertorio(ed: Edicion | undefined, titulo: string, items: Item[] = [], mas: Partial<Repertorio> = {}) {
   const a = almacen.actual;
   const p: Repertorio = { slug: slugLibre(a, [titulo, ed?.year].filter(Boolean).join(' ')), targetMinutes: 60, ...(ed?.eventId && ed.year ? deLaEdicion(a, ed.eventId, ed.year) : {}), ...mas, title: titulo, items };
   if (hacer(guardarPack(enlazar(new Buscador(almacen.cat), p), `Repertorio «${titulo}»`))) ir('repertorio', p.slug);

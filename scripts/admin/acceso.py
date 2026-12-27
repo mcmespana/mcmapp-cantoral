@@ -58,6 +58,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import base
+import coros
 
 ARCHIVO = Path(os.environ.get("CANTORAL_USUARIOS") or Path(__file__).resolve().parent / ".usuarios.json")
 COOKIE = "cantoral"
@@ -305,7 +306,7 @@ def register(app: Flask, srv) -> None:  # noqa: C901 — un sitio para todas las
         ruta = request.path
         if ruta.startswith(srv.APP_API_PREFIX):
             return None  # se autentican solas (_app_api_gate)
-        if ruta in PUBLICAS or ruta.startswith(("/nuevo/", "/api/catalogo/")):
+        if ruta in PUBLICAS or ruta.startswith(("/nuevo/", "/api/catalogo/")) or coros.es_publica(ruta):
             return None
         if abierto():
             return None

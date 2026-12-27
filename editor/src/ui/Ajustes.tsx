@@ -1,16 +1,18 @@
 /** Los ajustes, cada cosa en su sitio: `#/ajustes/<parte>`. */
-import { Archive, ArrowLeft, Download, KeyRound, Keyboard, type LucideIcon, MonitorDown, Palette, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
+import { Archive, ArrowLeft, Download, KeyRound, Keyboard, type LucideIcon, MonitorDown, Palette, Smartphone, Sparkles, Trash2, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { almacen, pedir, useAlmacen } from '../almacen';
 import { ignoradas, useFuentes } from '../fuentes';
 import type { Notacion } from '../motor/acordes';
 import { ATAJOS, ATAJOS_LISTAS } from '../atajos';
 import { tinte } from '../colores';
+import { hayCoros } from '../coros';
 import { avisar, avisarFallo, enlace, ir, type Tema, useAjuste, useAncho } from '../navegar';
 import { SECCIONES } from '../secciones';
 import { archivar } from './Importar';
 import { mandaAqui, useSesion } from '../sesion';
 import { ListaAtajos } from './Atajos';
+import { AppCantoral } from './AppCantoral';
 import { Aplicacion } from './Instalada';
 import { Cabecera, cuantas, Pestanas } from './piezas';
 import { ClaveClaude, FilaClave, type Ia, Sistema } from './Sistema';
@@ -23,12 +25,13 @@ interface Copias {
 const mb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const ESFUERZO: Record<string, string> = { low: 'Rápido', medium: 'Normal', high: 'A fondo', xhigh: 'Muy a fondo', max: 'Todo lo que pueda' };
 
-type Parte = 'cuenta' | 'aspecto' | 'aplicacion' | 'gente' | 'ia' | 'sistema' | 'publicaciones' | 'copias' | 'atajos';
+type Parte = 'cuenta' | 'aspecto' | 'aplicacion' | 'gente' | 'app' | 'ia' | 'sistema' | 'publicaciones' | 'copias' | 'atajos';
 const PARTES: Record<Parte, { nombre: string; de: string; Icono: LucideIcon }> = {
   cuenta: { nombre: 'Tu cuenta', de: 'Contraseña y salir', Icono: UserRound },
   aspecto: { nombre: 'Aspecto', de: 'Tema, acordes y tamaño', Icono: Palette },
   aplicacion: { nombre: 'Aplicación', de: 'Instalar y sin conexión', Icono: MonitorDown },
   gente: { nombre: 'Quién entra', de: 'Usuarios y permisos', Icono: Users },
+  app: { nombre: 'App MCM Cantoral', de: 'Navidad, tiendas y contraseñas', Icono: Smartphone },
   ia: { nombre: 'Inteligencia artificial', de: 'Modelo y clave de Claude', Icono: Sparkles },
   sistema: { nombre: 'Configuración del sistema', de: 'Google, GitHub, correo y claves', Icono: KeyRound },
   publicaciones: { nombre: 'Publicaciones', de: 'Por dónde va lo publicado', Icono: SECCIONES.publicaciones.Icono },
@@ -47,7 +50,7 @@ export function Ajustes({ parte: pedido }: { parte: string }) {
   const movil = useAncho() < 760;
   const propone = sesion.yo?.rol === 'colaborador';
   const manda = mandaAqui(sesion);
-  const hay = (Object.keys(PARTES) as Parte[]).filter((k) => (k === 'gente' || k === 'sistema' ? manda : k === 'ia' || k === 'publicaciones' ? !propone : k === 'cuenta' ? !!sesion.yo || sesion.prueba : k !== 'atajos' || !movil));
+  const hay = (Object.keys(PARTES) as Parte[]).filter((k) => (k === 'gente' || k === 'sistema' ? manda : k === 'app' ? manda && hayCoros(sesion) : k === 'ia' || k === 'publicaciones' ? !propone : k === 'cuenta' ? !!sesion.yo || sesion.prueba : k !== 'atajos' || !movil));
   const pedida = hay.find((k) => k === parte && k !== 'publicaciones');
   const cual = pedida ?? (movil ? undefined : hay[0]);
   return (
@@ -61,7 +64,7 @@ export function Ajustes({ parte: pedido }: { parte: string }) {
         )}
         {cual && (
           <div className="rollo ajustes" key={cual}>
-            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'aplicacion' ? <Aplicacion /> : cual === 'gente' ? <Usuarios /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} abierta={dentro === 'clave'} />
+            {cual === 'cuenta' ? <MiCuenta /> : cual === 'aspecto' ? <Aspecto /> : cual === 'aplicacion' ? <Aplicacion /> : cual === 'gente' ? <Usuarios /> : cual === 'app' ? <AppCantoral /> : cual === 'ia' ? <AjustesIa manda={manda} prueba={sesion.prueba} abierta={dentro === 'clave'} />
               : cual === 'sistema' ? <Sistema abierta={dentro} /> : cual === 'copias' ? <LasCopias propone={propone} /> : <Atajos />}
           </div>
         )}

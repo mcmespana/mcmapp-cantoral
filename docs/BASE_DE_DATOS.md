@@ -4,7 +4,8 @@ Con `DATABASE_URL`, el editor de Vercel guarda en Postgres (Neon). Sin ella, en 
 
 ```
 Editor ── se guarda solo ──► Postgres ◄── guardan ── MCM App 2.8 y Cantoral 1.2
-                                │  └── /api/catalogo ──► las leen
+                                │  ├── /api/catalogo ──► las leen
+                                │  └── coros y playlists ◄──► Firebase ◄──► versiones anteriores
                                 └── Publicar ──► GitHub Actions ──► repositorio ──► Firebase ──► versiones anteriores
 ```
 
@@ -20,6 +21,7 @@ Está en `scripts/admin/esquema/`; las migraciones se aplican solas, en orden y 
 | `borradores`, `mesa` | Lo que está cambiado y sin publicar, de todos, y quién lo ha tocado |
 | `envios` | Cada publicación y por dónde va: guardada, GitHub avisado, en GitHub, en las apps |
 | `documentos` | Usuarios, ajustes de la IA, correo (la clave y los textos de lo recibido), avisos, propuestas, grabaciones encontradas, el último Word de villancicos y lo que va leyendo la IA del cantoral de 2008 |
+| `coros_docs`, `coros_versiones` | Los coros, sus playlists, lo que han cantado, las playlists sueltas y los ajustes de MCM Cantoral, y cómo estaban antes |
 | `presencia` | Quién está dentro y en qué canción |
 
 La contraseña de cada usuario se guarda como huella. La clave de Claude, la de GitHub, la de YouTube y la de Resend están en `documentos`: quien tenga la conexión a la base las puede leer.
@@ -45,9 +47,41 @@ El índice se queda una hora en la red de Vercel y se borra de ella al publicar 
 
 La API es la de siempre, `/api/app/*`. Con base de datos, cada petición trabaja en una carpeta de usar y tirar con el cantoral publicado y al acabar publica lo que haya cambiado (`scripts/admin/taller.py`), sin pasar por la mesa. Lo que alguien tenga a medias en esas canciones lo junta su navegador, igual que cuando llega algo de GitHub.
 
+## Coros y playlists
+
+`scripts/admin/coros.py` para las apps (`/api/coros`, `/api/listas`) y `coros_editor.py` para la sección Coros (`/api/editor/coros`). Cada cosa es un documento con la misma ruta y la misma forma que en Firebase: `choirs/<coro>`, `choirs/<coro>/playlists/<código>`, `choirs/<coro>/log/<día>-<código>` y `playlistShares/<código>`.
+
+**Los dos sitios dicen siempre lo mismo.** Lo que se guarda aquí se escribe en Firebase en la misma llamada. Y antes de leer o de guardar algo se mira cómo está allí, por si lo ha cambiado una versión anterior:
+
+- Solo ha cambiado allí: entra aquí. Solo ha cambiado aquí: sale para allí.
+- Han cambiado los dos: se queda lo más nuevo y lo otro va al historial, de donde se puede recuperar.
+- Firebase no contesta: se guarda aquí, queda pendiente (`huella` distinta de `en_firebase`) y se copia en cuanto vuelva.
+- Firebase aparece vacío entero: no se borra nada aquí.
+
+Los borrados cuentan como un cambio más. Se escribe con `if-match`, así que si una app cambia lo mismo en ese instante no se le pisa: se vuelve a mirar.
+
+Cada día, Vercel llama a `/api/coros/barrido` (`crons`, en `vercel.json`): repasa todo, copia lo que quedara pendiente y pone su nombre de ahora a las canciones que hayan cambiado de número, que las apps anteriores no saben encontrar.
+
+- Las playlists de un coro no caducan: llevan `expiresAt` en el año 2100, porque las apps anteriores borran la que ven caducada. Las sueltas duran seis meses desde el último cambio.
+- El directo no pasa por aquí: `choirs/<coro>/live` y `choirSessions` siguen en Firebase, y `live` no se toca nunca.
+- Para machacar una playlist de otra persona, la app pide la contraseña de siempre. La comprueba ella: aquí no se mira, como tampoco la miraba Firebase.
+
+## Los ajustes de MCM Cantoral
+
+En Ajustes → App MCM Cantoral, solo administradores (`scripts/admin/app_cantoral.py`, `/api/editor/app`).
+
+- **Modo Navidad y revisión de las tiendas**: `songs/cantoralConfig`, con el mismo camino de ida y vuelta que los coros. La app los lee del índice del catálogo (`cantoralConfig`, en `/api/catalogo`), y las versiones anteriores a la 1.2, de Firebase. Vale el `updatedAt` mayor.
+- **Contraseñas para editar desde la app**: solo están en Firebase (`_config/cantoral`), porque las comprueba allí una función.
+
+## Avisos y sugerencias
+
+`POST /api/avisos {ruta, datos}`, sin usuario: lo que manda la gente desde las apps entra directo en el Buzón, con una copia en Firebase (`songs/fallitos`, `songs/solicitudes`). La clave la pone el móvil, así que el mismo aviso por los dos caminos sale una vez. Al abrir el Buzón se recoge también lo que dejan en Firebase las versiones anteriores.
+
+Si Firebase dejara de aceptar escrituras sin clave (las reglas, con `legacyPanelWrites` apagado), hace falta `FIREBASE_TOKEN` en Vercel: solo se usa cuando contesta 401 o 403.
+
 ## Cuándo se podrá quitar Firebase
 
-Cuando nadie tenga una versión anterior a MCM App 2.8 y MCM Cantoral 1.2. Los móviles con MCM App apuntan la suya en `pushTokens/<aparato>/appVersion`; de MCM Cantoral, en las tiendas. Entonces sobran la subida a Firebase del workflow y `songs/{data,tags,packs}`. El directo, los coros, las playlists y la configuración de Navidad se quedan en Firebase.
+Cuando nadie tenga una versión anterior a MCM App 2.8 y MCM Cantoral 1.2. Los móviles con MCM App apuntan la suya en `pushTokens/<aparato>/appVersion`; de MCM Cantoral, en las tiendas. Se valora en septiembre de 2027. Entonces sobran la subida a Firebase del workflow, `songs/{data,tags,packs}` y la copia de los coros: con `COROS_COPIA=no` en Vercel deja de mirar y de escribir allí, y las apps nuevas dejan de usarlo de respaldo sin publicar otra versión. El directo se queda en Firebase.
 
 ## Editar entre varios
 
@@ -84,5 +118,5 @@ Mientras el NAS y la nube convivan, se publica en uno de los dos: lo del NAS lle
 ## Probarlo aquí
 
 ```bash
-PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py scripts/admin/test_catalogo.py   # la vacía entera
+PRUEBA_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/prueba pytest scripts/admin/test_base.py scripts/admin/test_mesa.py scripts/admin/test_catalogo.py scripts/admin/test_coros.py scripts/admin/test_coros_editor.py scripts/admin/test_app_cantoral.py scripts/admin/test_avisos.py   # la vacía entera
 ```

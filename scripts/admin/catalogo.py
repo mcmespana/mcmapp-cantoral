@@ -10,6 +10,9 @@ La app compara las huellas con las suyas y baja solo los que no tiene. Los datos
 son los mismos, y con la misma forma, que `songs/data`, `songs/tags/data` y
 `songs/packs/data` de Firebase, que siguen leyendo las versiones de antes.
 
+El índice lleva además los ajustes de MCM Cantoral (`cantoralConfig`, los pone
+`app_cantoral.py`), enteros: son medio KB, y así no hay que pedirlos aparte.
+
 Es público, como el repositorio, y solo lleva lo publicado: nada a medias.
 
 Las apps preguntan mucho y Neon tiene unas horas al mes para estar despierta, así
@@ -186,6 +189,7 @@ class Catalogo:
                  avisa: Callable[[str], bool] = avisa_a_las_apps):
         self.cantoral, self.cache, self._borra, self._avisa = cantoral, cache or Cache(), borra, avisa
         self._montado: Optional[dict] = None
+        self.ajustes: Callable[[], Optional[dict]] = lambda: None  # los de MCM Cantoral, de la base de datos
         self._hilo = threading.Lock()
 
     def renueva(self) -> None:
@@ -205,6 +209,23 @@ class Catalogo:
         except Exception as e:  # noqa: BLE001 — se montará al pedirlo
             print(f"   (catálogo sin montar: {type(e).__name__})")
         self._avisa(foto)  # lo último: en cuanto lo oyen, lo piden
+
+    def ajustes_nuevos(self, x: Optional[dict]) -> None:
+        """Los de MCM Cantoral han cambiado: que el índice que pidan ahora los lleve."""
+        if self.cache.lee("ajustes") != (x or {}):
+            self.cache.pon("ajustes", x or {}, MONTADO_DURA)
+            self._purga()
+
+    def indice(self) -> dict:
+        x = self.cache.lee("ajustes")
+        if not isinstance(x, dict):
+            try:
+                x = self.ajustes() or {}
+                self.cache.pon("ajustes", x, MONTADO_DURA)
+            except Exception as e:  # noqa: BLE001 — la app los mira en Firebase; el cantoral, que no falte
+                print(f"   (índice sin ajustes: {type(e).__name__})")
+                x = {}
+        return {**self.ahora()["indice"], **({"cantoralConfig": x} if x else {})}
 
     def _purga(self) -> bool:
         va = bool(self._borra())
@@ -260,7 +281,7 @@ def register(app: Flask, cantoral) -> Catalogo:
 
     @app.route(RUTA)
     def catalogo_indice():
-        r = jsonify(catalogo.ahora()["indice"])
+        r = jsonify(catalogo.indice())
         r.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
         # `stale-if-error`: si esto falla, se sigue dando lo último que se dio.
         r.headers["Vercel-CDN-Cache-Control"] = catalogo.en_la_red()

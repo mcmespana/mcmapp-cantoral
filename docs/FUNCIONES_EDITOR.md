@@ -67,6 +67,8 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 
 ## Lo que antes no había
 
+- Coros: los de las apps, con sus playlists y lo que han cantado. Se hacen y se cambian playlists desde aquí, y llegan a los móviles en el momento.
+- Lo de la app MCM Cantoral que antes estaba en MCM Panel (modo Navidad, revisión de las tiendas y contraseñas para editar): Ajustes, App MCM Cantoral.
 - Se instala como aplicación, en el ordenador y en el móvil: Ajustes, Aplicación, o Ctrl+K «Instalar». En Android, una foto, un PDF o una letra se le mandan con «Compartir», y en el ordenador los `.cho` se abren con él.
 - Sin conexión se abre y se sigue corrigiendo. Lo cambiado se guarda solo al volver y se junta con lo de los demás. Publicar, leer fotos y las grabaciones necesitan conexión.
 - Varios a la vez: se ve quién está y en qué canción, y lo de los dos se junta solo.

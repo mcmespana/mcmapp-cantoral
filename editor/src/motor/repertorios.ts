@@ -3,8 +3,8 @@
  * El formato es el de `scripts/packs.py`, que es quien los publica en la app:
  * al escribirlos se respetan sus campos y su orden.
  */
-import { transportarTono } from './acordes';
 import { type Archivos, type Catalogo, type Fila, type Lote, lote, NAVIDAD } from './catalogo';
+import { leerLista, type Lista } from './listas';
 import { claveTitulo, parecido, slug } from './titulos';
 
 export const EVENTOS = 'packs/eventos.json';
@@ -21,11 +21,14 @@ export interface Tema {
   page?: string;
   n?: number;
   off?: boolean;
+  /** Como venía en la playlist de la app (`listas.ts`). En un repertorio no se escribe. */
+  crudo?: Record<string, unknown>;
 }
 export interface Pausa {
   tipo: 'pausa';
   title: string;
   minutes: number;
+  crudo?: Record<string, unknown>;
 }
 export type Item = Tema | Pausa;
 
@@ -398,33 +401,13 @@ export function apagar(b: Buscador, eventId: string, year: number, tema: Tema, o
 
 // ── Desde una playlist de la app ──
 
+/** Las canciones de una playlist, y los nombres de las que no están. */
 export function desdePlaylist(b: Buscador, raw: Record<string, unknown>): { items: Item[]; faltan: string[] } {
-  type Crudo = Record<string, unknown>;
-  const directa = Array.isArray(raw.items) && raw.items.length > 0;
-  const lista = ((directa ? raw.items : raw.songs) as Crudo[] | undefined ?? []).filter((x) => x && typeof x === 'object');
-  if (!directa) lista.sort((x, y) => Number(x.order ?? 0) - Number(y.order ?? 0));
-  const faltan: string[] = [];
-  const items = lista.map((s): Item => {
-    if (s.type === 'break') return { tipo: 'pausa', title: String(s.title ?? 'Pausa'), minutes: Number(s.minutes) || 0 };
-    const archivo = String(s.filename ?? '');
-    let c = b.cat.filas.filter((f) => f.archivo === archivo);
-    const de = c.filter((f) => f.categoria.clave === s.category);
-    if (de.length) c = de;
-    else if (c.length > 1) c = c.filter((f) => f.categoria.clave === NAVIDAD);
-    const f = c.length === 1 ? c[0] : null;
-    if (!f) {
-      const t = String(s.title ?? '') || archivo.replace(/^\d+\.|\.cho$/g, '').replace(/_/g, ' ').trim();
-      faltan.push(t);
-      return { tipo: 'cancion', song: null, title: t };
-    }
-    let key = String(s.key ?? '').trim();
-    if (!key && Number(s.transpose) && f.tono) key = transportarTono(f.tono, Number(s.transpose)).tono;
-    return {
-      ...temaDe(f), ...(s.title ? { title: String(s.title) } : {}), ...(key && key !== f.tono ? { key } : {}),
-      ...(Number(s.capo) > 0 ? { capo: Number(s.capo) } : {}), ...(s.notes ? { notes: String(s.notes) } : {}), ...(s.duration ? { duration: String(s.duration) } : {}),
-    };
+  const items = leerLista(b, raw as unknown as Lista).map((i) => {
+    const { crudo: _, ...x } = i;
+    return x as Item;
   });
-  return { items, faltan };
+  return { items, faltan: items.flatMap((i) => (i.tipo === 'cancion' && !i.song ? [i.title] : [])) };
 }
 
 // ── Exportar ──
@@ -445,7 +428,7 @@ export function textoWhatsApp(b: Buscador, p: Repertorio, dibujo = '🎵'): stri
   let n = 0;
   return [
     `${dibujo} *${p.title}*${p.event ? ` — ${p.event}` : ''}${f ? ` (${f[2]}/${f[1]})` : ''}`,
-    `⏱ ${t.aprox ? '≈ ' : ''}${enCorto(t.total)} (objetivo ${p.targetMinutes}′)`, '',
+    ...(p.targetMinutes ? [`⏱ ${t.aprox ? '≈ ' : ''}${enCorto(t.total)} (objetivo ${p.targetMinutes}′)`] : []), '',
     ...p.items.map((i) => {
       if (i.tipo === 'pausa') return `   ⏸ ${i.title}${i.minutes ? ` (${i.minutes}′)` : ''}`;
       const x = [tonoDe(b, i), i.notes ?? ''].filter(Boolean).join(' · ');
