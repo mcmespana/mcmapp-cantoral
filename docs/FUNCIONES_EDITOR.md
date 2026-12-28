@@ -20,7 +20,10 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | Visual | Acordes: se escriben, se arrastran o se mueven con el teclado sobre la letra |
 | Copiar y pegar patrones de acordes | Se marcan versos y, en «Acordes», «Copiar solo los acordes» o «Poner los de arriba»; luego «Poner acordes» |
 | Repetir o añadir el estribillo | «Repetir el estribillo», entre dos versos |
-| Estrofa, estribillo, puente, rótulos y arreglos | Al marcar versos |
+| Estrofa, estribillo y puente | Al marcar versos |
+| Arreglos y comentarios | Al pasar el ratón por un verso, «Arreglo» o «Comentario»; con el teclado, Alt A y Alt C. Caen encima del verso. Los que más se usan se ponen con un clic |
+| Modo arreglos | «Arreglos», abajo: se queda puesto y cada clic en un verso escribe uno. Eligiendo antes el texto, cada clic lo pone o lo quita |
+| Chuleta de atajos | El teclado de arriba, o la tecla «?»: una ventanita que se mueve, se estira y se queda abierta |
 | Raw | Texto, con el ChordPro entero |
 | Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato. En «Cómo se ve»: sin acordes, compacta y el estilo del estribillo |
 | Transportar y cejilla | Arriba en la canción, y en Datos |

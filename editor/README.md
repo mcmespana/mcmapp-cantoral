@@ -24,6 +24,8 @@ npm run nas        # compila en ../scripts/admin/static/nuevo, que es lo que sir
 
 ⚠️ Sin `CANTORAL_PRUEBA=1`, Publicar hace commit y push de verdad.
 
+⚠️ En `src/` no puede haber `.js` compilados junto a los `.ts`: Vite elige el `.js` y los cambios del `.ts` no llegan a la web. Por eso `tsc` no escribe nada (`noEmit`) y git los ignora.
+
 ## Instalado y sin conexión
 
 Se instala como aplicación (`public/app.webmanifest`), y sin conexión se abre y se sigue editando.
@@ -60,6 +62,8 @@ Con base de datos se puede tener el editor en varias pestañas: cada una guarda 
 | Escuchar mientras se corrige (YouTube y audios) | `src/ui/escucha/`; las notas de cada acorde, en `src/motor/sonido.ts` |
 | Oír lo escrito con guitarra | Qué suena y cuándo, `src/motor/guitarra.ts`; el sonido, `src/ui/escucha/guitarra.ts` |
 | Poner una progresión clic a clic | `src/motor/fila.ts` y `src/ui/VistaAcordes.tsx` |
+| Arreglos y comentarios encima de un verso | `src/motor/arreglos.ts` y `src/ui/VistaAcordes.tsx` |
+| Los atajos: un atajo nuevo se apunta ahí y sale en la ventanita (`?`) y en Ajustes | `src/atajos.ts`; la ventanita, `src/ui/Atajos.tsx` |
 | Proponer la grabación de las que no tienen | `src/grabaciones.ts`, `src/motor/grabaciones.ts` y `src/ui/Grabaciones.tsx`; las ya buscadas, en `src/grabaciones.json`; en el servidor, `scripts/admin/grabaciones.py` |
 
 - Lo que cambia una canción devuelve cambios mínimos `{from, to, insert}`: lo que no se toca queda byte a byte igual.

@@ -88,7 +88,7 @@ function alEscribir() {
 const DIRECTIVAS = [
   ['{soc}\n${letra}\n{eoc}', 'Estribillo'], ['{chorus}', 'Repetir el estribillo'], ['{start_of_bridge}\n${letra}\n{end_of_bridge}', 'Puente'],
   ['{start_of_verse: label="${Otras estrofas}"}\n{x_mcm_collapsed}\n${letra}\n{end_of_verse}', 'Estrofas plegadas'],
-  ['{c: ${texto}}', 'Rótulo'], ['{arr: ${texto}}', 'Arreglo'], ['{title: ${título}}', 'Título'], ['{artist: ${autor}}', 'Autor'],
+  ['{c: ${texto}}', 'Comentario'], ['{arr: ${texto}}', 'Arreglo'], ['{title: ${título}}', 'Título'], ['{artist: ${autor}}', 'Autor'],
   ['{key: ${G}}', 'Tono'], ['{capo: ${2}}', 'Cejilla'], ['{duration: ${3:30}}', 'Duración'], ['{tag: ${etiqueta}}', 'Etiqueta'],
   ['{start_of_abc: ${Violín} · ${Intro}}\nX:1\nM:4/4\nL:1/8\nK:${G}\n${notas}\n{end_of_abc}', 'Partitura'],
 ].map(([s, detail]) => snippetCompletion(s, { label: s.split(/[:\n}]/)[0], detail, type: 'keyword' }));
@@ -116,6 +116,14 @@ const avisos = linter(
   { delay: 300 },
 );
 
+/** Un arreglo o un comentario encima de la línea del cursor, listo para escribirlo. */
+const encima = (nombre: string) => (v: EditorView) => {
+  const { from } = v.state.doc.lineAt(v.state.selection.main.head);
+  const abre = `{${nombre}: `;
+  v.dispatch({ changes: { from, insert: `${abre}}\n` }, selection: { anchor: from + abre.length }, scrollIntoView: true, userEvent: 'input' });
+  return true;
+};
+
 mesa.extensiones = [
   lineNumbers(), highlightActiveLine(), drawSelection(), highlightSelectionMatches(), search({ top: true }),
   EditorView.lineWrapping, EditorState.allowMultipleSelections.of(true),
@@ -123,7 +131,7 @@ mesa.extensiones = [
     Find: 'Buscar', Replace: 'Cambiar por', next: 'siguiente', previous: 'anterior', all: 'todas', 'match case': 'mayúsculas', 'by word': 'palabra', regexp: 'patrón', replace: 'cambiar', 'replace all': 'cambiar todas', close: 'cerrar',
   }),
   closeBrackets(), autocompletion({ override: [completar] }), colores, avisos,
-  keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...completionKeymap, ...lintKeymap]),
+  keymap.of([{ key: 'Alt-a', run: encima('arr') }, { key: 'Alt-c', run: encima('c') }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...completionKeymap, ...lintKeymap]),
   EditorView.contentAttributes.of({ 'aria-label': 'ChordPro de la canción', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' }),
 ];
 

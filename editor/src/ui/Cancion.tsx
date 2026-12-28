@@ -1,6 +1,6 @@
 /** Una canción: letra con acordes, ChordPro, hoja de verdad y todo lo suyo. */
 import {
-  AlertTriangle, ArrowLeft, CaseSensitive, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, FoldVertical, Headphones, History, Link2, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
+  AlertTriangle, ArrowLeft, CaseSensitive, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, FoldVertical, Headphones, History, Keyboard, Link2, MoreHorizontal, PanelLeft, Redo2, Sparkles, Trash2, Undo, Undo2,
 } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almacen, recordar, useAlmacen } from '../almacen';
@@ -15,6 +15,7 @@ import { reservas } from '../fuentes';
 import { abrirCancion, alCatalogo, avisar, avisarFallo, copiarEnlace, dondeEsta, enlace, hacer, ir, irA, leerCola, ponerCola, useAjuste, useAncho, useOscuro } from '../navegar';
 import { borrarCanciones, MapaNumeros, MenuEstado, MenuRepertorio } from './Acciones';
 import { enCancion, useCompaneros } from '../companeros';
+import { VentanaAtajos } from './Atajos';
 import { LetraColor } from './Categorias';
 import { Ficha } from './Ficha';
 import { Caras, useNombre } from './Gente';
@@ -64,6 +65,7 @@ export function Cancion({ path }: { path: string }) {
   // Se queda puesto al pasar de una canción a otra: así se revisan seguidas.
   const [escucha, setEscucha] = useAjuste('escucha', false);
   const [oir] = useAjuste('oir-acordes', true);
+  const [atajos, setAtajos] = useAjuste('atajos', false);
   const [panel, setPanel] = useState<'' | 'avisos' | 'historial' | 'ia'>('');
   const caben = ancho < 760 ? 1 : ancho < 1560 ? 2 : ancho < 2100 ? 3 : 4;
 
@@ -100,6 +102,15 @@ export function Cancion({ path }: { path: string }) {
     window.addEventListener('keydown', t);
     return () => window.removeEventListener('keydown', t);
   }, [cola, en]);
+  useEffect(() => {
+    const t = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.defaultPrevented || (e.target as Element).closest('input,textarea,select,.cm-editor,dialog')) return;
+      e.preventDefault();
+      setAtajos(!atajos);
+    };
+    window.addEventListener('keydown', t);
+    return () => window.removeEventListener('keydown', t);
+  }, [atajos]);
 
   const texto = m.texto;
   const avisos = useMemo(() => revisar(texto), [texto]);
@@ -192,6 +203,7 @@ export function Cancion({ path }: { path: string }) {
         <button type="button" className="con-texto" aria-pressed={escucha} aria-label="Escuchar" title="Corregir los acordes con la grabación" onClick={() => { setEscucha(!escucha); if (!escucha) { setFicha(false); if (!visibles.includes('acordes')) alternar('acordes'); } }}><Headphones size={17} /><span>Escuchar</span></button>
         <button type="button" className="con-texto" aria-pressed={ficha} aria-label="Datos" title="Datos" onClick={() => { setFicha(!ficha); if (!ficha) setEscucha(false); }}><FileText size={17} /><span>Datos</span></button>
         {ancha && aRepertorio}
+        {ancho >= 760 && <button type="button" className="icono solo-raton" aria-pressed={atajos} aria-label="Atajos de teclado" title="Atajos de teclado (?)" onClick={() => setAtajos(!atajos)}><Keyboard size={20} /></button>}
         <Menu clase="icono" etiqueta="Más" boton={<MoreHorizontal size={20} />}>
           {(cerrar) => {
             const y = (g: () => void) => () => { cerrar(); g(); };
@@ -246,6 +258,7 @@ export function Cancion({ path }: { path: string }) {
         )}
       </div>
 
+      {atajos && ancho >= 760 && <VentanaAtajos cerrar={() => setAtajos(false)} />}
       {!ancha && <footer className="pie">
         {vistasBotones}
         <span className="hueco-flex" />
