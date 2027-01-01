@@ -7,6 +7,7 @@ import '@fontsource/rubik/latin-700.css';
 import { createRoot } from 'react-dom/client';
 import { almacen } from './almacen';
 import { App } from './App';
+import { cuidarElFoco } from './foco';
 import { ponerEnMarcha, recogerCompartido } from './instalada';
 import { volverAlDestino } from './navegar';
 import './estilos.css';
@@ -25,6 +26,7 @@ addEventListener('vite:preloadError', (e) => {
 for (const f of ['700 16px "Gabarito Variable"', '500 16px Rubik', '600 16px Rubik']) document.fonts?.load(f).catch(() => {});
 
 volverAlDestino();
+cuidarElFoco();
 const raiz = document.getElementById('root');
 void recogerCompartido().then(() => { if (raiz) createRoot(raiz).render(<App />); });
 void ponerEnMarcha();

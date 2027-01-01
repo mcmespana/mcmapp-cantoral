@@ -35,7 +35,7 @@ export function Menu({ boton, etiqueta, children, clase, disabled, ancho }: {
       el.style.transformOrigin = `${r.left + r.width / 2 - el.offsetLeft}px ${arriba ? '100%' : '0'}`;
     };
     colocar();
-    (el.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('input:not([type=checkbox]),[aria-checked=true]') ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+    (el.querySelector<HTMLElement>('[data-foco]') ?? el.querySelector<HTMLElement>('input:not([type=checkbox]),[aria-checked=true]') ?? el.querySelector<HTMLElement>('button:not(:disabled),select'))?.focus({ preventScroll: true });
     const o = new ResizeObserver(colocar);
     o.observe(el);
     return () => o.disconnect();
@@ -78,7 +78,8 @@ export function Dialogo({ titulo, cerrar, children, pie, ancho = 560, clase = ''
   const id = useId();
   const ref = useRef(cerrar);
   ref.current = cerrar;
-  useEffect(() => {
+  // De «layout»: así se cierra antes de quitarlo de la página, y el foco vuelve a quien lo abrió.
+  useLayoutEffect(() => {
     const el = d.current;
     el?.showModal();
     // El navegador se va al primer botón, que es el de cerrar: mejor a donde se escribe.

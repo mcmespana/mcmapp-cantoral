@@ -6,6 +6,7 @@ import { mesa, useMesa } from '../estado';
 import type { Aparece } from '../motor/app';
 import type { Notacion } from '../motor/acordes';
 import { cargarHoja, estilosEstribillo, pintarHoja } from './Hoja';
+import { useAjuste, useAncho } from '../navegar';
 import { Menu, Opcion } from './piezas';
 
 const APARATOS = {
@@ -13,13 +14,13 @@ const APARATOS = {
   ipadv: { nombre: 'iPad vertical', w: 820, h: 1180 },
   ipad: { nombre: 'iPad horizontal', w: 1180, h: 820 },
 } as const;
-type Aparato = keyof typeof APARATOS;
+export type Aparato = keyof typeof APARATOS;
 /** Lo que cada cual puede cambiar en la app: aquí, para ver cómo queda. */
 const NORMAL = { acordes: true, compacta: false, estribillo: 'negrita' };
 
 export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: boolean }) {
   const { texto, linea, quien, apertura } = useMesa();
-  const [aparato, setAparato] = useState<Aparato>(() => recordar('aparato', 'movil'));
+  const [aparato, setAparato] = useAjuste<Aparato>('aparato', 'movil');
   const [app, setApp] = useState<Aparece>(() => recordar('app', 'cantoral'));
   const [modo, setModo] = useState(() => ({ ...NORMAL, ...recordar<Partial<typeof NORMAL>>('modoHoja', {}) }));
   const cambia = (x: Partial<typeof NORMAL>) => setModo((m) => { const n = { ...m, ...x }; apuntar('modoHoja', n); return n; });
@@ -33,6 +34,8 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
   const cual = useRef(0);
   const origen = useRef<number[]>([]);
   const pintada = useRef(0);
+  // En un móvil, la pantalla ya es el móvil: la hoja la llena, sin dibujar otro dentro.
+  const llena = useAncho() < 760 && aparato === 'movil';
   const { w, h } = APARATOS[aparato];
   const { escala } = cabe;
   const alto = cabe.alto || h;
@@ -48,6 +51,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
     // El aparato se ve siempre entero y llena el sitio. Si para eso hubiera que encoger la
     // letra más de la cuenta, se acorta él: lo que manda en los cortes de línea es el ancho.
     const medir = () => {
+      if (llena) return setCabe({ escala: el.clientWidth / w, alto: (el.clientHeight * w) / el.clientWidth });
       const ancho = (el.clientWidth - 24) / w;
       const sitio = Math.max(200, el.clientHeight - 46);
       const escala = Math.min(1.4, Math.max(Math.min(ancho, sitio / h), Math.min(0.9, ancho)));
@@ -57,7 +61,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
     const o = new ResizeObserver(medir);
     o.observe(el);
     return () => o.disconnect();
-  }, [w, h]);
+  }, [w, h, llena]);
 
   // Se pinta en el marco de atrás y se cambia al estar listo: no parpadea.
   useEffect(() => {
@@ -123,12 +127,12 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
   return (
     <div className="hoja">
       <div className="barra-panel">
-        <select aria-label="Aparato" value={aparato} onChange={(e) => { setAparato(e.target.value as Aparato); apuntar('aparato', e.target.value); }}>
+        <select aria-label="Aparato" value={aparato} onChange={(e) => { setAparato(e.target.value as Aparato); }}>
           {Object.entries(APARATOS).map(([k, a]) => <option key={k} value={k}>{a.nombre}</option>)}
         </select>
         <select aria-label="Aplicación" value={app} onChange={(e) => { setApp(e.target.value as Aparece); apuntar('app', e.target.value); }}>
-          <option value="cantoral">Texto de MCM Cantoral</option>
-          <option value="mcmapp">Texto de MCM App</option>
+          <option value="cantoral">MCM Cantoral</option>
+          <option value="mcmapp">MCM App</option>
         </select>
         <Menu clase={distinta ? 'puesto' : undefined} etiqueta="Cómo se ve la hoja" ancho={290} boton={<><SlidersHorizontal size={16} /><span>Cómo se ve</span></>}>
           {() => (
@@ -144,7 +148,7 @@ export function VistaHoja({ notacion, oscuro }: { notacion: Notacion; oscuro: bo
         </Menu>
       </div>
       {fallo && <p className="aviso-hoja" role="alert">{fallo}</p>}
-      <div className="hueco" ref={hueco}>
+      <div className={llena ? 'hueco llena' : 'hueco'} ref={hueco}>
         <div className="aparato" style={{ width: w * escala, height: alto * escala }}>
           {[0, 1].map((i) => (
             <iframe key={i} title={i === delante ? 'Hoja de la canción' : ''} aria-hidden={i !== delante} tabIndex={i === delante ? 0 : -1}
