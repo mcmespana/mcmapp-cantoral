@@ -1,7 +1,8 @@
 acceso-firebase.json
 
 # Admin local
-.claude/
+.claude/*
+!.claude/skills/
 scripts/admin/.admin-settings.json
 scripts/admin/.usuarios.json*
 scripts/admin/.propuestas.json*
