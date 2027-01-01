@@ -22,7 +22,7 @@
 }
 /* Con tres paneles en un portátil, «Añadir» se queda en su icono antes que gastar otra línea. */
 .mandos { container: mandos / inline-size; }
-@container mandos (max-width: 450px) {
+@container mandos (max-width: 560px) {
   .fila-mandos > button[aria-haspopup].con-texto { width: 40px; padding: 0; justify-content: center; }
   .fila-mandos > button[aria-haspopup].con-texto span { display: none; }
 }
@@ -34,7 +34,7 @@
 /* Lo que se hace con lo marcado, en una sola línea aunque haya tres paneles. */
 @container mandos (max-width: 800px) {
   .de-bloque > .corte { display: none; }
-  .de-bloque > button:not(.icono) { padding-inline: 10px; }
+  .de-bloque > button:not(.icono) { padding-inline: 12px; }
 }
 
 /* Arreglos y comentarios. Al pasar el ratón salen entre los dos versos, que es donde caen; no tapan ningún acorde. */
@@ -53,7 +53,7 @@
 .fila > .campo-nota.campo-nota { flex: 1; min-width: 0; padding-block: 6px 10px; }
 .campo-nota input { min-height: 40px; font-size: 16px; background: var(--carta); border-color: var(--acento); }
 .campo-nota.de-comentario input { font-weight: 600; }
-.campo-nota .pildoras { margin-top: 7px; align-items: center; }
+.campo-nota .pildoras { margin-top: 8px; align-items: center; }
 .campo-nota .pildora { min-height: 32px; }
 .campo-nota .usada, .de-sello .pildora:not([aria-pressed='true']) { background: var(--acento-suave); color: var(--acento-hondo); }
 @media (pointer: coarse) { .campo-nota .pildora { min-height: 44px; } }
@@ -66,10 +66,49 @@
 }
 .de-notas .sello { flex: 0 1 220px; width: 0; min-width: 210px; }
 .de-sello { padding: 2px; max-height: 120px; overflow-y: auto; }
-@container mandos (max-width: 620px) { .fila-mandos > .abre-notas { width: 40px; padding: 0; justify-content: center; } .abre-notas span { display: none; } .de-notas > .nota { display: none; } .de-notas .sello { flex-grow: 1; } .de-sello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .de-sello .pildora { flex: none; } }
+@container mandos (max-width: 650px) { .fila-mandos > .abre-notas { width: 40px; padding: 0; justify-content: center; } .abre-notas span { display: none; } .de-notas > .nota { display: none; } .de-notas .sello { flex-grow: 1; } .de-sello { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .de-sello .pildora { flex: none; } }
 @media (max-width: 759px) {
   .de-notas.de-notas { flex-wrap: wrap; } .de-notas .sello { flex: 1 1 100%; }
   .campo-nota .pildoras { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .campo-nota .pildora { flex: none; } .campo-nota .usada { order: -1; } .campo-nota .corte { display: none; }
   /* En el móvil no cabe un botón más: se entra por «Añadir», sin verso elegido. */
   .abre-notas { display: none; }
 }
+
+/* En columnas: con sitio, la canción entera a la vista. Una estrofa no se parte entre dos. */
+.columnas { column-gap: 12px; }
+.columnas[style] > .de-una { break-inside: avoid; }
+.cola.corta { height: 24px; }
+
+/* Lo que hará el móvil con la letra, sin tener que mirarlo al lado. */
+.parte:not([data-asoma])::after { content: '↵'; position: absolute; right: -8px; top: 82%; color: var(--tenue); font: 400 14px/1 var(--letra); pointer-events: none; }
+.n-estrofa { position: absolute; left: 0; width: 24px; top: 39px; line-height: 20px; text-align: right; color: var(--tenue); font-size: 14px; font-weight: 600; pointer-events: none; }
+.fila:has(> .n-estrofa):not(:hover, .marcada, .activa) > .asa:not(:focus-visible)::before { opacity: 0; }
+.fila:is(:hover, .marcada, .activa) > .n-estrofa { opacity: 0; }
+.junta .n-estrofa { top: 27px; } @media (max-width: 759px) { .n-estrofa { top: 33px; width: 20px; } .junta .n-estrofa { top: 27px; } }
+.movil-de-medir { position: fixed; left: 0; top: 0; width: 390px; height: 844px; border: 0; visibility: hidden; pointer-events: none; z-index: -1; }
+
+/* Los mandos: a la izquierda lo de toda la letra, a la derecha cómo se ve, y en medio lo que toque en cada momento. */
+.modo { min-width: 0; container: mandos / inline-size; }
+.repartidos { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } .repartidos > .linea-mandos { display: contents; }
+.repartidos .inicio { grid-area: inicio; } .repartidos .modo { grid-area: modo; } .repartidos .fin { grid-area: fin; } .repartidos > :is(.paleta, .de-sello) { grid-area: paleta; }
+.repartidos :is(.inicio, .fin) { flex-wrap: nowrap; }
+.en-dos { grid-template-areas: 'inicio modo fin' 'paleta paleta paleta'; }
+.en-dos.media { grid-template-areas: 'inicio modo modo' 'paleta paleta fin'; }
+.en-tres { grid-template-areas: 'inicio . fin' 'modo modo modo' 'paleta paleta paleta'; } .en-tres .inicio > .corte { display: none; }
+.icono.letras { font-weight: 600; font-size: 16px; }
+button.cabeza-seccion { display: block; min-height: 0; padding-block: 0; border-radius: 0; text-align: left; white-space: normal; background: none; }
+
+/* La raya entre dos vistas. */
+.tirador { flex: none; width: 12px; margin: 0 -6px; z-index: 4; position: relative; cursor: col-resize; touch-action: none; }
+.tirador::before { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--raya); transition: background .12s, height .12s, margin .12s; }
+.tirador:is(:hover, :active, :focus-visible)::before { background: var(--acento); height: 88px; margin-top: -44px; }
+@media (max-width: 759px) { .tirador { display: none; } }
+
+.hueco.llena { padding: 0; overflow: hidden; } .llena > .aparato { border-radius: 0; box-shadow: none; margin: 0; }
+.aparato:focus-within { outline: 2px solid var(--acento); outline-offset: 11px; }
+
+/* El final del verso es un hueco para el último acorde: vacío, no gasta un renglón. */
+.trozo.final:not(:has(.pastilla)) { margin-right: -.6em; }
+/* Con el teclado se ve dónde se está: la sílaba elegida, y si aún no hay ninguna, la letra entera. */
+.letra:focus-visible:not(:has(.cursor, .elegida, .marcada)) { outline: 2px solid var(--acento); outline-offset: -4px; border-radius: 18px; }
+:is(.hoja-fija, .original) iframe:focus { outline: 2px solid var(--acento); outline-offset: -2px; }

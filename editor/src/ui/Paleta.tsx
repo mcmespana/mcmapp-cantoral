@@ -1,6 +1,6 @@
 /** Ctrl+K: cualquier canción, repertorio o cosa que se pueda hacer. */
 import { CornerDownLeft, ListMusic, Search } from 'lucide-react';
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAlmacen } from '../almacen';
 import { colorEvento, tinte } from '../colores';
 import { llano } from '../motor/titulos';
@@ -23,7 +23,11 @@ export function Paleta({ acciones, cerrar }: { acciones: Accion[]; cerrar: () =>
   const k = useDeferredValue(llano(q.trim()));
   const d = useRef<HTMLDialogElement>(null);
   const lista = useRef<HTMLUListElement>(null);
-  useEffect(() => { d.current?.showModal(); }, []);
+  useLayoutEffect(() => {
+    const el = d.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
   const indice = useMemo(() => a.cat.filas.map((f) => ({ f, t: llano(f.titulo), au: llano(f.autor), letra: llano(f.texto.replace(/\[[^\]]*\]|\{[^}]*\}|<\/?[iub]>/g, '')).replace(/\s+/g, ' ') })), [a.cat]);
   const salen = useMemo(() => {
     const partes = k.split(/\s+/).filter(Boolean);
@@ -53,7 +57,7 @@ export function Paleta({ acciones, cerrar }: { acciones: Accion[]; cerrar: () =>
   return (
     <dialog ref={d} className="paleta-todo" aria-label="Ir a cualquier sitio" onCancel={(e) => { e.preventDefault(); cerrar(); }} onPointerDown={(e) => { if (e.target === d.current) cerrar(); }}>
       <label className="buscar"><Search size={19} aria-hidden />
-        <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Canción, repertorio o qué quieres hacer" aria-label="Buscar" role="combobox" aria-expanded aria-controls="paleta-lista"
+        <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Canción, repertorio o qué quieres hacer" aria-label="Buscar" role="combobox" aria-expanded aria-controls="paleta-lista" aria-activedescendant={salen.length ? `ir-${ya}` : undefined}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
@@ -63,7 +67,7 @@ export function Paleta({ acciones, cerrar }: { acciones: Accion[]; cerrar: () =>
       </label>
       <ul id="paleta-lista" ref={lista} role="listbox">
         {salen.map((x, n) => (
-          <li key={x.clave}><button type="button" role="option" aria-selected={n === ya} tabIndex={-1} onPointerMove={() => n !== ya && setI(n)} onClick={() => elegir(n)}>
+          <li key={x.clave} role="none"><button type="button" role="option" id={`ir-${n}`} aria-selected={n === ya} tabIndex={-1} onPointerMove={() => n !== ya && setI(n)} onClick={() => elegir(n)}>
             <span className="dibujo">{x.icono}</span><span className="tit">{x.titulo}{x.nota && <small>{x.nota}</small>}</span>{n === ya && <CornerDownLeft size={16} className="tenue" />}
           </button></li>
         ))}

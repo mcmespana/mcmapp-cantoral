@@ -56,7 +56,7 @@ export function Hoja({ texto }: { texto: string }) {
   useEffect(() => {
     const el = caja.current;
     if (!el) return;
-    const o = new ResizeObserver(() => setAncha(el.clientWidth >= 680));
+    const o = new ResizeObserver(() => setAncha(el.clientWidth >= 720));
     o.observe(el);
     return () => o.disconnect();
   }, [fallo]);

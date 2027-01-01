@@ -25,8 +25,8 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 | Modo arreglos | «Arreglos», abajo: se queda puesto y cada clic en un verso escribe uno. Eligiendo antes el texto, cada clic lo pone o lo quita |
 | Chuleta de atajos | El teclado de arriba, o la tecla «?»: una ventanita que se mueve, se estira y se queda abierta |
 | Raw | Texto, con el ChordPro entero |
-| Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato. En «Cómo se ve»: sin acordes, compacta y el estilo del estribillo |
-| Transportar y cejilla | Arriba en la canción, y en Datos |
+| Preview | Hoja, con el mismo código que las apps y el tamaño de cada aparato. En «Cómo se ve»: sin acordes, compacta y el estilo del estribillo. Se ve a la vez que Acordes y ChordPro; la raya entre dos vistas se arrastra para cambiar su ancho, y doble clic la deja como estaba |
+| Transportar y cejilla | En ordenador, abajo, junto a los acordes; en iPad y móvil, arriba. También en Datos |
 | Partituras ABC, tono y MusicXML | «Partitura» entre dos versos; se edita en su sitio |
 | Datos extra y Dónde sale | Datos |
 | Copias de seguridad | «Versiones anteriores», con lo que cambió; las copias del gestor, en Ajustes |
@@ -67,6 +67,7 @@ Dónde está cada función del gestor (`scripts/admin/static/`) en el editor (`e
 
 ## Lo que antes no había
 
+- La letra en dos o tres columnas cuando hay sitio, y una marca ↵ donde el móvil parte el verso, con el número de cada estrofa. Las dos cosas se quitan y se ponen abajo a la derecha, con las líneas más juntas y los acordes en Do o en C.
 - Coros: los de las apps, con sus playlists y lo que han cantado. Se hacen y se cambian playlists desde aquí, y llegan a los móviles en el momento.
 - Lo de la app MCM Cantoral que antes estaba en MCM Panel (modo Navidad, revisión de las tiendas y contraseñas para editar): Ajustes, App MCM Cantoral.
 - Se instala como aplicación, en el ordenador y en el móvil: Ajustes, Aplicación, o Ctrl+K «Instalar». En Android, una foto, un PDF o una letra se le mandan con «Compartir», y en el ordenador los `.cho` se abren con él.
